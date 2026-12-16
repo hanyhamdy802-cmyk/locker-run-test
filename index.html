@@ -1103,6 +1103,40 @@ function awningTex(){
     g.fillStyle=sh;g.fillRect(0,h*0.55,w,h*0.45);
   });
 }
+/* Kerb and gutter. The pavement and the road met on a painted line, which reads
+   as a floor rather than a street next to the characters. A real kerb now stands
+   0.14 m proud with a stone face and a darker gutter channel at its foot. Two
+   boxes and two strips, four draw calls, riding in worldGroup. */
+function kerbTex(){
+  return canvasTex(256,64,function(g,w,h){
+    g.fillStyle="#b7b0a4";g.fillRect(0,0,w,h);
+    for(var i=0;i<26;i++){
+      g.fillStyle=i%2?"#ada698":"#c0b9ac";
+      g.fillRect(i*10,0,10,h);
+    }
+    var sh=g.createLinearGradient(0,0,0,h);
+    sh.addColorStop(0,"rgba(0,0,0,0.20)");sh.addColorStop(0.35,"rgba(0,0,0,0)");
+    sh.addColorStop(1,"rgba(0,0,0,0.30)");
+    g.fillStyle=sh;g.fillRect(0,0,w,h);
+  });
+}
+function buildKerb(){
+  var t=kerbTex();
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(1,40);
+  t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  var kerbMat=new THREE.MeshStandardMaterial({map:t,roughness:0.93,metalness:0.02});
+  var gutterMat=new THREE.MeshStandardMaterial({color:0x2f3237,roughness:0.9,metalness:0.04});
+  [-1,1].forEach(function(side){
+    var kerb=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.15,200),kerbMat);
+    kerb.position.set(side*4.72,0.075,-92);
+    worldGroup.add(kerb);
+    var gut=new THREE.Mesh(new THREE.PlaneGeometry(0.34,200),gutterMat);
+    gut.rotation.x=-Math.PI/2;
+    gut.position.set(side*4.44,0.006,-92);
+    worldGroup.add(gut);
+  });
+}
 /* Lane lines. The road is what tells the player where he is: without them a key
    in the next lane reads as a key in his own, because there is nothing on the
    ground to measure against. Two dashed lines on the lane boundaries, one draw
@@ -1225,6 +1259,7 @@ function buildShopGoods(){
 function buildWorld(){
   buildShopfrontBand();
   buildLaneLines();
+  buildKerb();
   /* The sky keeps its clouds and loses the hard-edged rectangle: the same art
      on a canvas with its edges feathered to zero alpha, so it melts into the
      gradient instead of ending on a straight line. */
