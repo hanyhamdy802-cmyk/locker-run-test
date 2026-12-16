@@ -1104,20 +1104,54 @@ function awningTex(){
   });
 }
 function buildShopfrontBand(){
-  var STEP=0,SHUT=1,AWN=2;
   var stoneMat=new THREE.MeshStandardMaterial({color:0xa89e8f,roughness:0.92,metalness:0.03});
+  var jambMat=new THREE.MeshStandardMaterial({color:0x9b8b74,roughness:0.88,metalness:0.04});
   var shutMat=new THREE.MeshStandardMaterial({color:0x8b9199,roughness:0.55,metalness:0.45});
   var awnMat=new THREE.MeshStandardMaterial({map:awningTex(),roughness:0.86,metalness:0.02,side:THREE.DoubleSide});
+  /* the dark inside of the shop: a shade the eye reads as depth behind the frame */
+  var innerMat=new THREE.MeshStandardMaterial({color:0x2a2119,roughness:0.95,metalness:0.0,
+    emissive:0x150e08,emissiveIntensity:0.55});
   var geoStep=new THREE.BoxGeometry(0.92,0.18,3.0);
+  var geoJamb=new THREE.BoxGeometry(0.28,2.36,0.22);
+  var geoLintel=new THREE.BoxGeometry(0.28,0.24,1.56);
+  var geoInner=new THREE.BoxGeometry(0.05,2.16,1.12);
   var geoShut=new THREE.BoxGeometry(0.10,2.30,2.55);
   var geoAwn=new THREE.BoxGeometry(1.38,0.09,3.05);
+  /* jamb pair: two instances per shopfront, so the frame has real thickness on
+     both sides of the opening */
+  var jambs=new THREE.InstancedMesh(geoJamb,jambMat,60);
+  var lintels=new THREE.InstancedMesh(geoLintel,jambMat,30);
+  var inners=new THREE.InstancedMesh(geoInner,innerMat,30);
+  jambs.frustumCulled=lintels.frustumCulled=inners.frustumCulled=false;
+  var dummy=new THREE.Object3D();
+  var jk=0,dk=0;
+  [-1,1].forEach(function(side){
+    for(var bs=0;bs<15;bs++){
+      var z=6.6-bs*13.2;
+      /* door frame on the street face, opening 1.12 m wide, jambs standing
+         0.28 m proud of the card so the opening casts its own shadow line */
+      [-0.67,0.67].forEach(function(dz){
+        dummy.position.set(side*(7.75-0.14),1.18,z+dz);
+        dummy.rotation.set(0,0,0);dummy.updateMatrix();
+        jambs.setMatrixAt(jk++,dummy.matrix);
+      });
+      dummy.position.set(side*(7.75-0.14),2.44,z);
+      dummy.rotation.set(0,0,0);dummy.updateMatrix();
+      lintels.setMatrixAt(dk,dummy.matrix);
+      dummy.position.set(side*(7.73),1.12,z);
+      dummy.updateMatrix();
+      inners.setMatrixAt(dk,dummy.matrix);
+      dk++;
+    }
+  });
+  jambs.instanceMatrix.needsUpdate=lintels.instanceMatrix.needsUpdate=inners.instanceMatrix.needsUpdate=true;
+  worldGroup.add(jambs);worldGroup.add(lintels);worldGroup.add(inners);
   var parts=[
     {geo:geoStep,mat:stoneMat,y:0.09,off:0.46,tilt:0},
     {geo:geoShut,mat:shutMat,y:1.16,off:0.10,tilt:0},
     {geo:geoAwn,mat:awnMat,y:2.74,off:0.69,tilt:0.13}
   ];
   var N=30;
-  var dummy=new THREE.Object3D();
   parts.forEach(function(pt){
     var im=new THREE.InstancedMesh(pt.geo,pt.mat,N);
     im.frustumCulled=false;
@@ -1133,6 +1167,34 @@ function buildShopfrontBand(){
     im.instanceMatrix.needsUpdate=true;
     worldGroup.add(im);
   });
+  buildShopGoods();
+}
+
+/* Goods standing on the pavement in front of one shopfront: the left side,
+   second block in, which is where the close review frame is taken. Crates,
+   sacks and a low stall, built once, standing still. */
+function buildShopGoods(){
+  var g=new THREE.Group();
+  var wood=new THREE.MeshStandardMaterial({color:0xa9793f,roughness:0.9,metalness:0.02});
+  var wood2=new THREE.MeshStandardMaterial({color:0x8a5f2f,roughness:0.92,metalness:0.02});
+  var sack=new THREE.MeshStandardMaterial({color:0xc9b48a,roughness:0.96,metalness:0.0});
+  var produce=new THREE.MeshStandardMaterial({color:0xd8641e,roughness:0.75,metalness:0.0});
+  var X=-6.55,Z=-19.8;
+  function box(w,h,d,x,y,z,m){
+    var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+    b.position.set(x,y,z);g.add(b);return b;
+  }
+  box(0.72,0.52,0.62,X,0.26,Z-0.5,wood);
+  box(0.62,0.44,0.54,X,0.74,Z-0.52,wood2);
+  box(0.80,0.06,0.66,X,0.99,Z-0.52,wood);
+  var s1=new THREE.Mesh(new THREE.SphereGeometry(0.27,10,8),sack);
+  s1.scale.set(1,0.82,0.86);s1.position.set(X+0.18,0.24,Z+0.42);g.add(s1);
+  var s2=s1.clone();s2.position.set(X-0.22,0.24,Z+0.62);g.add(s2);
+  var p1=new THREE.Mesh(new THREE.SphereGeometry(0.16,9,7),produce);
+  p1.position.set(X+0.02,0.30,Z-0.06);g.add(p1);
+  var p2=p1.clone();p2.position.set(X-0.16,0.30,Z+0.02);g.add(p2);
+  var p3=p1.clone();p3.position.set(X+0.18,0.30,Z+0.04);g.add(p3);
+  worldGroup.add(g);
 }
 function buildWorld(){
   buildShopfrontBand();
