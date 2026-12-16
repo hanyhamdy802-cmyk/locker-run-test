@@ -2408,9 +2408,10 @@ var ROWS=ROW_DEFS.map(function(r){
 /* ---- scripted moments: things that happen in the street, not just faster obstacles ---- */
 var SET_PIECES=[
   {dist:418,type:"block",lane:1,key:"microbus",say:"ميكروباص وقف فجأة!"},
-  {dist:634,type:"slide",lane:0,key:"scaffold",say:"السقالة بتقع!"},
-  {dist:826,type:"block",lane:2,key:"cartPotato",say:"عربية كارو قطعّت!"},
-  {dist:1002,type:"block",lane:0,key:"taxi",say:"عربية طلعت من الجنب!",pullout:1}
+  {dist:640,type:"slide",lane:0,key:"scaffold",say:"السقالة بتقع!"},
+  {dist:830,type:"block",lane:2,key:"cartPotato",say:"عربية كارو قطعّت!"},
+  {dist:1000,type:"block",lane:0,key:"taxi",say:"عربية طلعت من الجنب!",pullout:1},
+  {dist:1116,type:"jump",lane:2,key:"barrier",say:"آخر حتة — الباب قدامك!"}
 ];
 SET_PIECES.forEach(function(sp){
   ROWS.push({dist:sp.dist,safe:(sp.lane+1)%3,
