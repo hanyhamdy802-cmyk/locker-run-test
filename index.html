@@ -1080,7 +1080,62 @@ function mergeStaticGroups(){
   });
   return {saved:saved,groups:mergedGroups};
 }
+
+/* ============ shopfront band: geometry at eye level ============
+   The card paints a shopfront into its ground floor, but paint has no
+   thickness, no shadow and no depth, and at eye level the player stands next
+   to it. Three instanced parts carry the band down both sides of the street:
+   a stone step, a roller shutter with a real face, and an awning that projects
+   over the pavement. Instanced, one material each, three draw calls for the
+   whole street, and they are static inside worldGroup so nothing updates them
+   per frame. */
+
+/* striped awning canvas: warm red and cream, with a shadowed underside band */
+function awningTex(){
+  return canvasTex(128,128,function(g,w,h){
+    g.fillStyle="#c8532f";g.fillRect(0,0,w,h);
+    for(var i=0;i<8;i++){
+      g.fillStyle=i%2?"#e8d9b8":"#b8442a";
+      g.fillRect(i*16,0,16,h);
+    }
+    var sh=g.createLinearGradient(0,h*0.55,0,h);
+    sh.addColorStop(0,"rgba(0,0,0,0)");sh.addColorStop(1,"rgba(0,0,0,0.35)");
+    g.fillStyle=sh;g.fillRect(0,h*0.55,w,h*0.45);
+  });
+}
+function buildShopfrontBand(){
+  var STEP=0,SHUT=1,AWN=2;
+  var stoneMat=new THREE.MeshStandardMaterial({color:0xa89e8f,roughness:0.92,metalness:0.03});
+  var shutMat=new THREE.MeshStandardMaterial({color:0x8b9199,roughness:0.55,metalness:0.45});
+  var awnMat=new THREE.MeshStandardMaterial({map:awningTex(),roughness:0.86,metalness:0.02,side:THREE.DoubleSide});
+  var geoStep=new THREE.BoxGeometry(0.92,0.18,3.0);
+  var geoShut=new THREE.BoxGeometry(0.10,2.30,2.55);
+  var geoAwn=new THREE.BoxGeometry(1.38,0.09,3.05);
+  var parts=[
+    {geo:geoStep,mat:stoneMat,y:0.09,off:0.46,tilt:0},
+    {geo:geoShut,mat:shutMat,y:1.16,off:0.10,tilt:0},
+    {geo:geoAwn,mat:awnMat,y:2.74,off:0.69,tilt:0.13}
+  ];
+  var N=30;
+  var dummy=new THREE.Object3D();
+  parts.forEach(function(pt){
+    var im=new THREE.InstancedMesh(pt.geo,pt.mat,N);
+    im.frustumCulled=false;
+    var k=0;
+    [-1,1].forEach(function(side){
+      for(var bs=0;bs<15;bs++){
+        dummy.position.set(side*(7.75-pt.off),pt.y,6.6-bs*13.2);
+        dummy.rotation.set(0,0,side*pt.tilt);
+        dummy.updateMatrix();
+        im.setMatrixAt(k++,dummy.matrix);
+      }
+    });
+    im.instanceMatrix.needsUpdate=true;
+    worldGroup.add(im);
+  });
+}
 function buildWorld(){
+  buildShopfrontBand();
   /* The sky keeps its clouds and loses the hard-edged rectangle: the same art
      on a canvas with its edges feathered to zero alpha, so it melts into the
      gradient instead of ending on a straight line. */
