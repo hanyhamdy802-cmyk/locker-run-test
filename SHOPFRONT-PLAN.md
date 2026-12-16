@@ -71,3 +71,22 @@ coordinate-space fix that stopped wrongly culled obstacles).
   at eye level with the player beside it.
 - card identity per block, heights, card bottoms at y=0, adjacency, console
   errors, draw calls and frame time.
+
+## Camera change (his direction, 16 Dec 21:56), after the band
+
+Once the street is solid the frame has to open up: the top of the buildings, a
+balcony coming down into the shot, and the runner inside the scene rather than
+in front of it, with his size in proportion to a real street.
+
+Main's instruction, and the reason it is not simply a pull-back: pulling
+straight back shrinks the player and the distant obstacles, which makes jump
+timing harder to read at speed. Widen moderately and raise the camera a little
+instead. That buys the building height and the balcony overhang without costing
+the player his size.
+
+- its own commit, after the band stands
+- judge the band again in the new frame; all review frames come from it
+- one review frame must hold a balcony and a shopfront together with the player
+- same ceiling: 619 draw calls at 390x844 is the peak the pass may not exceed;
+  opening the frame puts more in view, so the savings have to come from the
+  merge/instance work, not from the ceiling moving
