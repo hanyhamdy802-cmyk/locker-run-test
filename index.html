@@ -208,7 +208,8 @@ function loadImg(key,src){
 var SPR="assets/sprites/";
 ["facadeA","facadeB","facadeC","facade1","backdrop","backdropNight","sideStreet"].forEach(function(k){loadImg(k,"assets/"+k+".jpg");});
 ["hero3-run0","hero4-pass","hero3-run2","hero4-passB","hero5-jump","hero9-slide-down","hero9-slide-knees","hero8-skate","palm","pots"].forEach(function(k){loadImg(k,"assets/"+k+".webp");});
-["tuktuk","taxi","microbus","motorcycle","truck","bus","cartFoul","cartPotato","crates","barrier","cones","box","barrel","suitcases","sign","scaffold","stand","kiosk","cafe","rack","doorSwing","locker","person","p-elder","p-woman-bags","p-vendor","p-man-back","p-teen","p-grandma","bicycle","hydrant","laundry","p-boy","p-courier","p-girl-skate","p-heavy","p-littlegirl","p-suit","p-woman-back","p-woman-coat","p-worker","p-youth","p2-elder-cane","p2-woman-basket","p2-curly-woman","p2-schoolboy","p2-officer","p2-tea-vendor","p2-grandma-shawl","p2-mechanic","p2-abaya-woman","p2-musician","p2-balloon-girl","p2-baker","cat","dog","ramp","taxi-side","microbus-side","tuktuk-side"].forEach(function(k){loadImg(k,SPR+k+".webp");});
+["tuktuk","taxi","microbus","motorcycle","truck","bus","cartFoul","cartPotato","crates","barrier","cones","box","barrel","suitcases","sign","scaffold","stand","kiosk","cafe","rack","doorSwing","locker","person","p-elder","p-woman-bags","p-vendor","p-man-back","p-teen","p-grandma","bicycle","hydrant","laundry","p-boy","p-courier","p-girl-skate","p-heavy","p-littlegirl","p-suit","p-woman-back","p-woman-coat","p-worker","p-youth","p2-elder-cane","p2-woman-basket","p2-curly-woman","p2-schoolboy","p2-officer","p2-tea-vendor","p2-grandma-shawl","p2-mechanic","p2-abaya-woman","p2-musician","p2-balloon-girl","p2-baker","cat","dog","ramp","taxi-side","microbus-side","tuktuk-side",
+  "cart","stall","sacks","scooter","barberpole","awning"].forEach(function(k){loadImg(k,SPR+k+".webp");});
 var texCache={};
 function tex(key){
   if(texCache[key])return texCache[key];
@@ -636,6 +637,9 @@ var SIDE_PROP_DEFS=[
   {k:"p-suit",h:2.86},{k:"p-woman-back",h:2.74},{k:"p-woman-coat",h:2.8},
   {k:"p-worker",h:2.82},{k:"p-youth",h:2.68},
   {k:"bicycle",h:1.95,w:1.35},
+  /* Omar's painted set, integrated under the manifest's runtime ids */
+  {k:"cart",h:1.60,w:3.20},{k:"stall",h:1.80,w:3.60},{k:"sacks",h:1.20,w:2.40},
+  {k:"scooter",h:1.10,w:1.10},{k:"barberpole",h:2.40,w:1.20},{k:"awning",h:1.20,w:4.80},
   {k:"hydrant",h:1.05,w:0.72},{k:"laundry",h:1.7,w:2.0},{k:"locker",h:2.85,w:1.95},
   {k:"cat",h:0.72,w:1.25},{k:"dog",h:0.92,w:1.45}
 ];
@@ -646,7 +650,7 @@ var PEOPLE={person:1,"p-elder":1,"p-woman-bags":1,"p-vendor":1,"p-man-back":1,"p
 var PEOPLE_DEFS=SIDE_PROP_DEFS.filter(function(d){return PEOPLE[d.k];});
 var OBJECT_DEFS=SIDE_PROP_DEFS.filter(function(d){return !PEOPLE[d.k];});
 var MARKET_OBJECT_DEFS=OBJECT_DEFS.filter(function(d){
-  return ["stand","kiosk","cartPotato","pots","rack","cafe"].indexOf(d.k)>=0;
+  return ["stand","kiosk","cartPotato","pots","rack","cafe","cart","stall","sacks"].indexOf(d.k)>=0;
 });
 var PARKED_DEFS=[{k:"taxi",h:1.95,w:2.2,parked:1},{k:"microbus",h:2.55,w:2.6,parked:1},{k:"bus",h:2.9,w:2.8,parked:1},{k:"tuktuk",h:2.35,w:1.9,parked:1},{k:"taxi",h:1.95,w:2.2,parked:1},{k:"motorcycle",h:1.5,w:1.2,parked:1}];
 var BUILD_DEFS=[{k:"scaffold",h:3.5,w:4.1},{k:"p-worker",h:1.78},
