@@ -591,10 +591,11 @@ var SIGN_DEFS=[["LOCKER","#0a1e4a","#ffc93c"],["ملابس","#6e1b26","#ffe9c9"]
   ["حلويات","#4c226e","#ffe9f4"],["عصير","#0b4c5e","#d9fbff"]];
 var FACADE_TINTS=[0xd8c29e,0xcdb28c,0xcdb09a,0xc4c0b2,0xd6ba90];
 var FACADE_KEYS=["facadeA","facadeB","facadeC","facade1"];
-/* Facade skins are addressed by index. 0-3 are in use. Indices 4 and 5 are
-   reserved for the redesigned pair; an index with no skin registered falls
-   back to 0 and says so in the console, instead of silently wrapping onto a
-   skin the author did not ask for. */
+/* Facade skins are addressed by index. 0-7 are painted cards built at boot.
+   A registered skin (registerFacadeSkin) replaces the card at that index in
+   place; an index with no skin at all falls back to 0 and says so in the
+   console, instead of silently wrapping onto a skin the author did not ask
+   for. */
 var FACADE_MATS=[],facadeWarned={};
 function facadeMatAt(i){
   var m=FACADE_MATS[i];
@@ -679,7 +680,7 @@ function drawSideDef(kind){
 /* One texture per block variant. Everything the spec asks for on a facade is
    painted here (balconies, railings, laundry, shutters, dishes, AC units,
    cables, shopfront band), so a whole block is one draw call. */
-var FACADE_BASES=["#c8b49a","#b8a189","#d6c9b0","#9c8f7e"];
+var FACADE_BASES=["#c8b49a","#b8a189","#d6c9b0","#9c8f7e","#cfae8c","#a89578","#dccfb4","#b6a68f"];
 function facadeTex(v){
   return canvasTex(512,1024,function(g,w,h){
     var base=FACADE_BASES[v%FACADE_BASES.length];
@@ -702,12 +703,15 @@ function facadeTex(v){
       aw.addColorStop(0,sh2%2?"#e8e2d2":"#d94a3a");aw.addColorStop(1,sh2%2?"#b8b2a2":"#a83a2c");
       g.fillStyle=aw;g.fillRect(sx-4,gf+16,sw2+8,28);
       /* sign board above the awning */
-      g.fillStyle=sh2%2?"#1f3f6b":"#2b6b3a";g.fillRect(sx,gf-24,sw2,38);
-      g.fillStyle="rgba(255,235,190,.85)";
-      for(var tx=0;tx<3;tx++)g.fillRect(sx+14+tx*(sw2/3),gf-14,sw2/3-26,17);
+      var sd=SIGN_DEFS[1+((v*3+sh2)%(SIGN_DEFS.length-1))];
+      g.fillStyle=sd[1];g.fillRect(sx,gf-24,sw2,38);
+      g.fillStyle=sd[2];
+      g.font='bold 25px sans-serif';g.textAlign='center';g.textBaseline='middle';
+      g.fillText(sd[0],sx+sw2/2,gf-3);
+      g.textAlign='left';g.textBaseline='alphabetic';
     }
     /* upper floors: window grid with shutters, balconies, laundry */
-    var floors=5,bays=4;
+    var floors=5,bays=(v%3===0)?3:4;
     var fh=(gf-40)/floors;
     for(var f2=0;f2<floors;f2++){
       for(var b2=0;b2<bays;b2++){
@@ -717,6 +721,14 @@ function facadeTex(v){
         g.fillStyle="rgba(120,150,180,.16)";g.fillRect(bx+3,by+3,bw-6,bh*0.45);
         /* wooden shutters, sometimes half closed */
         var shut=(b2*7+f2*3+v)%3;
+        if(v%4===2&&(b2===1||b2===3)){
+          /* mashrabiya: turned-wood lattice over the whole opening */
+          g.fillStyle="#6b4a2a";g.fillRect(bx-5,by-4,bw+10,bh+8);
+          g.fillStyle="rgba(26,16,8,.6)";
+          for(var mx2=0;mx2<6;mx2++)for(var my2=0;my2<8;my2++)
+            g.fillRect(bx-2+mx2*((bw+4)/6),by+my2*((bh+6)/8),3,3);
+          shut=0;
+        }
         if(shut!==0){
           g.fillStyle=shut===1?"#6b4a2a":"#3f5a3a";
           g.fillRect(bx,by,bw*(shut===1?0.42:0.30),bh);
@@ -792,18 +804,18 @@ var SCENES=[
 var SCENE_DEFAULTS={name:"شارع",tint:0xffffff,props:"objects",crowd:0.45,
   facades:[0,1],hazards:[],discovery:null};
 var SCENE_CONTENT={
-  "old-quarter":{name:"الشارع القديم",  tint:0xffe9d0,props:"objects",crowd:0.45,facades:[0,1]},
-  "market":     {name:"السوق",          tint:0xffd9b0,props:"market", crowd:0.62,facades:[0,2]},
-  "works":      {name:"ورشة وبناء",     tint:0xf0e2cc,props:"build",  crowd:0.28,facades:[3,1]},
-  "junction":   {name:"تقاطع وزحمة",    tint:0xfff0d8,props:"objects",crowd:0.50,facades:[1,2]},
-  "cafe-kiosk": {name:"قهوة وكشك",      tint:0xffe6c4,props:"market", crowd:0.55,facades:[0,3]},
-  "side-street":{name:"حارة جانبية",    tint:0xf6e2c8,props:"people", crowd:0.30,facades:[2,3]},
-  "residential":{name:"حارة سكنية",     tint:0xf2e6d6,props:"people", crowd:0.66,facades:[2,0]},
-  "flyover":    {name:"الكوبري",        tint:0xe8eef2,props:"objects",crowd:0.24,facades:[3,2]},
-  "station":    {name:"شارع المحطة",    tint:0xffdfc0,props:"market", crowd:0.55,facades:[1,0]},
-  "laundry":    {name:"بلكونات وغسيل",  tint:0xf6ece0,props:"people", crowd:0.60,facades:[2,1]},
-  "night":      {name:"آخر الليل",      tint:0xd9dcf0,props:"objects",crowd:0.34,facades:[0,3]},
-  "locker-door":{name:"باب اللوكر",     tint:0xffe0a8,props:"market", crowd:0.50,facades:[1,2]}
+  "old-quarter":{name:"الشارع القديم",  tint:0xffe9d0,props:"objects",crowd:0.45,facades:[0,1,2,3,4,5,6,7]},
+  "market":     {name:"السوق",          tint:0xffd9b0,props:"market", crowd:0.62,facades:[1,4,6,2,7]},
+  "works":      {name:"ورشة وبناء",     tint:0xf0e2cc,props:"build",  crowd:0.28,facades:[3,5,1,7]},
+  "junction":   {name:"تقاطع وزحمة",    tint:0xfff0d8,props:"objects",crowd:0.50,facades:[1,2,6,4]},
+  "cafe-kiosk": {name:"قهوة وكشك",      tint:0xffe6c4,props:"market", crowd:0.55,facades:[0,3,5,7]},
+  "side-street":{name:"حارة جانبية",    tint:0xf6e2c8,props:"people", crowd:0.30,facades:[2,3,6,1]},
+  "residential":{name:"حارة سكنية",     tint:0xf2e6d6,props:"people", crowd:0.66,facades:[2,0,5,7,4]},
+  "flyover":    {name:"الكوبري",        tint:0xe8eef2,props:"objects",crowd:0.24,facades:[3,2,7,6]},
+  "station":    {name:"شارع المحطة",    tint:0xffdfc0,props:"market", crowd:0.55,facades:[1,0,4,5]},
+  "laundry":    {name:"بلكونات وغسيل",  tint:0xf6ece0,props:"people", crowd:0.60,facades:[2,1,6,3]},
+  "night":      {name:"آخر الليل",      tint:0xd9dcf0,props:"objects",crowd:0.34,facades:[0,3,5,4]},
+  "locker-door":{name:"باب اللوكر",     tint:0xffe0a8,props:"market", crowd:0.50,facades:[1,2,6,7]}
 };
 var PROP_SETS=["objects","market","people","build"];
 function normaliseProps(v){
@@ -1003,14 +1015,15 @@ function buildWorld(){
   dome.position.set(-4,21,-188);worldGroup.add(dome);
 
   /* continuous building blocks down both sides: 5-6 storeys, no gaps */
-  for(var fv=0;fv<4;fv++){
+  var lastCardMap={};
+  for(var fv=0;fv<8;fv++){
     FACADE_MATS[fv]=new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02});
   }
   [-1,1].forEach(function(side){
     for(var bs=0;bs<15;bs++){
       var bGrp=new THREE.Group();
       var hi=15.5+((bs*7+side+3)%4)*1.0; /* roof line varies every few blocks */
-      var wallMat=facadeMatAt((bs+(side>0?2:0))%4).clone();
+      var wallMat=facadeMatAt((bs+(side>0?4:0))%8).clone();
       wallMat.userData.mutable=true; /* re-skinned on every recycle: never share it */
       var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,hi,13.4),wallMat);
       wall.position.set(0,hi/2,0);
@@ -1034,7 +1047,18 @@ function buildWorld(){
         var dBlock=(typeof state!=="undefined")?(state.dist-grp.position.z):0;
         var mix=sceneMixAt(dBlock);
         var pick=(mix.t>rng())?mix.b:mix.a;
-        mat.map=facadeMatAt(pick.facades[variant%2]).map;
+        /* draw from the scene's whole facade list, not by block parity: a
+           scene can carry six or eight different buildings, consecutive
+           blocks never wear the same card, and the two sides run out of
+           phase with each other. */
+        var list=pick.facades,n=list.length;
+        var idx=((variant+(side>0?Math.floor(n/2):0))%n+n)%n;
+        var guard=0;
+        while(guard<4&&lastCardMap[side]&&facadeMatAt(list[idx]).map===lastCardMap[side]){
+          idx=(idx+1)%n;guard++;
+        }
+        mat.map=facadeMatAt(list[idx]).map;
+        lastCardMap[side]=mat.map;
         mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
         mat.needsUpdate=true;
       };

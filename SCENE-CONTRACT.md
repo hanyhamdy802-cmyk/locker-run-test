@@ -51,14 +51,20 @@ street, and they are what make eleven different places read as one street.
 
 ## Facade skins
 
-Indices 0-3 are in use (facadeA, facadeB, facadeC, facade1). Indices **4 and 5 are
-reserved** for the redesigned pair. A scene names its pair as `facades: [4,5]`.
+Indices 0-7 are painted cards built at boot: eight different buildings, each with its
+own base colour, bay rhythm, shutter pattern, ground-floor shops with Arabic signage,
+and a mashrabiya on two of them.
 
-Fill a reserved index when the art arrives:
+A scene names its whole list, not a pair: `facades: [0,1,2,3,4,5,6,7]`. Blocks draw
+from that list in order, so consecutive blocks never wear the same card, and the two
+sides run out of phase with each other. A scene with a list of n cards shows all n
+before any repeats, so the street stops being two buildings repeated fifteen times.
+
+Replace a card, or add one, when the art arrives:
 
 ```js
-registerFacadeSkin(4, "assets/facadeD.jpg");
-registerFacadeSkin(5, "assets/facadeE.jpg");
+registerFacadeSkin(4, "assets/facadeD.png");   // replaces card 4 in place
+registerFacadeSkin(8, "assets/facadeF.png");   // adds card 8; name it in a scene list
 ```
 
 An index with no skin registered falls back to skin 0 and logs one console warning;
