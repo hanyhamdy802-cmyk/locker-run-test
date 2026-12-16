@@ -300,10 +300,33 @@ var roadTex=canvasTex(1024,1024,function(g,w,h){
     g.beginPath();g.ellipse(sx,sy+sl/2,sw/2,sl/2,0,0,7);g.fill();
   }
   function X(m){return (m/ROAD_W+0.5)*w;}
-  g.fillStyle="rgba(245,242,232,.88)";
-  g.fillRect(X(-4.95)-4,0,8,h);g.fillRect(X(4.95)-4,0,8,h);
-  [-1.175,1.175].forEach(function(m){
-    for(var y=0;y<h;y+=h/4){g.fillStyle="rgba(250,247,238,.92)";g.fillRect(X(m)-5,y+16,10,h/8-32);}
+  /* no painted highway lanes: faded kerb edges and one worn, broken centre line */
+  g.fillStyle="rgba(228,224,210,.22)";
+  g.fillRect(X(-4.95)-3,0,6,h);g.fillRect(X(4.95)-3,0,6,h);
+  for(var cly=0;cly<h;cly+=h/3){
+    g.fillStyle="rgba(222,216,196,"+(0.14+Math.random()*0.13).toFixed(3)+")";
+    g.fillRect(X(0)-4,cly+14,8,h/3-52);
+  }
+  /* rectangular repair patches with a tar edge */
+  for(var pt2=0;pt2<7;pt2++){
+    var pw2=60+Math.random()*150,ph3=50+Math.random()*120;
+    var px3=Math.random()*(w-pw2),py3=Math.random()*(h-ph3);
+    g.fillStyle="rgba(9,10,13,"+(0.14+Math.random()*0.14).toFixed(3)+")";g.fillRect(px3,py3,pw2,ph3);
+    g.strokeStyle="rgba(44,46,52,.42)";g.lineWidth=2;g.strokeRect(px3,py3,pw2,ph3);
+  }
+  /* tar seams running with the road */
+  g.strokeStyle="rgba(6,7,10,.55)";
+  for(var sm2=0;sm2<5;sm2++){
+    g.lineWidth=2+Math.random()*3;g.beginPath();
+    var sx3=Math.random()*w,sy3=0;g.moveTo(sx3,sy3);
+    while(sy3<h){sy3+=40+Math.random()*70;sx3+=(Math.random()-0.5)*24;g.lineTo(sx3,sy3);}
+    g.stroke();
+  }
+  /* gutter staining along both kerbs */
+  [-1,1].forEach(function(sd){
+    var wg=g.createLinearGradient(X(sd*5.2),0,X(sd*3.4),0);
+    wg.addColorStop(0,"rgba(6,10,14,.46)");wg.addColorStop(1,"rgba(6,10,14,0)");
+    g.fillStyle=wg;g.fillRect(sd>0?X(3.4):0,0,Math.abs(X(5.2)-X(3.4)),h);
   });
   speckle(g,w,h,2600,["#2a2d33","#33373e"],2.6); /* wear on the paint */
   /* polished tire tracks: two darker, glossier bands per lane */
@@ -537,14 +560,15 @@ var OBJECT_DEFS=SIDE_PROP_DEFS.filter(function(d){return !PEOPLE[d.k];});
 var MARKET_OBJECT_DEFS=OBJECT_DEFS.filter(function(d){
   return ["stand","kiosk","cartPotato","pots","rack","cafe"].indexOf(d.k)>=0;
 });
+var PARKED_DEFS=[{k:"taxi",h:1.95,w:2.2,parked:1},{k:"microbus",h:2.55,w:2.6,parked:1},{k:"bus",h:2.9,w:2.8,parked:1},{k:"tuktuk",h:2.35,w:1.9,parked:1},{k:"taxi",h:1.95,w:2.2,parked:1},{k:"motorcycle",h:1.5,w:1.2,parked:1}];
 var BUILD_DEFS=[{k:"scaffold",h:3.5,w:4.1},{k:"p-worker",h:1.78},
   {k:"barrier",h:1.15,w:1.9},{k:"p2-mechanic",h:2.86},{k:"crates",h:1.05,w:1.6},
   {k:"p-heavy",h:2.8},{k:"p2-officer",h:2.86}];
-var sideDecks={people:[],objects:[],marketObjects:[],build:[]},sideLast={},sidePickCount=0;
+var sideDecks={people:[],objects:[],marketObjects:[],build:[],parked:[]},sideLast={},sidePickCount=0;
 function drawSideDef(kind){
   var deck=sideDecks[kind];
   if(!deck.length){
-    deck=sideDecks[kind]=(kind==="people"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:kind==="build"?BUILD_DEFS:OBJECT_DEFS).slice();
+    deck=sideDecks[kind]=(kind==="people"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:kind==="build"?BUILD_DEFS:kind==="parked"?PARKED_DEFS:OBJECT_DEFS).slice();
     for(var i=deck.length-1;i>0;i--){
       var j=Math.floor(rng()*(i+1)),tmp=deck[i];deck[i]=deck[j];deck[j]=tmp;
     }
@@ -1010,6 +1034,8 @@ function buildWorld(){
           /* the last third of the street is being built: scaffolding, painters, barriers */
           var kind=wantPerson?"people":(projected>365&&projected<775?"marketObjects":"objects");
           if(projected>700&&rng()<0.5)kind="build";
+          /* kerbside parking: cars nose to tail along both sides, the way the street really is */
+          else if(kind==="objects"&&rng()<0.55)kind="parked";
           def=drawSideDef(kind);
         }
         entry.isPerson=!!PEOPLE[def.k];
@@ -1035,7 +1061,8 @@ function buildWorld(){
           var refl=reflectionPlane(spr.userData.w*Math.abs(spr.scale.x),spr.userData.h*spr.scale.y,tex(def.k),0.14);
           refl.position.set(0,0.03,0.38);holder.add(refl);
         }
-        entry.baseX=entry.side*(entry.isPerson?srand(5.55,6.65):srand(6.0,6.65));
+        entry.baseX=def.parked?entry.side*srand(4.15,4.45)
+          :entry.side*(entry.isPerson?srand(5.55,6.65):srand(6.0,6.65));
         holder.position.x=entry.baseX;
         entry.walkSpeed=entry.isPerson?srand(-1.5,1.1):0;
         entry.prop=spr;entry.phase=srand(0,6);
@@ -1443,9 +1470,9 @@ function buildGateMesh(type,text,sub){
       var streak=lightStreak(0.55,6,0xffb85c,0.18);
       streak.position.set(x,0.03,2.2);grp.add(streak);
     });
-    var board=new THREE.Mesh(new THREE.BoxGeometry(10.1,1.95,0.24),
+    var board=new THREE.Mesh(new THREE.BoxGeometry(10.1,1.42,0.2),
       bannerMat);
-    board.position.y=6.05;grp.add(board);
+    board.position.y=6.3;grp.add(board);
     /* bunting flags under the board */
     var flagCols=[0xe83a30,0xffc93c,0x2db8e8,0x51d88a,0xff7a1a];
     var flagGeo=new THREE.PlaneGeometry(0.62,0.7);
@@ -2873,7 +2900,7 @@ function update(dt){
   var wantJump=!state.grounded?state.jumpBlend>0.3:state.jumpBlend>0.55;
   var slideStage=null;
   if(state.sliding&&!state.skating)
-    slideStage=(!state.grounded||state.slideElapsed<0.15||state.slideT<0.17)
+    slideStage=(!state.grounded||state.slideElapsed<0.07||state.slideT<0.08)
       ?"slideDown":"slide";
   setHeroPose(wantSkate?"skate":slideStage?slideStage:wantJump?"jump":RUN_POSES[stepIdx]);
   /* footfall dust on each contact pose */
