@@ -799,12 +799,28 @@ var SCENE_CONTENT={
   "night":      {name:"آخر الليل",      tint:0xd9dcf0,props:"objects",crowd:0.34,facades:[0,3]},
   "locker-door":{name:"باب اللوكر",     tint:0xffe0a8,props:"market", crowd:0.50,facades:[1,2]}
 };
+var PROP_SETS=["objects","market","people","build"];
+function normaliseProps(v){
+  if(v===undefined||v===null)return undefined;
+  var list=Array.isArray(v)?v:[v];
+  var ok=[],i;
+  for(i=0;i<list.length;i++){
+    if(PROP_SETS.indexOf(list[i])<0){
+      if(window.console)console.warn('props set "'+list[i]+'" is not one of '+PROP_SETS.join(', ')+'; ignored');
+      continue;
+    }
+    ok.push(list[i]);
+  }
+  if(!ok.length)return undefined;
+  return ok.length===1?ok[0]:ok;
+}
 function registerSceneContent(id,content){
   var base={},k;
   for(k in SCENE_DEFAULTS)base[k]=SCENE_DEFAULTS[k];
   var prev=SCENE_CONTENT[id]||{};
   for(k in prev)base[k]=prev[k];
   for(k in content)base[k]=content[k];
+  if(base.props!==undefined)base.props=normaliseProps(base.props);
   SCENE_CONTENT[id]=base;
   return base;
 }
@@ -1475,8 +1491,11 @@ function buildWorld(){
           var mixP=sceneMixAt(projected);
           var sc3=(mixP.t>rng())?mixP.b:mixP.a;
           var crowdMix=mixP.a.crowd+(mixP.b.crowd-mixP.a.crowd)*mixP.t;
-          var kind=wantPerson?"people":(sc3.props==="market"?"marketObjects":"objects");
-          if(sc3.props==="build"&&rng()<0.55)kind="build";
+          /* a scene may name more than one prop set: the slot picks one */
+          var sets=Array.isArray(sc3.props)?sc3.props:[sc3.props];
+          var setPick=sets[Math.floor(rng()*sets.length)];
+          var kind=wantPerson?"people":(setPick==="market"?"marketObjects":"objects");
+          if(setPick==="build"&&rng()<0.55)kind="build";
           else if(kind==="objects"&&rng()<0.85)kind="parked";
           /* people walk in the road itself, as many as this stretch calls for */
           else if(kind==="people"&&rng()<crowdMix)kind="roadwalk";

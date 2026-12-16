@@ -21,7 +21,7 @@ can be replaced without touching the path, camera, collision, course or difficul
 | --- | --- | --- |
 | `name` | string | shown once when the player enters the scene |
 | `tint` | hex colour | the scene's single accent hue, applied to block facades and props. 60–70% saturation, one hue per scene, never shared with a neighbouring scene |
-| `props` | `"objects" \| "market" \| "people" \| "build"` | which prop set fills the pavement |
+| `props` | `"objects" \| "market" \| "people" \| "build"`, or a list of them | which prop set fills the pavement. A list lets one scene mix sets: `props: ["market","objects"]` draws each slot from either. An unknown set name is warned about and ignored. |
 | `crowd` | 0..1 | how many people walk in the road itself |
 | `facades` | `[int,int]` | which facade skin pair the blocks wear in this scene |
 | `hazards` | array of ids | the scene's own hazard(s), at most one clear challenge at a time |
