@@ -2970,7 +2970,7 @@ function update(dt){
     }
     if(o.warn)o.warn.material.opacity=
       (isNearest&&z<-9&&z>-46)?0.16+0.10*Math.sin(state.time*7+o.phase):0;
-    o.grp.visible=z<(o.type==="slide"?0.85:o.type==="block"?0.9:1.15);
+    o.grp.visible=z<-0.1; /* hide the moment he passes it, so it never draws over him */
     if(z>9){o.active=false;o.grp.visible=false;return;}
     if(playing&&!o.resolved&&Math.abs(z)<0.62){
       o.resolved=true;
