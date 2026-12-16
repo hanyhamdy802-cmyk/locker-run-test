@@ -939,6 +939,7 @@ function buildWorld(){
       var bGrp=new THREE.Group();
       var hi=15.5+((bs*7+side+3)%4)*1.0; /* roof line varies every few blocks */
       var wallMat=facadeMatAt((bs+(side>0?2:0))%4).clone();
+      wallMat.userData.mutable=true; /* re-skinned on every recycle: never share it */
       var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,hi,13.4),wallMat);
       wall.position.set(0,hi/2,0);
       bGrp.add(wall);
