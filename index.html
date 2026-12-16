@@ -3241,20 +3241,24 @@ function update(dt){
           +0.07*state.slideBlend*(1-state.skateBlend) /* pose already reclines back */
           -0.24*state.slideBlend*state.skateBlend /* duck forward on the board */
           +(-0.03+clamp(-state.vy*0.01,-0.09,0.06)*state.jumpBlend)*state.skateBlend;
-  heroGroup.position.set(state.heroX,
+  var pfHero=pathAt(state.dist);
+  heroGroup.position.set(pfHero.x+state.heroX*Math.cos(pfHero.h),
     state.heroY+bob
-    -0.05*state.slideBlend*(1-state.skateBlend),0);
+    -0.05*state.slideBlend*(1-state.skateBlend),
+    pfHero.z+state.heroX*Math.sin(pfHero.h));
+  heroGroup.rotation.y=-pfHero.h;
   heroGroup.rotation.set(pitch,yaw,roll);
   heroGroup.scale.set(1+(1-squash)*0.65,squash,1);
   heroGroup.visible=true;
   if(heroRefl&&heroMeshes[heroPose]){
     var pw=heroMeshes[heroPose].userData.w,ph=heroMeshes[heroPose].userData.h;
     heroRefl.scale.set(pw*heroGroup.scale.x,-ph*0.8*squash,1);
-    heroRefl.position.set(state.heroX,heroGroup.position.y-ph*0.4*squash+0.03,0.55);
+    heroRefl.position.set(pfHero.x+state.heroX*Math.cos(pfHero.h),heroGroup.position.y-ph*0.4*squash+0.03,pfHero.z+state.heroX*Math.sin(pfHero.h)+0.55);
     heroRefl.rotation.z=-roll*0.7;
     heroRefl.material.opacity=0.17*clamp(1-state.heroY*0.35,0.35,1);
   }
-  heroShadow.position.x=state.heroX;
+  heroShadow.position.x=pfHero.x+state.heroX*Math.cos(pfHero.h);
+  heroShadow.position.z=pfHero.z+state.heroX*Math.sin(pfHero.h);
   var shScale=clamp(1-state.heroY*0.22,0.45,1);
   var shW=(1.9+0.9*state.slideBlend+0.5*state.skateBlend)*shScale;
   heroShadow.scale.set(shW,shW*0.42,1);
@@ -3417,9 +3421,14 @@ function update(dt){
   var shY=(Math.random()-0.5)*state.shake*0.3;
   var bobY=REDUCED?0:Math.sin(state.runPhase*Math.PI)*0.03*(playing?1:0.4);
   var bendCam=bendAt(state.dist);
-  camera.position.set(state.heroX*0.44+shX,3.74+bobY+state.heroY*0.34+shY,6.98);
-  camera.lookAt(state.heroX*0.62+curveOffset(34,bendCam)*0.6,
-    1.36+state.heroY*0.22,-16.2);
+  var pfCam=pathAt(state.dist);
+  var ch=Math.cos(pfCam.h),sh2=Math.sin(pfCam.h);
+  camera.position.set(pfCam.x+state.heroX*0.44*ch-6.98*sh2,
+    3.74+bobY+state.heroY*0.34+shY,
+    pfCam.z+state.heroX*0.44*sh2+6.98*ch);
+  camera.lookAt(pfCam.x+state.heroX*0.62*ch+16.2*sh2,
+    1.36+state.heroY*0.22,
+    pfCam.z+state.heroX*0.62*sh2-16.2*ch);
 }
 function frame(){
   requestAnimationFrame(frame);
