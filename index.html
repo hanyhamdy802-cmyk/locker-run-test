@@ -384,6 +384,15 @@ var puffTex=canvasTex(128,128,function(g){
   r.addColorStop(0,"rgba(242,226,196,.85)");r.addColorStop(1,"rgba(242,226,196,0)");
   g.fillStyle=r;g.fillRect(0,0,128,128);
 });
+/* one shared cloth pennant: soft shading, ragged lower edge, alpha cut-out */
+var pennantTex=canvasTex(64,96,function(g,w,h){
+  var lg=g.createLinearGradient(0,0,0,h);
+  lg.addColorStop(0,"rgba(255,255,255,1)");
+  lg.addColorStop(0.55,"rgba(246,246,246,1)");
+  lg.addColorStop(1,"rgba(214,214,214,1)");
+  g.fillStyle=lg;g.beginPath();g.moveTo(1,1);g.lineTo(w-1,1);g.lineTo(w/2,h-1);g.closePath();g.fill();
+  g.fillStyle="rgba(0,0,0,.10)";g.beginPath();g.moveTo(w/2,1);g.lineTo(w-1,1);g.lineTo(w/2,h-1);g.closePath();g.fill();
+});
 var streakTex=canvasTex(64,256,function(g,w,h){
   var lg=g.createLinearGradient(0,0,0,h);
   lg.addColorStop(0,"rgba(255,255,255,0)");
@@ -528,11 +537,14 @@ var OBJECT_DEFS=SIDE_PROP_DEFS.filter(function(d){return !PEOPLE[d.k];});
 var MARKET_OBJECT_DEFS=OBJECT_DEFS.filter(function(d){
   return ["stand","kiosk","cartPotato","pots","rack","cafe"].indexOf(d.k)>=0;
 });
-var sideDecks={people:[],objects:[],marketObjects:[]},sideLast={},sidePickCount=0;
+var BUILD_DEFS=[{k:"scaffold",h:3.5,w:4.1},{k:"p-worker",h:1.78},
+  {k:"barrier",h:1.15,w:1.9},{k:"p2-mechanic",h:2.86},{k:"crates",h:1.05,w:1.6},
+  {k:"p-heavy",h:2.8},{k:"p2-officer",h:2.86}];
+var sideDecks={people:[],objects:[],marketObjects:[],build:[]},sideLast={},sidePickCount=0;
 function drawSideDef(kind){
   var deck=sideDecks[kind];
   if(!deck.length){
-    deck=sideDecks[kind]=(kind==="people"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:OBJECT_DEFS).slice();
+    deck=sideDecks[kind]=(kind==="people"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:kind==="build"?BUILD_DEFS:OBJECT_DEFS).slice();
     for(var i=deck.length-1;i>0;i--){
       var j=Math.floor(rng()*(i+1)),tmp=deck[i];deck[i]=deck[j];deck[j]=tmp;
     }
@@ -995,8 +1007,10 @@ function buildWorld(){
           var pattern=[1,1,0,1,0,1,1,0,1,0,1,1,0,1];
           var wantPerson=pattern[sidePickCount++%pattern.length];
           var projected=(typeof state!=="undefined"?state.dist:0)-holder.position.z;
-          def=drawSideDef(wantPerson?"people":
-            (projected>365&&projected<775?"marketObjects":"objects"));
+          /* the last third of the street is being built: scaffolding, painters, barriers */
+          var kind=wantPerson?"people":(projected>365&&projected<775?"marketObjects":"objects");
+          if(projected>700&&rng()<0.5)kind="build";
+          def=drawSideDef(kind);
         }
         entry.isPerson=!!PEOPLE[def.k];
         entry.defKey=def.k;
@@ -1254,7 +1268,7 @@ function buildObstacle(type,def){
   var bub=new THREE.Mesh(new THREE.PlaneGeometry(1.34,0.92),
     new THREE.MeshBasicMaterial({map:bubbleTex(BUBBLE_DEFS[type][0],BUBBLE_DEFS[type][1]),
       transparent:true,depthWrite:false}));
-  bub.position.y=def.h+0.68;
+  bub.position.y=def.h+1.18;
   bub.renderOrder=5;
   grp.add(bub);
   grp.visible=false;scene.add(grp);
@@ -1434,14 +1448,13 @@ function buildGateMesh(type,text,sub){
     board.position.y=6.05;grp.add(board);
     /* bunting flags under the board */
     var flagCols=[0xe83a30,0xffc93c,0x2db8e8,0x51d88a,0xff7a1a];
-    var flagShape=new THREE.Shape();
-    flagShape.moveTo(-0.34,0);flagShape.lineTo(0.34,0);flagShape.lineTo(0,-0.72);flagShape.closePath();
-    var flagGeo=new THREE.ShapeGeometry(flagShape);
+    var flagGeo=new THREE.PlaneGeometry(0.62,0.7);
     for(var f=0;f<13;f++){
       var fx=-4.8+f*0.8;
       var flag=new THREE.Mesh(flagGeo,new THREE.MeshBasicMaterial({
-        color:flagCols[f%5],side:THREE.DoubleSide}));
-      flag.position.set(fx,4.98-Math.cos(fx/4.8*Math.PI/2)*0.34,0.18);
+        map:pennantTex,color:flagCols[f%5],transparent:true,alphaTest:0.45,
+        side:THREE.DoubleSide,depthWrite:false}));
+      flag.position.set(fx,5.42-Math.cos(fx/4.8*Math.PI/2)*0.3,0.18);
       grp.add(flag);
     }
   }else if(type==="pharaoh"){
@@ -1514,9 +1527,13 @@ function buildGates(){
    lanes. The safe lane is always the far side, readable in time. */
 var CROSS_DEFS=[
   {dist:205,dir:-1,veh:"taxi-side",h:1.95,len:5.0,safe:2},
+  {dist:300,dir:1,veh:"tuktuk-side",h:2.35,len:4.3,safe:0},
   {dist:475,dir:1,veh:"microbus-side",h:2.55,len:5.6,safe:0},
+  {dist:560,dir:-1,veh:"taxi-side",h:1.95,len:5.0,safe:2},
   {dist:665,dir:1,veh:"tuktuk-side",h:2.35,len:4.3,safe:0},
+  {dist:780,dir:-1,veh:"microbus-side",h:2.55,len:5.6,safe:2},
   {dist:889,dir:-1,veh:"taxi-side",h:1.95,len:5.0,safe:2},
+  {dist:960,dir:1,veh:"tuktuk-side",h:2.35,len:4.3,safe:0},
   {dist:1069,dir:-1,veh:"microbus-side",h:2.55,len:5.6,safe:2}
 ];
 var crossRoadTex=canvasTex(1024,320,function(g,w,h){
