@@ -1131,6 +1131,21 @@ var SCENE_CONTENT={
   "night":      {name:"آخر الليل",      tint:0xd9dcf0,props:"objects",crowd:0.34,facades:[0,3,5,4]},
   "locker-door":{name:"باب اللوكر",     tint:0xffe0a8,props:"market", crowd:0.50,facades:[1,2,6,7]}
 };
+/* ---- the three sections, and the dress each one owns ----
+   A the market, B downtown, C the pharaoh gate. Below the boundary line the
+   section decides the light, the palette, which of the eight cards its blocks
+   may wear, the prop set and how many people are on foot. C is deliberately
+   absent from this list: the gate keeps exactly the dress it already had. */
+var SECTION_EDGES=[389,771];
+var SECTION_PROFILES=[
+  /* A, morning: low cards, produce, carts, awnings, plenty of people on foot */
+  {key:"market",   name:"السوق",     tint:0xffdcb4, facades:[7,0,2,1], crowdMul:1.55, props:"market"},
+  /* B, dusk: the taller blocks, traffic, signage, a fuller and dressier pavement */
+  {key:"downtown", name:"وسط البلد", tint:0xffcf9c, facades:[3,5,6,1], crowdMul:1.15, props:"objects"},
+  null
+];
+function sectionOf(dist){return dist<SECTION_EDGES[0]?0:(dist<SECTION_EDGES[1]?1:2);}
+function sectionProfileAt(dist){return SECTION_PROFILES[sectionOf(dist)]||null;}
 var PROP_SETS=["objects","market","people","build"];
 function normaliseProps(v){
   if(v===undefined||v===null)return undefined;
@@ -1589,7 +1604,18 @@ function buildWorld(){
            scene can carry six or eight different buildings, consecutive
            blocks never wear the same card, and the two sides run out of
            phase with each other. */
-        var list=pick.facades,n=list.length;
+        var list=pick.facades;
+        /* the section owns the card mix: the scene picks within it, so the
+           street still changes every hundred metres without the section
+           dissolving. If the scene and the section share no card, the
+           section wins - its identity is the point of the section. */
+        var prof=sectionProfileAt(dBlock);
+        if(prof&&prof.facades){
+          var kept=[];
+          for(var ki=0;ki<list.length;ki++)if(prof.facades.indexOf(list[ki])>=0)kept.push(list[ki]);
+          list=kept.length?kept:prof.facades;
+        }
+        var n=list.length;
         var idx=((variant+(side>0?Math.floor(n/2):0))%n+n)%n;
         mat.map=facadeMatAt(list[idx]).map;
         /* the building stands at the height its card declares, so the card is
@@ -1600,6 +1626,7 @@ function buildWorld(){
         parMesh.position.y=hgt+0.4;
         if(tankMesh)tankMesh.position.y=hgt+1.4;
         mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
+        if(prof&&prof.tint)mat.color.lerp(new THREE.Color(prof.tint),0.38);
         mat.needsUpdate=true;
         if(shellMesh&&shellMesh.material){
           shellMesh.material.map=mat.map;
@@ -2126,6 +2153,15 @@ function buildWorld(){
           /* a scene may name more than one prop set: the slot picks one */
           var sets=Array.isArray(sc3.props)?sc3.props:[sc3.props];
           var setPick=sets[Math.floor(rng()*sets.length)];
+          /* then the section has the last word: the market is produce and carts
+             and more feet on the road, downtown is traffic and a fuller
+             pavement, and the gate is left alone */
+          var profP=sectionProfileAt(projected);
+          if(profP){
+            crowdMix*=profP.crowdMul;
+            if(profP.props)setPick=Array.isArray(profP.props)
+              ?profP.props[Math.floor(rng()*profP.props.length)]:profP.props;
+          }
           var kind=wantPerson?"people":(setPick==="market"?"marketObjects":"objects");
           if(setPick==="build"&&rng()<0.55)kind="build";
           else if(kind==="objects"&&rng()<0.85)kind="parked";
@@ -3373,12 +3409,10 @@ var ROW_DEFS=[
  [1142,[["slide",2,"scaffold"],["jump",1,"box"]],0,0,0],
  [1158,[["jump",1,"crates"],["block",2,"microbus"]],0,1,1]
 ];
-var SECTION_EDGES=[389,771]; /* A: market, B: downtown, C: pharaoh gate */
 var SECTION_SHIFT=(function(){
   var r=seededRng((RUN_SEED^0x5bf03635)>>>0);
   return [Math.floor(r()*3),Math.floor(r()*3),Math.floor(r()*3)];
 })();
-function sectionOf(dist){return dist<SECTION_EDGES[0]?0:(dist<SECTION_EDGES[1]?1:2);}
 function shiftLane(lane,dist){return (lane+SECTION_SHIFT[sectionOf(dist)])%3;}
 var ROWS=ROW_DEFS.map(function(r){
   var k=SECTION_SHIFT[sectionOf(r[0])];
@@ -3823,11 +3857,12 @@ function autopilot(){
 /* ============ location transitions: light follows the journey ============ */
 function smooth01(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 var PHASE={
-  skyDay:new THREE.Color(0x69b7ef),skyMarket:new THREE.Color(0xf0bd7d),skyNight:new THREE.Color(0x0b1830),
-  fogDay:new THREE.Color(0xbfe0f2),fogMarket:new THREE.Color(0xecc491),fogNight:new THREE.Color(0x10203a),
-  sunDay:new THREE.Color(0xffe7bd),sunMarket:new THREE.Color(0xffc98a),sunNight:new THREE.Color(0x7fa8d8),
-  tintDay:new THREE.Color(1.0,0.97,0.92),tintMarket:new THREE.Color(1.06,0.88,0.70),tintNight:new THREE.Color(0.34,0.44,0.68),
-  sprDay:new THREE.Color(1.0,1.0,1.0),sprMarket:new THREE.Color(1.04,0.92,0.80),sprNight:new THREE.Color(0.46,0.56,0.82),
+  /* morning over the market: a clean high sky, a soft warm sun, light haze */
+  skyDay:new THREE.Color(0x8ec4ec),skyMarket:new THREE.Color(0xdd8a4c),skyNight:new THREE.Color(0x0b1830),
+  fogDay:new THREE.Color(0xd2e6f2),fogMarket:new THREE.Color(0xd08250),fogNight:new THREE.Color(0x10203a),
+  sunDay:new THREE.Color(0xffdfae),sunMarket:new THREE.Color(0xff9440),sunNight:new THREE.Color(0x7fa8d8),
+  tintDay:new THREE.Color(1.0,0.985,0.945),tintMarket:new THREE.Color(1.10,0.82,0.62),tintNight:new THREE.Color(0.34,0.44,0.68),
+  sprDay:new THREE.Color(1.0,1.0,1.0),sprMarket:new THREE.Color(1.05,0.87,0.73),sprNight:new THREE.Color(0.46,0.56,0.82),
   tmp:new THREE.Color(),tmp2:new THREE.Color()
 };
 function phaseMix(day,market,night,mk,nt,out){
@@ -3836,15 +3871,17 @@ function phaseMix(day,market,night,mk,nt,out){
 }
 function updatePhase(){
   var d=state.dist;
-  var mk=smooth01(335,425,d),nt=smooth01(715,815,d);
+  /* the light changes on the section lines: morning through the market, dusk
+     from the downtown blocks, night at the gate (that one is untouched) */
+  var mk=smooth01(352,404,d),nt=smooth01(715,815,d);
   state.marketBlend=mk;state.nightBlend=nt;
   phaseMix(PHASE.skyDay,PHASE.skyMarket,PHASE.skyNight,mk,nt,scene.background);
   phaseMix(PHASE.fogDay,PHASE.fogMarket,PHASE.fogNight,mk,nt,scene.fog.color);
-  scene.fog.near=lerp(lerp(95,80,mk),60,nt);
-  scene.fog.far=lerp(lerp(300,270,mk),210,nt);
+  scene.fog.near=lerp(lerp(95,82,mk),60,nt);
+  scene.fog.far=lerp(lerp(300,255,mk),210,nt);
   phaseMix(PHASE.sunDay,PHASE.sunMarket,PHASE.sunNight,mk,nt,sun.color);
-  sun.intensity=lerp(lerp(2.35,2.1,mk),0.55,nt);
-  hemiLight.intensity=lerp(lerp(1.24,1.12,mk),0.56,nt);
+  sun.intensity=lerp(lerp(2.35,1.80,mk),0.55,nt);
+  hemiLight.intensity=lerp(lerp(1.24,1.02,mk),0.56,nt);
   if(backdropMesh){
     backdropMesh.material.opacity=1-nt;
     backdropMesh.material.color.setRGB(1,lerp(1,0.88,mk),lerp(1,0.72,mk));
