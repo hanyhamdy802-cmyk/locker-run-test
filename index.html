@@ -3096,8 +3096,10 @@ function frame(){
   var nowT=performance.now();
   var dt=Math.min((nowT-lastFrameT)/1000,0.05);
   lastFrameT=nowT;
-  try{update(dt);}catch(err){
-    var b=$("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+err.message;
+  if(state.mode!=="pause"){
+    try{update(dt);}catch(err){
+      var b=$("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+err.message;
+    }
   }
   renderer.render(scene,camera);
 }
