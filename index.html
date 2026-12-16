@@ -485,12 +485,62 @@ var worldGroup=new THREE.Group();scene.add(worldGroup);
 var roadTexLive,roadRoughLive,walkTexL,walkTexR;
 var scrollers=[]; /* {obj,total,reset} recycled along z */
 var shadowGeo=new THREE.PlaneGeometry(1,1);
-function fakeShadow(w,op){
-  var m=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({
-    map:shadowTex,transparent:true,depthWrite:false,opacity:op||1}));
-  m.userData.isShadow=true; /* shadowGeo is shared by every shadow: never dispose it */
+/* Shadows are hundreds of identical flat quads. Each one is a transform-only
+   proxy in the scene graph, so it moves and hides exactly as before, and one
+   instanced mesh per opacity draws them all. */
+var shadowProxies=[],shadowInst={},SHADOW_CAP=768;
+function shadowBucket(op){return (Math.round((op||1)*20)/20).toFixed(2);}
+function fakeShadow(w,op,real){
+  if(real){ /* the player's shadow is animated every frame: keep it a real mesh */
+    var rm=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({
+      map:shadowTex,transparent:true,depthWrite:false,opacity:op||1}));
+    rm.userData.isShadow=true;
+    rm.rotation.x=-Math.PI/2;rm.scale.set(w,w*0.42,1);rm.position.y=0.03;rm.renderOrder=1;
+    return rm;
+  }
+  var m=new THREE.Object3D();
+  m.userData.isShadow=true;
+  m.userData.sop=(op||1);
   m.rotation.x=-Math.PI/2;m.scale.set(w,w*0.42,1);m.position.y=0.03;m.renderOrder=1;
+  shadowProxies.push(m);
   return m;
+}
+function shadowInstFor(k){
+  var inst=shadowInst[k];
+  if(inst)return inst;
+  var mat=new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:+k});
+  mat.userData.noDedup=true;
+  inst=new THREE.InstancedMesh(shadowGeo,mat,SHADOW_CAP);
+  inst.frustumCulled=false;inst.renderOrder=1;inst.count=0;
+  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  inst.userData.bucket=k;
+  scene.add(inst);shadowInst[k]=inst;
+  return inst;
+}
+var _shadowM=new THREE.Matrix4();
+function updateShadowInstancer(){
+  var used={},k;
+  for(k in shadowInst){used[k]=0;}
+  for(var i=0;i<shadowProxies.length;i++){
+    var p=shadowProxies[i];
+    if(!p.parent)continue;
+    var vis=p.visible,par=p.parent;
+    while(par){if(!par.visible){vis=false;break;}par=par.parent;}
+    if(!vis)continue;
+    var b=shadowBucket(p.userData.sop);
+    var inst=shadowInst[b]||shadowInstFor(b);
+    var n=used[b]||0;
+    if(n>=SHADOW_CAP)continue;
+    p.updateWorldMatrix(true,false);
+    _shadowM.copy(p.matrixWorld);
+    inst.setMatrixAt(n,_shadowM);
+    used[b]=n+1;
+  }
+  for(k in shadowInst){
+    var it=shadowInst[k];
+    it.count=used[k]||0;
+    it.instanceMatrix.needsUpdate=true;
+  }
 }
 function groundPlane(width,len,texture,repY,x,y,roughTexture){
   var t=texture.clone();t.needsUpdate=true;
@@ -850,7 +900,7 @@ function dedupeMaterials(){
   scene.traverse(function(o){
     if(!o.isMesh||!o.material)return;
     var m=o.material;
-    if(inBillboard.has(m)||heroMats.has(m)||(m.userData&&(m.userData.exempt||m.userData.mutable))){skipped++;return;}
+    if(inBillboard.has(m)||heroMats.has(m)||(m.userData&&(m.userData.exempt||m.userData.mutable||m.userData.noDedup))){skipped++;return;}
     var key=[m.type,(m.map&&m.map.uuid)||'nomap',(m.color&&m.color.getHexString())||'-',
       m.roughness,m.metalness,m.opacity,m.alphaTest,m.transparent?1:0,m.side,
       m.depthWrite?1:0,m.vertexColors?1:0,m.envMapIntensity,m.flatShading?1:0].join('|');
@@ -1494,7 +1544,7 @@ function buildHero(){
   addPose("slideDown","hero9-slide-down",2.4);
   addPose("slide","hero9-slide-knees",1.96);
   addPose("skate","hero8-skate",3.0);
-  heroShadow=fakeShadow(1.72,0.95);heroShadow.position.y=0.04;
+  heroShadow=fakeShadow(1.72,0.95,true);heroShadow.position.y=0.04;
   scene.add(heroShadow);
   heroRefl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
     new THREE.MeshBasicMaterial({transparent:true,opacity:0.17,depthWrite:false,alphaTest:0.02}));
@@ -3569,6 +3619,7 @@ function frame(){
       var b=$("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+err.message;
     }
   }
+  updateShadowInstancer();
   renderer.render(scene,camera);
 }
 
@@ -3609,7 +3660,8 @@ window.__game={
   step:function(dt){update(dt);renderer.render(scene,camera);},
   stepLogic:function(dt){update(dt);},
   render:function(){renderer.render(scene,camera);},
-  renderer:renderer,scene:scene,scrollers:scrollers,heroMeshes:heroMeshes,billboardMats:billboardMats
+  renderer:renderer,scene:scene,scrollers:scrollers,heroMeshes:heroMeshes,billboardMats:billboardMats,
+  shadowProxies:shadowProxies,shadowInst:shadowInst
 };
 </script>
 </body>
