@@ -799,6 +799,32 @@ function sceneAt(d){
   for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return sceneInfo(SCENES[i]);}
   return sceneInfo(SCENES[SCENES.length-1]);
 }
+/* ---- material dedup ------------------------------------------------------
+   Most of the street's static meshes were built with their own material
+   instance even when the settings are identical. Sharing one instance per
+   signature lets the merge pass below collapse them. Billboards are left
+   alone on purpose: they are tinted every frame from a per-material base
+   colour and disposed individually when a prop recycles. */
+function dedupeMaterials(){
+  var inBillboard=new Set();
+  billboardMats.forEach(function(m){if(m)inBillboard.add(m);});
+  var heroMats=new Set();
+  for(var hk in heroMeshes){if(heroMeshes[hk]&&heroMeshes[hk].material)heroMats.add(heroMeshes[hk].material);}
+  if(heroRefl&&heroRefl.material)heroMats.add(heroRefl.material);
+  if(heroShadow&&heroShadow.material)heroMats.add(heroShadow.material);
+  var shared={},swapped=0,unique=0,skipped=0;
+  scene.traverse(function(o){
+    if(!o.isMesh||!o.material)return;
+    var m=o.material;
+    if(inBillboard.has(m)||heroMats.has(m)||(m.userData&&(m.userData.exempt||m.userData.mutable))){skipped++;return;}
+    var key=[m.type,(m.map&&m.map.uuid)||'nomap',(m.color&&m.color.getHexString())||'-',
+      m.roughness,m.metalness,m.opacity,m.alphaTest,m.transparent?1:0,m.side,
+      m.depthWrite?1:0,m.vertexColors?1:0,m.envMapIntensity,m.flatShading?1:0].join('|');
+    if(!shared[key]){shared[key]=m;unique++;}
+    else if(shared[key]!==m){o.material=shared[key];swapped++;}
+  });
+  return {swapped:swapped,unique:unique,skipped:skipped};
+}
 /* ---- merge pass ----------------------------------------------------------
    Each scroller group moves as one unit, so its own static children can be
    merged into a single mesh per material without changing anything you see.
@@ -3516,8 +3542,9 @@ function frame(){
 onAllLoaded=function(){
   initEnvironment();
   buildWorld();
+  var _dm=dedupeMaterials();
   var _mg=mergeStaticGroups();
-  if(window.__lrDebug)console.log('merge pass: '+_mg.groups+' groups, '+_mg.saved+' draw calls saved');
+  if(window.__lrDebug)console.log('dedup: '+_dm.swapped+' swapped, '+_dm.unique+' shared, '+_dm.skipped+' kept apart | merge: '+_mg.groups+' groups, '+_mg.saved+' saved');
   buildHero();
   buildPools();
   buildKeys();
