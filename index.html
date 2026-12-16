@@ -730,22 +730,24 @@ function shellGeoFor(cardIdx,dir,H){
   if(!rects||!(H>0))return null;
   var HALF_Z=6.7,WIDE=13.4;
   var X_FACE=0.55*dir, X_FRONT=(0.55+SHELL_DEPTH)*dir;
-  var pos=[],uvs=[],ind=[];
+  var pos=[],uvs=[],ind=[],cols=[];
   /* u runs the way the box face runs it: the +x face counts u from +z down to
      -z, the -x face the other way round, so the shell's art lines up with the
      card behind it and the two faces still read correctly from the street. */
   function zu(u){return dir>0?(HALF_Z-u*WIDE):(u*WIDE-HALF_Z);}
   function uu(z){return dir>0?(HALF_Z-z)/WIDE:(z+HALF_Z)/WIDE;}
-  function pushQuad(p,uv,nx,ny,nz){
+  function pushQuad(p,uv,nx,ny,nz,shade){
     var ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2];
     var bx=p[2][0]-p[0][0],by=p[2][1]-p[0][1],bz=p[2][2]-p[0][2];
     var cx=ay*bz-az*by,cy=az*bx-ax*bz,cz=ax*by-ay*bx;
     var ord=(cx*nx+cy*ny+cz*nz)>=0?[0,1,2,3]:[0,3,2,1];
     var base=pos.length/3;
+    var sh=(shade===undefined)?1:shade;
     for(var k=0;k<4;k++){
       var i=ord[k];
       pos.push(p[i][0],p[i][1],p[i][2]);
       uvs.push(uv[i][0],uv[i][1]);
+      cols.push(sh,sh,sh);
     }
     ind.push(base,base+1,base+2,base,base+2,base+3);
   }
@@ -773,39 +775,51 @@ function shellGeoFor(cardIdx,dir,H){
              [[u0,v0],[u1,v0],[u1,v1],[u0,v1]],dir,0,0);
   }
   /* the reveals: four walls per opening, from the opening rim at the front
-     plane back to the card. Their colour is the plaster just outside the
-     opening, so a reveal reads as the wall folding in, not as a decal. */
+     plane back to the card. Each one carries the band of wall that folds into
+     it, so it shows the wall's own plaster and not one flat texel, and each is
+     shaded down: a recess is darker than the wall it sits in. A reveal that
+     takes the full sun at a grazing angle reads as a sheet of white paper
+     stuck on the building, which is what a flat, unshaded reveal did. */
   function clamp01(v){return v<0.004?0.004:(v>0.996?0.996:v);}
   for(i=0;i<rects.length;i++){
     var r=rects[i],ru0=r[0],ru1=r[1],rv0=1-r[3],rv1=1-r[2];
     var rz0=zu(ru0),rz1=zu(ru1),ry0=rv0*H,ry1=rv1*H;
     var inz=(rz1>rz0)?1:-1;
-    var uIn=(ru0+ru1)/2,vIn=(rv0+rv1)/2;
-    var uvA=[clamp01(ru0-0.008),vIn],uvB=[clamp01(ru1+0.008),vIn];
-    var uvTop=[uIn,clamp01(rv1+0.008)],uvBot=[uIn,clamp01(rv0-0.008)];
-    /* side wall at ru0 */
+    /* the wall bands just outside this opening: left, right, above, below */
+    var uL0=clamp01(ru0-Math.min(0.05,ru0*0.8));
+    var uR1=clamp01(ru1+Math.min(0.05,(1-ru1)*0.8));
+    var vB0=clamp01(rv0-Math.min(0.05,rv0*0.8));
+    var vT1=clamp01(rv1+Math.min(0.05,(1-rv1)*0.8));
+    /* side wall at ru0: rim at the front plane, wall plaster at the card */
     pushQuad([[X_FRONT,ry0,rz0],[X_FRONT,ry1,rz0],[X_FACE,ry1,rz0],[X_FACE,ry0,rz0]],
-             [uvA,uvA,uvA,uvA],0,0,inz);
+             [[ru0,rv0],[ru0,rv1],[uL0,rv1],[uL0,rv0]],0,0,inz,0.55);
     /* side wall at ru1 */
     pushQuad([[X_FRONT,ry0,rz1],[X_FRONT,ry1,rz1],[X_FACE,ry1,rz1],[X_FACE,ry0,rz1]],
-             [uvB,uvB,uvB,uvB],0,0,-inz);
-    /* head */
+             [[ru1,rv0],[ru1,rv1],[uR1,rv1],[uR1,rv0]],0,0,-inz,0.55);
+    /* head: the darkest face of a recess, it only ever sees sky bounce */
     pushQuad([[X_FRONT,ry1,rz0],[X_FRONT,ry1,rz1],[X_FACE,ry1,rz1],[X_FACE,ry1,rz0]],
-             [uvTop,uvTop,uvTop,uvTop],0,-1,0);
-    /* sill */
+             [[ru0,rv1],[ru1,rv1],[ru1,vT1],[ru0,vT1]],0,-1,0,0.34);
+    /* sill: catches the light thrown off the wall below it */
     pushQuad([[X_FRONT,ry0,rz0],[X_FRONT,ry0,rz1],[X_FACE,ry0,rz1],[X_FACE,ry0,rz0]],
-             [uvBot,uvBot,uvBot,uvBot],0,1,0);
+             [[ru0,rv0],[ru1,rv0],[ru1,vB0],[ru0,vB0]],0,1,0,0.70);
   }
   /* the shell's own edges, so it reads as a skin with thickness at the roof,
-     the pavement and the party walls instead of a floating pane */
-  var uvT=[0.5,0.996],uvB=[0.5,0.004],uvE=[0.004,0.5],uvE2=[0.996,0.5];
-  pushQuad([[X_FRONT,H,-HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,H,-HALF_Z]],[uvT,uvT,uvT,uvT],0,1,0);
-  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,0,HALF_Z],[X_FACE,0,HALF_Z],[X_FACE,0,-HALF_Z]],[uvB,uvB,uvB,uvB],0,-1,0);
-  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,H,-HALF_Z],[X_FACE,H,-HALF_Z],[X_FACE,0,-HALF_Z]],[uvE,uvE,uvE,uvE],0,0,-1);
-  pushQuad([[X_FRONT,0,HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,0,HALF_Z]],[uvE2,uvE2,uvE2,uvE2],0,0,1);
+     the pavement and the party walls instead of a floating pane. Each edge
+     carries the band of card it folds away from, not a single texel: one texel
+     is a flat sliver that blows out to white at the building's corner. */
+  var uA=clamp01(uu(-HALF_Z)),uB=clamp01(uu(HALF_Z));
+  pushQuad([[X_FRONT,H,-HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,H,-HALF_Z]],
+           [[uA,0.996],[uB,0.996],[uB,0.996],[uA,0.996]],0,1,0,0.58);
+  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,0,HALF_Z],[X_FACE,0,HALF_Z],[X_FACE,0,-HALF_Z]],
+           [[uA,0.004],[uB,0.004],[uB,0.004],[uA,0.004]],0,-1,0,0.42);
+  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,H,-HALF_Z],[X_FACE,H,-HALF_Z],[X_FACE,0,-HALF_Z]],
+           [[uA,0],[uA,1],[uA,1],[uA,0]],0,0,-1,0.58);
+  pushQuad([[X_FRONT,0,HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,0,HALF_Z]],
+           [[uB,0],[uB,1],[uB,1],[uB,0]],0,0,1,0.58);
   var g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
   g.setIndex(ind);
   g.computeVertexNormals();
   SHELL_CACHE[key]=g;
@@ -1550,7 +1564,12 @@ function buildWorld(){
       }
       /* the window shell: same card, same material, one extra draw, and only
          for the cards that declare a window grid */
-      var shell=new THREE.Mesh(new THREE.BufferGeometry(),wallMat);
+      /* the shell needs its own material: the same card and the same tint, but
+         with vertex shading so a reveal can sit in its own shadow */
+      var shellMat=wallMat.clone();
+      shellMat.vertexColors=true;
+      shellMat.needsUpdate=true;
+      var shell=new THREE.Mesh(new THREE.BufferGeometry(),shellMat);
       shell.visible=false;
       shell.frustumCulled=true;
       bGrp.add(shell);
@@ -1582,7 +1601,16 @@ function buildWorld(){
         if(tankMesh)tankMesh.position.y=hgt+1.4;
         mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
         mat.needsUpdate=true;
-        plasterMat.color.copy(mat.color).multiplyScalar(0.74);
+        if(shellMesh&&shellMesh.material){
+          shellMesh.material.map=mat.map;
+          shellMesh.material.color.copy(mat.color);
+          shellMesh.material.needsUpdate=true;
+        }
+        /* cement render is grey. Taking the card's tint and darkening it kept the
+           tint's warmth, and a warm wall facing straight down the street into the
+           sun came out cream, not grey. Desaturate it first, then darken. */
+        var _pl=0.2126*mat.color.r+0.7152*mat.color.g+0.0722*mat.color.b;
+        plasterMat.color.copy(mat.color).lerp(new THREE.Color(_pl,_pl,_pl),0.78).multiplyScalar(0.60);
         plasterMat.needsUpdate=true;
         if(shellMesh){
           /* key the shell on the card the block is actually wearing, not on the
