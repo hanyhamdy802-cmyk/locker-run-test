@@ -994,6 +994,9 @@ function dedupeMaterials(){
   var shared={},swapped=0,unique=0,skipped=0;
   scene.traverse(function(o){
     if(!o.isMesh||!o.material)return;
+    /* a multi-material mesh carries its own material array: sharing that array
+       between two meshes would give every building the first block's card */
+    if(Array.isArray(o.material)){skipped++;return;}
     var m=o.material;
     if(inBillboard.has(m)||heroMats.has(m)||(m.userData&&(m.userData.exempt||m.userData.mutable||m.userData.noDedup))){skipped++;return;}
     var key=[m.type,(m.map&&m.map.uuid)||'nomap',(m.color&&m.color.getHexString())||'-',
@@ -1152,11 +1155,32 @@ function buildWorld(){
         plasterMat.needsUpdate=true;
       };
       skinBlock(bGrp,wallMat,bs,wall,par,tank);
-      (function(wm,pm,tm){
-        scrollers.push({obj:bGrp,total:198,baseX:side*7.75,reset:function(){skinBlock(bGrp,wallMat,bs,wm,pm,tm);}});
-      })(wall,par,tank);
+      /* every value the reset needs is captured here: bGrp, wallMat and bs are
+         var-declared in the loop body, so a closure that reads them directly
+         would re-skin the last block on every recycle instead of its own */
+      (function(grp,mat,variant,wm,pm,tm){
+        scrollers.push({obj:grp,total:198,baseX:side*7.75,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm);}});
+      })(bGrp,wallMat,bs,wall,par,tank);
     }
   });
+  /* The illustrated card set. Registered after the street is built, then every
+     block re-skins in place. heightM is the card's declared building height and
+     is the authority: the block is set to it, so a card is never rescaled. The
+     bottom edge of every card is the shop threshold and sits at y = 0. */
+  (function(){
+    var cards=[["a",9.5],["b",14],["c",10],["d",24],["e",12.5],["f",20],["g",16],["h",9]];
+    var left=cards.length;
+    cards.forEach(function(c,i){
+      registerFacadeSkin(i,"assets/facade-"+c[0]+".jpg",c[1]).then(function(){
+        if(--left===0){
+          scrollers.forEach(function(sc){
+            if(sc.reset&&sc.baseX!==undefined&&Math.abs(Math.abs(sc.baseX)-7.75)<0.02)sc.reset();
+          });
+        }
+      }).catch(function(e){if(window.console)console.warn(e&&e.message||e);});
+    });
+  })();
+
   /* a second, taller row behind each front row: parallax depth */
   [-1,1].forEach(function(side){
     for(var bs2=0;bs2<8;bs2++){
