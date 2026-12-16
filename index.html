@@ -213,11 +213,17 @@ var SPR="assets/sprites/";
 /* Omar's painted props are full-resolution cards in assets/, not sheet sprites */
 ["cart","stall","sacks","scooter","barberpole","awning"].forEach(function(k){loadImg(k,"assets/"+k+".webp");});
 /* The same art with its edges faded out, so a sky card has no visible border. */
-function featherTex(key){
+function featherTex(key,keepH,keepW){
   var im=IMGS[key];if(!im)return tex(key);
   var w=im.naturalWidth,h=im.naturalHeight;
   var c=document.createElement("canvas");c.width=w;c.height=h;
-  var g=c.getContext("2d");g.drawImage(im,0,0,w,h);
+  var g=c.getContext("2d");
+  /* The backdrop painting carries a mosque, dome and minaret in its middle, and
+     on a plane above the rooftops they hang in the air with nothing under them.
+     Only the cloud field is kept: the top-left region of the art, which has no
+     skyline in it, stretched over the card. */
+  var kh=keepH||1,kw=keepW||1;
+  g.drawImage(im,0,0,Math.round(w*kw),Math.round(h*kh),0,0,w,h);
   g.globalCompositeOperation="destination-in";
   var hz=g.createLinearGradient(0,0,w,0);
   hz.addColorStop(0,"rgba(0,0,0,0)");hz.addColorStop(0.17,"rgba(0,0,0,1)");
@@ -1079,7 +1085,7 @@ function buildWorld(){
      on a canvas with its edges feathered to zero alpha, so it melts into the
      gradient instead of ending on a straight line. */
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
-    new THREE.MeshBasicMaterial({map:featherTex("backdrop"),fog:false,transparent:true,depthWrite:false}));
+    new THREE.MeshBasicMaterial({map:featherTex("backdrop",0.34,0.52),fog:false,transparent:true,depthWrite:false}));
   backdropMesh.position.set(0,28,-172);worldGroup.add(backdropMesh);
   backdropNightMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
     new THREE.MeshBasicMaterial({map:tex("backdropNight"),fog:false,transparent:true,opacity:0}));
