@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 #stage{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(100vw,calc(100dvh*.5625),560px);height:100dvh;overflow:hidden;background:#a8d4f0;box-shadow:0 0 70px rgba(0,0,0,.65)}
 /* the course is built for a tall screen; in landscape the stage would only use a
    quarter of the width, so say plainly that it wants the phone upright */
-#rotateHint{display:none;position:absolute;inset:0;z-index:9;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(4,10,32,.93);color:#ffc93c;font-size:22px;font-weight:900;line-height:1.7}
+#rotateHint{display:none;position:fixed;inset:0;z-index:60;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(4,10,32,.96);color:#ffc93c;font-size:22px;font-weight:900;line-height:1.7}
 #rotateHint span{display:block;font-size:16px;color:#cfe0f5;margin-top:6px}
 @media (orientation:landscape) and (max-height:560px){#rotateHint{display:flex}}
 #gl{position:absolute;inset:0}
