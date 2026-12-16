@@ -1103,6 +1103,32 @@ function awningTex(){
     g.fillStyle=sh;g.fillRect(0,h*0.55,w,h*0.45);
   });
 }
+/* Lane lines. The road is what tells the player where he is: without them a key
+   in the next lane reads as a key in his own, because there is nothing on the
+   ground to measure against. Two dashed lines on the lane boundaries, one draw
+   call each, riding in worldGroup so they travel with the street. */
+function laneLineTex(){
+  return canvasTex(32,256,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    g.fillStyle="rgba(255,255,255,0.92)";
+    g.fillRect(w*0.28,0,w*0.44,h*0.5);
+  });
+}
+function buildLaneLines(){
+  var t=laneLineTex();
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(1,34);
+  t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  var mat=new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:0.85,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  [-1.6,1.6].forEach(function(x){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(0.13,200),mat);
+    m.rotation.x=-Math.PI/2;
+    m.position.set(x,0.014,-92);
+    m.renderOrder=1;
+    worldGroup.add(m);
+  });
+}
 function buildShopfrontBand(){
   var stoneMat=new THREE.MeshStandardMaterial({color:0xa89e8f,roughness:0.92,metalness:0.03});
   var jambMat=new THREE.MeshStandardMaterial({color:0x9b8b74,roughness:0.88,metalness:0.04});
@@ -1198,6 +1224,7 @@ function buildShopGoods(){
 }
 function buildWorld(){
   buildShopfrontBand();
+  buildLaneLines();
   /* The sky keeps its clouds and loses the hard-edged rectangle: the same art
      on a canvas with its edges feathered to zero alpha, so it melts into the
      gradient instead of ending on a straight line. */
@@ -3860,7 +3887,7 @@ function update(dt){
     if(k.mesh.userData.keyShadow)k.mesh.userData.keyShadow.position.y=-k.y+0.03;
     if(z>1.7){k.active=false;k.mesh.visible=false;return;}
     if(playing&&!k.taken&&Math.abs(z)<0.85&&
-       Math.abs(state.heroX-LANES[k.lane])<1.05&&
+       Math.abs(state.heroX-LANES[k.lane])<0.85&&
        Math.abs((state.heroY+1.25)-k.y)<1.4){
       k.taken=true;k.active=false;k.mesh.visible=false;
       state.keys++;sfx.key();updateHUD();
