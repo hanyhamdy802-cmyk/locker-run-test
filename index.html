@@ -673,6 +673,28 @@ function facadeTex(v){
     g.fillStyle="rgba(30,26,22,.35)";g.fillRect(0,0,w,18);
   });
 }
+
+/* ============ the street as a list of scenes ============ */
+/* Each scene carries its own facades, props, crowd density, palette and name.
+   The count is a list, so changing how many scenes stage 1 has is editing this
+   array, not rebuilding the street. */
+var SCENES=[
+  {n:"الشارع القديم",   a:0,   b:110, tint:0xffe9d0, props:"objects", crowd:0.45, facade:[0,1]},
+  {n:"السوق",           a:110, b:225, tint:0xffd9b0, props:"market",  crowd:0.62, facade:[0,2]},
+  {n:"ورشة وبناء",      a:225, b:340, tint:0xf0e2cc, props:"build",   crowd:0.28, facade:[3,1]},
+  {n:"تقاطع وزحمة",     a:340, b:455, tint:0xfff0d8, props:"objects", crowd:0.50, facade:[1,2]},
+  {n:"قهوة وكشك",       a:455, b:570, tint:0xffe6c4, props:"market",  crowd:0.55, facade:[0,3]},
+  {n:"حارة سكنية",      a:570, b:690, tint:0xf2e6d6, props:"people",  crowd:0.66, facade:[2,0]},
+  {n:"الكوبري",         a:690, b:800, tint:0xe8eef2, props:"objects", crowd:0.24, facade:[3,2]},
+  {n:"شارع المحطة",     a:800, b:910, tint:0xffdfc0, props:"market",  crowd:0.55, facade:[1,0]},
+  {n:"بلكونات وغسيل",   a:910, b:1010,tint:0xf6ece0, props:"people",  crowd:0.60, facade:[2,1]},
+  {n:"آخر الليل",       a:1010,b:1100,tint:0xd9dcf0, props:"objects", crowd:0.34, facade:[0,3]},
+  {n:"باب اللوكر",      a:1100,b:1181,tint:0xffe0a8, props:"market",  crowd:0.50, facade:[1,2]}
+];
+function sceneAt(d){
+  for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return SCENES[i];}
+  return SCENES[SCENES.length-1];
+}
 function buildWorld(){
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
     new THREE.MeshBasicMaterial({map:tex("backdrop"),fog:false,transparent:true}));
@@ -712,8 +734,8 @@ function buildWorld(){
     for(var bs=0;bs<15;bs++){
       var bGrp=new THREE.Group();
       var hi=15.5+((bs*7+side+3)%4)*1.0; /* roof line varies every few blocks */
-      var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,hi,13.4),
-        facadeMats[(bs+(side>0?2:0))%facadeMats.length]);
+      var wallMat=facadeMats[(bs+(side>0?2:0))%facadeMats.length].clone();
+      var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,hi,13.4),wallMat);
       wall.position.set(0,hi/2,0);
       bGrp.add(wall);
       /* parapet, water tank, dishes on the roof */
@@ -727,7 +749,16 @@ function buildWorld(){
       }
       bGrp.position.set(side*7.75,0,6.6-bs*13.2);
       worldGroup.add(bGrp);
-      scrollers.push({obj:bGrp,total:198,baseX:side*7.75});
+      /* each block wears the facades and palette of the scene it stands in, and
+         changes as it recycles into the next one */
+      var skinBlock=function(grp,mat,variant){
+        var sc2=sceneAt(typeof state!=="undefined"?state.dist:0);
+        mat.map=facadeMats[sc2.facade[variant%2]%facadeMats.length].map;
+        mat.color.setHex(sc2.tint);
+        mat.needsUpdate=true;
+      };
+      skinBlock(bGrp,wallMat,bs);
+      scrollers.push({obj:bGrp,total:198,baseX:side*7.75,reset:function(){skinBlock(bGrp,wallMat,bs);}});
     }
   });
   /* a second, taller row behind each front row: parallax depth */
@@ -1180,12 +1211,12 @@ function buildWorld(){
           var wantPerson=pattern[sidePickCount++%pattern.length];
           var projected=(typeof state!=="undefined"?state.dist:0)-holder.position.z;
           /* the last third of the street is being built: scaffolding, painters, barriers */
-          var kind=wantPerson?"people":(projected>365&&projected<775?"marketObjects":"objects");
-          if(projected>700&&rng()<0.5)kind="build";
-          /* kerbside parking: cars nose to tail along both sides, the way the street really is */
+          var sc3=sceneAt(typeof state!=="undefined"?state.dist:0);
+          var kind=wantPerson?"people":(sc3.props==="market"?"marketObjects":"objects");
+          if(sc3.props==="build"&&rng()<0.55)kind="build";
           else if(kind==="objects"&&rng()<0.85)kind="parked";
-          /* people walk in the road itself, between the parked cars */
-          else if(kind==="people"&&rng()<0.42)kind="roadwalk";
+          /* people walk in the road itself, as many as this scene calls for */
+          else if(kind==="people"&&rng()<sc3.crowd)kind="roadwalk";
           entry.kind=kind;
           def=drawSideDef(kind);
         }
@@ -2622,7 +2653,7 @@ function resetRun(){
   state.skating=false;state.skateSeg=0;
   state.missionStage=0;state.prevDist=0;state.recorded=false;
   state.squashX=1;state.squashV=0;state.runPhase=0;state.prevStep=0;
-  spawnedRows={};spawnedHearts={};SET_PIECES.forEach(function(sp){sp.said=false;});
+  spawnedRows={};spawnedHearts={};SET_PIECES.forEach(function(sp){sp.said=false;});state.sceneName=null;
   gates.forEach(function(g){g.passed=false;});
   crossings.forEach(function(c){c.warned=false;c.resolved=false;});
   obstaclePool.forEach(function(o){o.active=false;o.grp.visible=false;});
@@ -2979,6 +3010,12 @@ function update(dt){
   var scrollAmt=playing?state.speed*dt:(state.mode==="menu"?4.2*dt:0);
   if(state.mode==="menu")menuScroll+=scrollAmt;
   if(scrollAmt>0)scrollWorld(scrollAmt,dt);
+
+  /* entering a new scene: say where you are, once */
+  if(playing){
+    var scNow=sceneAt(state.dist);
+    if(state.sceneName!==scNow.n){state.sceneName=scNow.n;if(state.dist>4)toast(scNow.n);}
+  }
 
   /* scripted moments announce themselves as they come */
   if(playing)SET_PIECES.forEach(function(sp){
