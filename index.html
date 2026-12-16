@@ -813,12 +813,21 @@ function plasterTex(){
     g.fillStyle=st;g.fillRect(0,h*0.70,w,h*0.30);
     /* a few small flank windows: recess, sill, half-closed shutter */
     [[0.26,0.30],[0.47,0.34],[0.66,0.28]].forEach(function(wd,k){
-      var wx=w*(wd[0]+0.02),ww=w*0.34,wy=h*wd[1],wh=h*0.055;
-      g.fillStyle="rgba(58,56,54,.72)";g.fillRect(wx,wy,ww,wh);
-      g.fillStyle="rgba(150,170,190,.18)";g.fillRect(wx+2,wy+2,ww-4,wh*0.4);
-      g.fillStyle=k%2?"#6b4a2a":"#3f5a3a";
-      g.fillRect(wx,wy,ww*0.34,wh);
-      g.fillStyle="rgba(226,218,204,.95)";g.fillRect(wx-3,wy+wh,ww+6,3);
+      var wx=w*(wd[0]+0.02),ww=w*0.30,wy=h*wd[1],wh=h*0.050;
+      /* plaster reveal: the opening sits in a slightly recessed frame */
+      g.fillStyle="rgba(196,186,168,.95)";g.fillRect(wx-4,wy-4,ww+8,wh+10);
+      g.fillStyle="rgba(120,112,98,.55)";g.fillRect(wx-4,wy-4,ww+8,2);
+      g.fillStyle="rgba(255,255,255,.28)";g.fillRect(wx-4,wy+wh+4,ww+8,2);
+      /* the opening itself, dark with a soft light at the top */
+      var ig=g.createLinearGradient(0,wy,0,wy+wh);
+      ig.addColorStop(0,"rgba(34,32,30,.92)");ig.addColorStop(1,"rgba(58,54,48,.88)");
+      g.fillStyle=ig;g.fillRect(wx,wy,ww,wh);
+      /* a shallow sill and a shadow cast under the lintel */
+      g.fillStyle="rgba(20,18,16,.45)";g.fillRect(wx,wy,ww,3);
+      g.fillStyle="rgba(232,224,208,.9)";g.fillRect(wx-3,wy+wh,ww+6,4);
+      /* one shutter leaf, half open */
+      g.fillStyle=k%2?"#6b4a2a":"#3f5a3a";g.fillRect(wx,wy,ww*0.28,wh);
+      g.fillStyle="rgba(0,0,0,.18)";g.fillRect(wx+ww*0.28,wy,1.5,wh);
     });
     /* drainpipe down the flank */
     g.fillStyle="rgba(120,116,108,.85)";g.fillRect(w*0.86,0,w*0.045,h);
@@ -1082,14 +1091,16 @@ function buildWorld(){
       /* the street face wears the card; every other face is plaster, so a tall
          building's flank is a plaster party wall instead of a squeezed card */
       var plasterMat=new THREE.MeshStandardMaterial({map:plasterMap,roughness:0.96,metalness:0.0});
-      var wallMats=[plasterMat,plasterMat,roofTopMat,plasterMat,plasterMat,plasterMat];
-      wallMats[side>0?1:0]=wallMat;
+      /* the card goes on both x faces, so the face that looks at the street wears
+         it whichever way the block is built; the inner face is never seen. The
+         other four faces are plaster: party walls, roof, soffit. */
+      var wallMats=[wallMat,wallMat,roofTopMat,plasterMat,plasterMat,plasterMat];
       var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,1,13.4),wallMats);
       wall.position.set(0,0.5,0);wall.scale.y=hi;
       bGrp.add(wall);
       /* parapet, water tank, dishes on the roof */
       var par=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.8,13.4),
-        new THREE.MeshStandardMaterial({map:plasterMap,color:0xc2b6a2,roughness:1.0}));
+        new THREE.MeshStandardMaterial({map:plasterMap,color:0xa99d88,roughness:1.0}));
       par.position.set(0,hi+0.4,0);bGrp.add(par);
       var tank=null;
       if(bs%3===0){
