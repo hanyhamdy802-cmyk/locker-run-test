@@ -141,7 +141,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
   </div>
   <div id="errBox" class="hidden"></div>
 </div>
-<div id="rotateHint">لفّ الموبايل عمودي 📱<span>اللعبة مصممة للشاشة الطويلة</span></div>
+<div id="rotateHint">لفّ الموبايل عمودي<span>اللعبة مصممة للشاشة الطويلة</span></div>
 <script src="assets/three.min.js"></script>
 <script>
 "use strict";
@@ -452,6 +452,7 @@ var shadowGeo=new THREE.PlaneGeometry(1,1);
 function fakeShadow(w,op){
   var m=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({
     map:shadowTex,transparent:true,depthWrite:false,opacity:op||1}));
+  m.userData.isShadow=true; /* shadowGeo is shared by every shadow: never dispose it */
   m.rotation.x=-Math.PI/2;m.scale.set(w,w*0.42,1);m.position.y=0.03;m.renderOrder=1;
   return m;
 }
@@ -981,7 +982,14 @@ function buildWorld(){
     (function(holder,entry){
       entry.reset=function(){
         unregisterBillboard(entry.prop);
-        while(holder.children.length)holder.remove(holder.children[0]);
+        while(holder.children.length){
+          var old=holder.children[0];holder.remove(old);
+          /* the sidewalk prop is rebuilt from scratch on every recycle: free its
+             own geometry and material here, or every pass leaks a plane. The
+             texture and the shared shadow geometry are never disposed. */
+          if(old.geometry&&!old.userData.isShadow)old.geometry.dispose();
+          if(old.material)old.material.dispose();
+        }
         var def=entry.forcedDef;
         if(!def){
           var pattern=[1,1,0,1,0,1,1,0,1,0,1,1,0,1];
