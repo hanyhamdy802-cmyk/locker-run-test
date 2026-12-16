@@ -180,7 +180,7 @@ function initEnvironment(){
     scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
   }catch(e){}
 }
-var camera=new THREE.PerspectiveCamera(59,0.5625,0.1,360);
+var camera=new THREE.PerspectiveCamera(64,0.5625,0.1,360);
 var hemiLight=new THREE.HemisphereLight(0xd8efff,0x8a6a44,1.24);
 scene.add(hemiLight);
 var sun=new THREE.DirectionalLight(0xffe7bd,2.35);
@@ -670,7 +670,7 @@ function registerFacadeSkin(index,url,heightM){
    signage still read exactly as painted, and the glass now sits at the bottom
    of a real recess that takes the same sun as the balconies.
    Cost: one extra draw per block that wears a shell card. No new material. */
-var SHELL_DEPTH=0.18;
+var SHELL_DEPTH=0.40;
 var SHELL_CACHE={};
 /* [u0,u1,v0,v1] in card image space, v measured from the TOP of the image, so
    the numbers can be read straight off the card in an image editor. */
@@ -4224,12 +4224,17 @@ function update(dt){
   var bendCam=bendAt(state.dist);
   var pfCam=pathAt(state.dist);
   var ch=Math.cos(pfCam.h),sh2=Math.sin(pfCam.h);
-  camera.position.set(pfCam.x+state.heroX*0.44*ch-6.98*sh2,
-    3.74+bobY+state.heroY*0.34+shY,
-    pfCam.z+state.heroX*0.44*sh2+6.98*ch);
-  camera.lookAt(pfCam.x+state.heroX*0.62*ch+16.2*sh2,
-    1.36+state.heroY*0.22,
-    pfCam.z+state.heroX*0.62*sh2-16.2*ch);
+  /* The frame opens: camera up and the lens a little wider, so the rooflines
+     and a balcony come into the shot and the runner sits inside the street
+     instead of in front of it. Not a pull-back: the distance from the camera to
+     the runner is held, so his on-screen height is within a few percent of what
+     it was and the far obstacles stay the size the jump timing is read at. */
+  camera.position.set(pfCam.x+state.heroX*0.44*ch-6.1*sh2,
+    4.60+bobY+state.heroY*0.34+shY,
+    pfCam.z+state.heroX*0.44*sh2+6.1*ch);
+  camera.lookAt(pfCam.x+state.heroX*0.62*ch+17.0*sh2,
+    1.90+state.heroY*0.22,
+    pfCam.z+state.heroX*0.62*sh2-17.0*ch);
 }
 function frame(){
   requestAnimationFrame(frame);
