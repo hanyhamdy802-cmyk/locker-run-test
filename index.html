@@ -799,6 +799,47 @@ function sceneAt(d){
   for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return sceneInfo(SCENES[i]);}
   return sceneInfo(SCENES[SCENES.length-1]);
 }
+/* ---- merge pass ----------------------------------------------------------
+   Each scroller group moves as one unit, so its own static children can be
+   merged into a single mesh per material without changing anything you see.
+   Groups that animate a child, rebuild it on recycle or bob a prop are left
+   alone: merging those would kill the motion. */
+function mergeStaticGroups(){
+  var saved=0,mergedGroups=0;
+  var BGU=THREE.BufferGeometryUtils;
+  if(!BGU||!BGU.mergeGeometries)return {saved:0,groups:0};
+  scrollers.forEach(function(s){
+    if(s.reset||s.sway||s.prop||s.isPerson)return;
+    var grp=s.obj,byMat={};
+    grp.children.slice().forEach(function(c){
+      if(!c.isMesh||c.userData.isShadow||c.userData.noMerge)return;
+      if(!c.material||!c.geometry)return;
+      (byMat[c.material.uuid]||(byMat[c.material.uuid]=[])).push(c);
+    });
+    Object.keys(byMat).forEach(function(k){
+      var arr=byMat[k];
+      if(arr.length<2)return;
+      var geos=[],ok=true;
+      arr.forEach(function(m){
+        if(!m.geometry.attributes.position||!m.geometry.attributes.uv)ok=false;
+        m.updateMatrix();
+        geos.push(m.geometry.clone().applyMatrix4(m.matrix));
+      });
+      if(!ok){geos.forEach(function(g){g.dispose();});return;}
+      var merged=null;
+      try{merged=BGU.mergeGeometries(geos,false);}catch(e){merged=null;}
+      geos.forEach(function(g){g.dispose();});
+      if(!merged)return;
+      var mesh=new THREE.Mesh(merged,arr[0].material);
+      mesh.castShadow=arr[0].castShadow;mesh.receiveShadow=arr[0].receiveShadow;
+      mesh.renderOrder=arr[0].renderOrder;
+      arr.forEach(function(m){grp.remove(m);if(m.geometry&&!m.userData.isShadow)m.geometry.dispose();});
+      grp.add(mesh);
+      saved+=arr.length-1;mergedGroups++;
+    });
+  });
+  return {saved:saved,groups:mergedGroups};
+}
 function buildWorld(){
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
     new THREE.MeshBasicMaterial({map:tex("backdrop"),fog:false,transparent:true}));
@@ -3475,6 +3516,8 @@ function frame(){
 onAllLoaded=function(){
   initEnvironment();
   buildWorld();
+  var _mg=mergeStaticGroups();
+  if(window.__lrDebug)console.log('merge pass: '+_mg.groups+' groups, '+_mg.saved+' draw calls saved');
   buildHero();
   buildPools();
   buildKeys();
