@@ -678,19 +678,57 @@ function facadeTex(v){
 /* Each scene carries its own facades, props, crowd density, palette and name.
    The count is a list, so changing how many scenes stage 1 has is editing this
    array, not rebuilding the street. */
+/* The street holds ids and distances only. What a scene looks like lives in
+   SCENE_CONTENT, so scene content can be replaced without touching mechanics.
+   A scene entry here is: {id, a, b} and nothing else. */
 var SCENES=[
-  {n:"الشارع القديم",   a:0,   b:110, tint:0xffe9d0, props:"objects", crowd:0.45, facade:[0,1]},
-  {n:"السوق",           a:110, b:225, tint:0xffd9b0, props:"market",  crowd:0.62, facade:[0,2]},
-  {n:"ورشة وبناء",      a:225, b:340, tint:0xf0e2cc, props:"build",   crowd:0.28, facade:[3,1]},
-  {n:"تقاطع وزحمة",     a:340, b:455, tint:0xfff0d8, props:"objects", crowd:0.50, facade:[1,2]},
-  {n:"قهوة وكشك",       a:455, b:570, tint:0xffe6c4, props:"market",  crowd:0.55, facade:[0,3]},
-  {n:"حارة سكنية",      a:570, b:690, tint:0xf2e6d6, props:"people",  crowd:0.66, facade:[2,0]},
-  {n:"الكوبري",         a:690, b:800, tint:0xe8eef2, props:"objects", crowd:0.24, facade:[3,2]},
-  {n:"شارع المحطة",     a:800, b:910, tint:0xffdfc0, props:"market",  crowd:0.55, facade:[1,0]},
-  {n:"بلكونات وغسيل",   a:910, b:1010,tint:0xf6ece0, props:"people",  crowd:0.60, facade:[2,1]},
-  {n:"آخر الليل",       a:1010,b:1100,tint:0xd9dcf0, props:"objects", crowd:0.34, facade:[0,3]},
-  {n:"باب اللوكر",      a:1100,b:1181,tint:0xffe0a8, props:"market",  crowd:0.50, facade:[1,2]}
+  {id:"old-quarter", a:0,   b:110},
+  {id:"market",      a:110, b:225},
+  {id:"works",       a:225, b:340},
+  {id:"junction",    a:340, b:455},
+  {id:"cafe-kiosk",  a:455, b:570},
+  {id:"residential", a:570, b:690},
+  {id:"flyover",     a:690, b:800},
+  {id:"station",     a:800, b:910},
+  {id:"laundry",     a:910, b:1010},
+  {id:"night",       a:1010,b:1100},
+  {id:"locker-door", a:1100,b:1181}
 ];
+/* ---- scene content registry: the seam between mechanics and content ---- */
+/* Default content, used until a scene's content is replaced. Replace with:
+     registerSceneContent("market", {name:"السوق", tint:0xffd9b0, props:"market",
+       crowd:0.62, facades:[0,2], hazards:["cart-crossing"], discovery:"crate-slide"});
+   Anything left out falls back to these defaults, so partial content is safe. */
+var SCENE_DEFAULTS={name:"شارع",tint:0xffffff,props:"objects",crowd:0.45,
+  facades:[0,1],hazards:[],discovery:null};
+var SCENE_CONTENT={
+  "old-quarter":{name:"الشارع القديم",  tint:0xffe9d0,props:"objects",crowd:0.45,facades:[0,1]},
+  "market":     {name:"السوق",          tint:0xffd9b0,props:"market", crowd:0.62,facades:[0,2]},
+  "works":      {name:"ورشة وبناء",     tint:0xf0e2cc,props:"build",  crowd:0.28,facades:[3,1]},
+  "junction":   {name:"تقاطع وزحمة",    tint:0xfff0d8,props:"objects",crowd:0.50,facades:[1,2]},
+  "cafe-kiosk": {name:"قهوة وكشك",      tint:0xffe6c4,props:"market", crowd:0.55,facades:[0,3]},
+  "residential":{name:"حارة سكنية",     tint:0xf2e6d6,props:"people", crowd:0.66,facades:[2,0]},
+  "flyover":    {name:"الكوبري",        tint:0xe8eef2,props:"objects",crowd:0.24,facades:[3,2]},
+  "station":    {name:"شارع المحطة",    tint:0xffdfc0,props:"market", crowd:0.55,facades:[1,0]},
+  "laundry":    {name:"بلكونات وغسيل",  tint:0xf6ece0,props:"people", crowd:0.60,facades:[2,1]},
+  "night":      {name:"آخر الليل",      tint:0xd9dcf0,props:"objects",crowd:0.34,facades:[0,3]},
+  "locker-door":{name:"باب اللوكر",     tint:0xffe0a8,props:"market", crowd:0.50,facades:[1,2]}
+};
+function registerSceneContent(id,content){
+  var base={},k;
+  for(k in SCENE_DEFAULTS)base[k]=SCENE_DEFAULTS[k];
+  var prev=SCENE_CONTENT[id]||{};
+  for(k in prev)base[k]=prev[k];
+  for(k in content)base[k]=content[k];
+  SCENE_CONTENT[id]=base;
+  return base;
+}
+/* a scene as the mechanics see it: id, distance window and resolved content */
+function sceneInfo(sc){
+  var c=SCENE_CONTENT[sc.id]||SCENE_DEFAULTS;
+  return {id:sc.id,a:sc.a,b:sc.b,name:c.name,tint:c.tint,props:c.props,
+    crowd:c.crowd,facades:c.facades,hazards:c.hazards,discovery:c.discovery};
+}
 
 /* ============ the path ============ */
 /* The street is a path of segments: straight runs and arcs. For any distance
@@ -731,8 +769,8 @@ function pathAt(d){
   return {x:x,z:z,h:h};
 }
 function sceneAt(d){
-  for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return SCENES[i];}
-  return SCENES[SCENES.length-1];
+  for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return sceneInfo(SCENES[i]);}
+  return sceneInfo(SCENES[SCENES.length-1]);
 }
 function buildWorld(){
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
@@ -792,7 +830,7 @@ function buildWorld(){
          changes as it recycles into the next one */
       var skinBlock=function(grp,mat,variant){
         var sc2=sceneAt(typeof state!=="undefined"?state.dist:0);
-        mat.map=facadeMats[sc2.facade[variant%2]%facadeMats.length].map;
+        mat.map=facadeMats[sc2.facades[variant%2]%facadeMats.length].map;
         mat.color.setHex(sc2.tint);
         mat.needsUpdate=true;
       };
