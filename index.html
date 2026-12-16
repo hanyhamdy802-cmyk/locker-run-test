@@ -2136,9 +2136,9 @@ function buildKeyMesh(ankh){
   glow.position.z=-0.06;glow.renderOrder=3;grp.add(glow);
   /* a soft shadow on the asphalt under the key, so it reads as an object in the
      street instead of a sticker laid over the picture */
-  var shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.05),
+  var shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.35,1.35),
     new THREE.MeshBasicMaterial({map:keyShadowTex(),color:0x000000,transparent:true,
-      opacity:0.42,depthWrite:false}));
+      opacity:0.58,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=-1.2;shadow.renderOrder=1;grp.add(shadow);
   grp.userData.keyShadow=shadow;
   return grp;
