@@ -1235,7 +1235,7 @@ function buildHero(){
     var m=billboard(key,height);
     m.material.alphaTest=0.03;m.material.depthWrite=false;
     m.material.userData.exempt=true;
-    m.renderOrder=4;m.visible=false;
+    m.renderOrder=6;m.visible=false; /* the runner draws last */
     heroGroup.add(m);heroMeshes[name]=m;
   }
   addPose("run0","hero3-run0",HERO_H);
@@ -1250,7 +1250,7 @@ function buildHero(){
   scene.add(heroShadow);
   heroRefl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
     new THREE.MeshBasicMaterial({transparent:true,opacity:0.17,depthWrite:false,alphaTest:0.02}));
-  heroRefl.renderOrder=1;scene.add(heroRefl);
+  heroRefl.renderOrder=0;scene.add(heroRefl); /* under the contact shadow, no z-fight */
 }
 /* Exactly ONE pose is visible in any frame, fully opaque. Cross-fading
    two offset body sprites is what produced the ghost double body;
@@ -1450,7 +1450,7 @@ function buildObstacle(type,def){
     new THREE.MeshBasicMaterial({map:bubbleTex(BUBBLE_DEFS[type][0],BUBBLE_DEFS[type][1]),
       transparent:true,depthWrite:false}));
   bub.position.y=def.h+1.18;
-  bub.renderOrder=5;
+  bub.renderOrder=3; /* cue bubbles sit under the runner, never over him */
   grp.add(bub);
   grp.visible=false;scene.add(grp);
   return {grp:grp,spr:spr,bubble:bub,warn:warn,type:type,key:def.k,h:def.h,
@@ -3073,7 +3073,7 @@ function update(dt){
   var wantJump=!state.grounded?state.jumpBlend>0.3:state.jumpBlend>0.55;
   var slideStage=null;
   if(state.sliding&&!state.skating)
-    slideStage=(!state.grounded||state.slideElapsed<0.07||state.slideT<0.08)
+    slideStage=(!state.grounded||state.slideElapsed<0.15||state.slideT<0.17)
       ?"slideDown":"slide";
   setHeroPose(wantSkate?"skate":slideStage?slideStage:wantJump?"jump":RUN_POSES[stepIdx]);
   /* footfall dust on each contact pose */
