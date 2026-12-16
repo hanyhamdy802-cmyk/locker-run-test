@@ -1529,11 +1529,16 @@ function buildWorld(){
     });
   })();
 
-  /* a second, taller row behind each front row: parallax depth */
+  /* a second row behind each front row: parallax depth, never a slab in the sky.
+     The rule, and it is a rule rather than a per-block patch: a backdrop block
+     carries no card, no parapet and no dressing, so it may never stand above a
+     roofline. The shortest card is 9 m, so every backdrop top is held under it.
+     The old formula ran to 13.9 m and stood pale, flat blocks above the 9, 9.5
+     and 10 m cards all the way down the street. */
+  var BACKDROP_MAX_H=8.4;
   [-1,1].forEach(function(side){
     for(var bs2=0;bs2<8;bs2++){
-      var backH=7.5+((bs2*3)%5)*1.6; /* stays under the shortest card (9 m), so a
-                                        plain block never stands above a roofline */
+      var backH=Math.min(BACKDROP_MAX_H,6.2+((bs2*3)%5)*0.55);
       var back=new THREE.Mesh(new THREE.BoxGeometry(1.2,backH,26),
         new THREE.MeshStandardMaterial({map:plasterMap,color:0xbfb39d,roughness:0.98}));
       back.position.set(side*15.5,backH/2,-bs2*26);
