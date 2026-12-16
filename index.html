@@ -3359,6 +3359,15 @@ function update(dt){
   updateAtmosphere(dt);
   updateParticles(dt);
 
+  /* camera frame follows the path: the world is moved and turned under a fixed
+     camera and a hero who stays at the origin. One straight segment means this
+     is identity, so nothing about the street changes until PATH has an arc. */
+  if(worldGroup){
+    var pf=pathAt(state.dist);
+    worldGroup.position.set(pf.x,0,pf.z);
+    worldGroup.rotation.y=-pf.h;
+  }
+
   /* camera: behind and above the hero, reference framing */
   var shX=(Math.random()-0.5)*state.shake*0.35;
   var shY=(Math.random()-0.5)*state.shake*0.3;
