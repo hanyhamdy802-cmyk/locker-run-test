@@ -2559,10 +2559,20 @@ window.addEventListener("keydown",function(e){
   else if(e.key==="ArrowDown"||e.key==="s")doSlide();
   else if(e.key==="p"||e.key==="Escape")togglePause();
 });
+function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
 function togglePause(){
-  if(state.mode==="play"){state.mode="pause";$("pauseScr").classList.remove("hidden");}
-  else if(state.mode==="pause"){state.mode="play";$("pauseScr").classList.add("hidden");}
+  if(state.mode==="play"){state.mode="pause";$("pauseScr").classList.remove("hidden");stopMusic();}
+  else if(state.mode==="pause"){state.mode="play";$("pauseScr").classList.add("hidden");startMusic();}
 }
+/* leaving the app mid-run: park the run and silence the music, never lose it */
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden){
+    if(state.mode==="play"){togglePause();}
+    stopMusic();
+  }else{
+    lastFrameT=performance.now(); /* no giant dt jump on the way back */
+  }
+});
 /* ============ stages map: the road ahead ============ */
 var STAGES=[
  {name:"شارع السوق",desc:"القاهرة القديمة — بداية الرحلة",state:"current"},
