@@ -1035,7 +1035,7 @@ function buildWorld(){
           var kind=wantPerson?"people":(projected>365&&projected<775?"marketObjects":"objects");
           if(projected>700&&rng()<0.5)kind="build";
           /* kerbside parking: cars nose to tail along both sides, the way the street really is */
-          else if(kind==="objects"&&rng()<0.55)kind="parked";
+          else if(kind==="objects"&&rng()<0.85)kind="parked";
           def=drawSideDef(kind);
         }
         entry.isPerson=!!PEOPLE[def.k];
