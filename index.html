@@ -128,7 +128,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
       <p id="endStars" style="font-size:34px;color:#ffc93c;letter-spacing:6px;margin:2px 0"></p>
       <p>النقاط: <b id="endScore">0</b> &nbsp;•&nbsp; مفاتيح: <b id="endKeys">0</b></p>
       <p id="endBest" style="font-size:15px;color:#ffd76a"></p>
-      <div class="row"><button class="bigBtn" id="btnRetry">العب تاني ▶</button>
+      <p id="resumeHint" style="font-size:15px;color:#ffd76a"></p>
+      <div class="row"><button class="bigBtn hidden" id="btnResumeFrom">كمّل من هنا ▶</button>
+      <button class="bigBtn" id="btnRetry">العب تاني ▶</button>
       <button class="ghostBtn" id="btnHome">الرئيسية</button>
       <button class="ghostBtn" id="btnMapEnd">الخريطة</button></div>
     </div>
@@ -691,6 +693,11 @@ var SCENES=[
   {n:"آخر الليل",       a:1010,b:1100,tint:0xd9dcf0, props:"objects", crowd:0.34, facade:[0,3]},
   {n:"باب اللوكر",      a:1100,b:1181,tint:0xffe0a8, props:"market",  crowd:0.50, facade:[1,2]}
 ];
+function checkpointFor(d){
+  var cp=0;
+  for(var i=0;i<SCENES.length;i++){if(d>=SCENES[i].a&&d<SCENES[i].b){cp=SCENES[i].a;break;}}
+  return cp;
+}
 function sceneAt(d){
   for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return SCENES[i];}
   return SCENES[SCENES.length-1];
@@ -2662,9 +2669,21 @@ function resetRun(){
   particles.forEach(function(p){p.life=0;p.mesh.visible=false;});
   updateHUD();
 }
-function startPlay(){
+function startPlay(from){
   audio();sfx.click();startMusic();
   resetRun();
+  var at=from||0;
+  if(at>0){
+    /* resume from where he fell: everything behind is already behind him */
+    state.dist=Math.min(at,COURSE_LEN-1);state.prevDist=state.dist;
+    ROWS.forEach(function(row,idx){if(row.dist<state.dist-6)spawnedRows[idx]=true;});
+    gates.forEach(function(g){if(g.dist<state.dist-4)g.passed=true;});
+    HEART_DEFS.forEach(function(hd,hi){if(hd.dist<state.dist-4)spawnedHearts[hi]=true;});
+    obstaclePool.forEach(function(o){o.active=false;o.grp.visible=false;});
+    keyPool.forEach(function(k){k.active=false;k.mesh.visible=false;});
+    heartPool.forEach(function(hp){hp.active=false;hp.mesh.visible=false;});
+    updateHUD();
+  }
   if(DEMO_AT>0){state.dist=Math.min(DEMO_AT,COURSE_LEN-1);state.prevDist=state.dist;}
   state.mode="play";
   $("startScr").classList.add("hidden");
@@ -2677,6 +2696,15 @@ function startPlay(){
 }
 function endPlay(won){
   state.mode="end";state.finished=won;
+  if(!won){
+    state.fellAt=Math.round(state.dist);
+    state.resumeAt=checkpointFor(state.dist);
+    $("btnResumeFrom").classList.remove("hidden");
+    $("resumeHint").textContent="هنكمّل من "+state.resumeAt+" متر";
+  }else{
+    $("btnResumeFrom").classList.add("hidden");
+    $("resumeHint").textContent="";
+  }
   if(won){sfx.win();confettiBurst(state.heroX,3.2,-3);}
   else sfx.lose();
   $("endTitle").textContent=won?"وصلت لباب اللوكر!":"وقعت في الشارع!";
@@ -2845,7 +2873,8 @@ $("btnMap").addEventListener("click",function(){audio();sfx.click();openMap();})
 $("btnMapEnd").addEventListener("click",function(){audio();sfx.click();openMap();});
 $("mapClose").addEventListener("click",function(){$("mapScr").classList.add("hidden");});
 $("btnPlay").addEventListener("click",startPlay);
-$("btnRetry").addEventListener("click",startPlay);
+$("btnRetry").addEventListener("click",function(){startPlay();});
+$("btnResumeFrom").addEventListener("click",function(){startPlay(state.resumeAt||0);});
 $("btnHome").addEventListener("click",goHome);
 $("btnPause").addEventListener("click",togglePause);
 $("btnResume").addEventListener("click",togglePause);
