@@ -610,7 +610,7 @@ function facadeMatAt(i){
      registerFacadeSkin(4,"assets/facadeD.jpg")
    Blocks already standing re-skin themselves the next time they recycle, so
    a skin registered mid-run appears within about one street length. */
-function registerFacadeSkin(index,url){
+function registerFacadeSkin(index,url,heightM){
   return new Promise(function(res,rej){
     var img=new Image();
     img.onload=function(){
@@ -619,6 +619,8 @@ function registerFacadeSkin(index,url){
       t.wrapS=t.wrapT=THREE.RepeatWrapping;
       t.needsUpdate=true;
       FACADE_MATS[index]=new THREE.MeshStandardMaterial({map:t,roughness:0.92,metalness:0.02});
+      if(heightM>0)FACADE_HEIGHTS[index]=heightM;
+      else if(!FACADE_HEIGHTS[index])FACADE_HEIGHTS[index]=Math.round((img.height*13.4/img.width)*100)/100;
       facadeWarned[index]=0;
       res(FACADE_MATS[index]);
     };
@@ -681,8 +683,22 @@ function drawSideDef(kind){
    painted here (balconies, railings, laundry, shutters, dishes, AC units,
    cables, shopfront band), so a whole block is one draw call. */
 var FACADE_BASES=["#c8b49a","#b8a189","#d6c9b0","#9c8f7e","#cfae8c","#a89578","#dccfb4","#b6a68f"];
+/* Every card declares the height of the building it draws, in metres. The block
+   is set to that height, so the card maps 1:1 and nothing is stretched: a card
+   exported at 768 px wide is 57.3 px per metre, and a card of any pixel height
+   is a building of heightM = pixelHeight / 57.3. The painted set derives its
+   height from the floors it draws, at the same pixel density. */
+var FACADE_HEIGHTS=[];
+var FACADE_PX_PER_M=512/13.4;      /* painted cards are 512 px across 13.4 m */
+var FLOOR_M=2.85, GROUND_M=4.4;
+var FACADE_FLOORS=[3,5,7,4,6,4,6,3];
 function facadeTex(v){
-  return canvasTex(512,1024,function(g,w,h){
+  var nFloors=FACADE_FLOORS[v%FACADE_FLOORS.length];
+  var heightM=GROUND_M+nFloors*FLOOR_M;
+  FACADE_HEIGHTS[v]=Math.round(heightM*100)/100;
+  var cw=512,ch=Math.round(FACADE_PX_PER_M*heightM);
+  return canvasTex(cw,ch,function(g,w,h){
+    var pxm=w/13.4;
     var base=FACADE_BASES[v%FACADE_BASES.length];
     g.fillStyle=base;g.fillRect(0,0,w,h);
     /* stucco staining and weathering */
@@ -691,8 +707,10 @@ function facadeTex(v){
       var rw=8+Math.random()*46,rh=10+Math.random()*70;
       g.fillRect(Math.random()*w,Math.random()*h,rw,rh);
     }
-    /* the ground floor: painted band, shopfronts, awnings, stacked crates */
-    var gf=h*0.80;
+    /* the ground floor: painted band, shopfronts, awnings, stacked crates.
+       The band is a fixed number of metres, so a three-storey card and a
+       seven-storey card both stand on the same shopfront. */
+    var gf=h-GROUND_M*pxm;
     g.fillStyle="rgba(48,40,34,.30)";g.fillRect(0,gf,w,h-gf);
     var shops=3;
     for(var sh2=0;sh2<shops;sh2++){
@@ -711,7 +729,7 @@ function facadeTex(v){
       g.textAlign='left';g.textBaseline='alphabetic';
     }
     /* upper floors: window grid with shutters, balconies, laundry */
-    var floors=5,bays=(v%3===0)?3:4;
+    var floors=nFloors,bays=(v%3===0)?3:4;
     var fh=(gf-40)/floors;
     for(var f2=0;f2<floors;f2++){
       for(var b2=0;b2<bays;b2++){
@@ -1025,15 +1043,16 @@ function buildWorld(){
       var hi=15.5+((bs*7+side+3)%4)*1.0; /* roof line varies every few blocks */
       var wallMat=facadeMatAt((bs+(side>0?4:0))%8).clone();
       wallMat.userData.mutable=true; /* re-skinned on every recycle: never share it */
-      var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,hi,13.4),wallMat);
-      wall.position.set(0,hi/2,0);
+      var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,1,13.4),wallMat);
+      wall.position.set(0,0.5,0);wall.scale.y=hi;
       bGrp.add(wall);
       /* parapet, water tank, dishes on the roof */
       var par=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.8,13.4),
         new THREE.MeshStandardMaterial({color:0xb8ab97,roughness:0.95}));
       par.position.set(0,hi+0.4,0);bGrp.add(par);
+      var tank=null;
       if(bs%3===0){
-        var tank=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,1.15,10),
+        tank=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,1.15,10),
           new THREE.MeshStandardMaterial({color:0x8e9aa2,roughness:0.7}));
         tank.position.set(side*0.2,hi+1.4,3.2);bGrp.add(tank);
       }
@@ -1041,7 +1060,9 @@ function buildWorld(){
       worldGroup.add(bGrp);
       /* each block wears the facades and palette of the scene it stands in, and
          changes as it recycles into the next one */
-      var skinBlock=function(grp,mat,variant){
+      /* the meshes are passed in, not closed over: they are var-declared in the
+         loop body, so a closure would see the last block's meshes, not this one's */
+      var skinBlock=function(grp,mat,variant,wallMesh,parMesh,tankMesh){
         /* the block wears the scene it actually stands in, not the one the
            player happens to be in, and inside a seam band it mixes */
         var dBlock=(typeof state!=="undefined")?(state.dist-grp.position.z):0;
@@ -1059,19 +1080,30 @@ function buildWorld(){
         }
         mat.map=facadeMatAt(list[idx]).map;
         lastCardMap[side]=mat.map;
+        /* the building stands at the height its card declares, so the card is
+           never stretched and a short building leaves sky above it */
+        var hgt=FACADE_HEIGHTS[list[idx]]||hi;
+        wallMesh.scale.y=hgt;
+        wallMesh.position.y=hgt/2;   /* the unit box scales about its centre */
+        parMesh.position.y=hgt+0.4;
+        if(tankMesh)tankMesh.position.y=hgt+1.4;
         mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
         mat.needsUpdate=true;
       };
-      skinBlock(bGrp,wallMat,bs);
-      scrollers.push({obj:bGrp,total:198,baseX:side*7.75,reset:function(){skinBlock(bGrp,wallMat,bs);}});
+      skinBlock(bGrp,wallMat,bs,wall,par,tank);
+      (function(wm,pm,tm){
+        scrollers.push({obj:bGrp,total:198,baseX:side*7.75,reset:function(){skinBlock(bGrp,wallMat,bs,wm,pm,tm);}});
+      })(wall,par,tank);
     }
   });
   /* a second, taller row behind each front row: parallax depth */
   [-1,1].forEach(function(side){
     for(var bs2=0;bs2<8;bs2++){
-      var back=new THREE.Mesh(new THREE.BoxGeometry(1.2,22+((bs2*5)%4)*2,26),
+      var backH=13.5+((bs2*3)%5)*3.1; /* steps behind the front row, so a short
+                                          front building does not face a flat wall */
+      var back=new THREE.Mesh(new THREE.BoxGeometry(1.2,backH,26),
         new THREE.MeshStandardMaterial({color:0x9c8f7e,roughness:0.98}));
-      back.position.set(side*15.5,11,-bs2*26);
+      back.position.set(side*15.5,backH/2,-bs2*26);
       worldGroup.add(back);
     }
   });
@@ -1166,6 +1198,13 @@ function buildWorld(){
   /* --- classical buildings: real street face, stone sides, cornices,
          pilasters, striped shop awnings, flat shop signs, roofline --- */
   var SEG=13.2,PER=10,TOTAL=SEG*PER;
+  /* This row stands at x 9.9 while the card wall's face is at x 7.2, so it is
+     buried: measured, hiding it changed 1.8% of the frame (a sliver of roofline)
+     and dropped draw calls from 876 to 385. With per-card heights it also showed
+     as the undersides of its parapets above the shorter buildings. It is off;
+     delete the block outright once we are sure nothing in it is wanted. */
+  var CLASSICAL_ROW=false;
+  if(CLASSICAL_ROW)
   for(var side=-1;side<=1;side+=2){
     for(var i=0;i<PER;i++){
       var grp=new THREE.Group();
