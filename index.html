@@ -538,6 +538,40 @@ var SIGN_DEFS=[["LOCKER","#0a1e4a","#ffc93c"],["ملابس","#6e1b26","#ffe9c9"]
   ["حلويات","#4c226e","#ffe9f4"],["عصير","#0b4c5e","#d9fbff"]];
 var FACADE_TINTS=[0xd8c29e,0xcdb28c,0xcdb09a,0xc4c0b2,0xd6ba90];
 var FACADE_KEYS=["facadeA","facadeB","facadeC","facade1"];
+/* Facade skins are addressed by index. 0-3 are in use. Indices 4 and 5 are
+   reserved for the redesigned pair; an index with no skin registered falls
+   back to 0 and says so in the console, instead of silently wrapping onto a
+   skin the author did not ask for. */
+var FACADE_MATS=[],facadeWarned={};
+function facadeMatAt(i){
+  var m=FACADE_MATS[i];
+  if(m)return m;
+  if(!facadeWarned[i]){
+    facadeWarned[i]=1;
+    if(window.console)console.warn('facade index '+i+' has no skin registered yet; using index 0');
+  }
+  return FACADE_MATS[0];
+}
+/* Fill a reserved index once the art arrives:
+     registerFacadeSkin(4,"assets/facadeD.jpg")
+   Blocks already standing re-skin themselves the next time they recycle, so
+   a skin registered mid-run appears within about one street length. */
+function registerFacadeSkin(index,url){
+  return new Promise(function(res,rej){
+    var img=new Image();
+    img.onload=function(){
+      var t=new THREE.Texture(img);
+      t.colorSpace=THREE.SRGBColorSpace;
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      t.needsUpdate=true;
+      FACADE_MATS[index]=new THREE.MeshStandardMaterial({map:t,roughness:0.92,metalness:0.02});
+      facadeWarned[index]=0;
+      res(FACADE_MATS[index]);
+    };
+    img.onerror=function(){rej(new Error('facade skin failed to load: '+url));};
+    img.src=url;
+  });
+}
 var SIDE_PROP_DEFS=[
   {k:"stand",h:3.25,w:3.3},{k:"kiosk",h:3.35,w:3.25},{k:"cafe",h:2.65,w:2.2},
   {k:"rack",h:2.65,w:2.25},{k:"cartPotato",h:3.0,w:2.7},{k:"pots",h:1.55,w:1.8},
@@ -897,15 +931,14 @@ function buildWorld(){
   dome.position.set(-4,21,-188);worldGroup.add(dome);
 
   /* continuous building blocks down both sides: 5-6 storeys, no gaps */
-  var facadeMats=[];
   for(var fv=0;fv<4;fv++){
-    facadeMats.push(new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02}));
+    FACADE_MATS[fv]=new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02});
   }
   [-1,1].forEach(function(side){
     for(var bs=0;bs<15;bs++){
       var bGrp=new THREE.Group();
       var hi=15.5+((bs*7+side+3)%4)*1.0; /* roof line varies every few blocks */
-      var wallMat=facadeMats[(bs+(side>0?2:0))%facadeMats.length].clone();
+      var wallMat=facadeMatAt((bs+(side>0?2:0))%4).clone();
       var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,hi,13.4),wallMat);
       wall.position.set(0,hi/2,0);
       bGrp.add(wall);
@@ -928,7 +961,7 @@ function buildWorld(){
         var dBlock=(typeof state!=="undefined")?(state.dist-grp.position.z):0;
         var mix=sceneMixAt(dBlock);
         var pick=(mix.t>rng())?mix.b:mix.a;
-        mat.map=facadeMats[pick.facades[variant%2]%facadeMats.length].map;
+        mat.map=facadeMatAt(pick.facades[variant%2]).map;
         mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
         mat.needsUpdate=true;
       };
