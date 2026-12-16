@@ -3246,14 +3246,13 @@ function update(dt){
     state.heroY+bob
     -0.05*state.slideBlend*(1-state.skateBlend),
     pfHero.z+state.heroX*Math.sin(pfHero.h));
-  heroGroup.rotation.y=-pfHero.h;
-  heroGroup.rotation.set(pitch,yaw,roll);
+  heroGroup.rotation.set(pitch,yaw-pfHero.h,roll);
   heroGroup.scale.set(1+(1-squash)*0.65,squash,1);
   heroGroup.visible=true;
   if(heroRefl&&heroMeshes[heroPose]){
     var pw=heroMeshes[heroPose].userData.w,ph=heroMeshes[heroPose].userData.h;
     heroRefl.scale.set(pw*heroGroup.scale.x,-ph*0.8*squash,1);
-    heroRefl.position.set(pfHero.x+state.heroX*Math.cos(pfHero.h),heroGroup.position.y-ph*0.4*squash+0.03,pfHero.z+state.heroX*Math.sin(pfHero.h)+0.55);
+    heroRefl.position.set(pfHero.x+state.heroX*Math.cos(pfHero.h)-0.55*Math.sin(pfHero.h),heroGroup.position.y-ph*0.4*squash+0.03,pfHero.z+state.heroX*Math.sin(pfHero.h)+0.55*Math.cos(pfHero.h));
     heroRefl.rotation.z=-roll*0.7;
     heroRefl.material.opacity=0.17*clamp(1-state.heroY*0.35,0.35,1);
   }
