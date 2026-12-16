@@ -212,6 +212,26 @@ var SPR="assets/sprites/";
   "tuktuk-side"].forEach(function(k){loadImg(k,SPR+k+".webp");});
 /* Omar's painted props are full-resolution cards in assets/, not sheet sprites */
 ["cart","stall","sacks","scooter","barberpole","awning"].forEach(function(k){loadImg(k,"assets/"+k+".webp");});
+/* The same art with its edges faded out, so a sky card has no visible border. */
+function featherTex(key){
+  var im=IMGS[key];if(!im)return tex(key);
+  var w=im.naturalWidth,h=im.naturalHeight;
+  var c=document.createElement("canvas");c.width=w;c.height=h;
+  var g=c.getContext("2d");g.drawImage(im,0,0,w,h);
+  g.globalCompositeOperation="destination-in";
+  var hz=g.createLinearGradient(0,0,w,0);
+  hz.addColorStop(0,"rgba(0,0,0,0)");hz.addColorStop(0.17,"rgba(0,0,0,1)");
+  hz.addColorStop(0.83,"rgba(0,0,0,1)");hz.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle=hz;g.fillRect(0,0,w,h);
+  var vt=g.createLinearGradient(0,0,0,h);
+  vt.addColorStop(0,"rgba(0,0,0,0)");vt.addColorStop(0.2,"rgba(0,0,0,1)");
+  vt.addColorStop(0.88,"rgba(0,0,0,1)");vt.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle=vt;g.fillRect(0,0,w,h);
+  var t=new THREE.Texture(c);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  t.needsUpdate=true;return t;
+}
 var texCache={};
 function tex(key){
   if(texCache[key])return texCache[key];
@@ -617,6 +637,12 @@ function registerFacadeSkin(index,url,heightM){
       var t=new THREE.Texture(img);
       t.colorSpace=THREE.SRGBColorSpace;
       t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      /* a card at a grazing angle smeared its windows into vertical streaks:
+         anisotropy was 1 and it had no mip chain. Both on now. */
+      t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+      t.generateMipmaps=true;
+      t.minFilter=THREE.LinearMipmapLinearFilter;
+      t.magFilter=THREE.LinearFilter;
       t.needsUpdate=true;
       FACADE_MATS[index]=new THREE.MeshStandardMaterial({map:t,roughness:0.92,metalness:0.02});
       if(heightM>0)FACADE_HEIGHTS[index]=heightM;
@@ -1049,11 +1075,12 @@ function mergeStaticGroups(){
   return {saved:saved,groups:mergedGroups};
 }
 function buildWorld(){
+  /* The sky keeps its clouds and loses the hard-edged rectangle: the same art
+     on a canvas with its edges feathered to zero alpha, so it melts into the
+     gradient instead of ending on a straight line. */
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
-    new THREE.MeshBasicMaterial({map:tex("backdrop"),fog:false,transparent:true}));
+    new THREE.MeshBasicMaterial({map:featherTex("backdrop"),fog:false,transparent:true,depthWrite:false}));
   backdropMesh.position.set(0,28,-172);worldGroup.add(backdropMesh);
-  backdropMesh.visible=false; /* a hard-edged pale rectangle at the end of the
-                                  street; the cards carry the street now */
   backdropNightMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
     new THREE.MeshBasicMaterial({map:tex("backdropNight"),fog:false,transparent:true,opacity:0}));
   backdropNightMesh.position.set(0,28,-171);worldGroup.add(backdropNightMesh);
@@ -1928,7 +1955,7 @@ function buildObstacle(type,def){
   bub.position.y=def.h+1.18;
   bub.renderOrder=3; /* cue bubbles sit under the runner, never over him */
   grp.add(bub);
-  grp.visible=false;scene.add(grp);
+  grp.visible=false;worldGroup.add(grp);
   return {grp:grp,spr:spr,bubble:bub,warn:warn,type:type,key:def.k,h:def.h,
     lane:1,dist:0,active:false,resolved:false,phase:Math.random()*6};
 }
@@ -1983,7 +2010,7 @@ function buildKeys(){
     grp.add(normal);grp.add(ankh);grp.scale.setScalar(1.02);
     var streak=lightStreak(0.36,2.3,0xffc93c,0.28);
     streak.position.set(0,-1.02,0.85);grp.add(streak);
-    grp.visible=false;scene.add(grp);
+    grp.visible=false;worldGroup.add(grp);
     keyPool.push({mesh:grp,normal:normal,ankh:ankh,streak:streak,
       active:false,lane:1,dist:0,y:1.05,taken:false});
   }
@@ -2013,7 +2040,7 @@ function buildHearts(){
     m.renderOrder=4;grp.add(m);
     var streak=lightStreak(0.4,2.4,0xff5a78,0.26);
     streak.position.set(0,-1.05,0.8);grp.add(streak);
-    grp.visible=false;scene.add(grp);
+    grp.visible=false;worldGroup.add(grp);
     heartPool.push({mesh:grp,active:false,lane:1,dist:0,taken:false});
   }
 }
@@ -2037,7 +2064,7 @@ function buildFinish(){
     streak.position.set(x,0.03,2.2);finishGroup.add(streak);
   });
   var sh=fakeShadow(5.0,0.8);finishGroup.add(sh);
-  finishGroup.visible=false;scene.add(finishGroup);
+  finishGroup.visible=false;worldGroup.add(finishGroup);
 }
 /* ---- location gates ---- */
 function gateBannerTex(text,sub,style){
@@ -2164,7 +2191,7 @@ function buildGateMesh(type,text,sub){
       lantern.position.set(x,5.5,0.25);grp.add(lantern);
     });
   }
-  grp.visible=false;scene.add(grp);
+  grp.visible=false;worldGroup.add(grp);
   return grp;
 }
 var gates=[];
@@ -2644,7 +2671,7 @@ function buildIntersections(){
     vehGrp.add(headStreak);
     grp.add(vehGrp);
 
-    grp.visible=false;scene.add(grp);
+    grp.visible=false;worldGroup.add(grp);
     crossings.push({grp:grp,vehGrp:vehGrp,veh:veh,wheels:built.wheels,
       beaconMat:beaconMat,beaconHalo:beaconHalo,dist:def.dist,dir:def.dir,
       safe:def.safe,len:def.len,warned:false,resolved:false,
@@ -3839,6 +3866,7 @@ window.__game={
   stepLogic:function(dt){update(dt);},
   render:function(){renderer.render(scene,camera);},
   renderer:renderer,scene:scene,scrollers:scrollers,heroMeshes:heroMeshes,billboardMats:billboardMats,
+  obstaclePool:obstaclePool,heroGroup:heroGroup,camera:camera,
   shadowProxies:shadowProxies,shadowInst:shadowInst
 };
 </script>
