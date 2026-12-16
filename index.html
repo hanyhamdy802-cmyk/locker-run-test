@@ -173,7 +173,7 @@ renderer.toneMappingExposure=1.17;
 $("gl").appendChild(renderer.domElement);
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x69b7ef);
-scene.fog=new THREE.Fog(0xbfe0f2,58,166);
+scene.fog=new THREE.Fog(0xbfe0f2,95,300);
 function initEnvironment(){
   try{
     var pmrem=new THREE.PMREMGenerator(renderer);
@@ -263,7 +263,7 @@ function speckle(g,w,h,n,colors,rMax){
    vehicles and obstacles below are sized against that one scale. */
 var ROAD_W=9.6,TILE_L=12;
 var roadPuddles=[];
-for(var rp=0;rp<26;rp++)roadPuddles.push({x:Math.random(),y:Math.random(),
+for(var rp=0;rp<0;rp++)roadPuddles.push({x:Math.random(),y:Math.random(),
   rx:34+Math.random()*105,ry:10+Math.random()*28});
 var roadTex=canvasTex(1024,1024,function(g,w,h){
   /* wet asphalt after rain: dark, with a pale sky sheen down the middle */
@@ -1052,6 +1052,8 @@ function buildWorld(){
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
     new THREE.MeshBasicMaterial({map:tex("backdrop"),fog:false,transparent:true}));
   backdropMesh.position.set(0,28,-172);worldGroup.add(backdropMesh);
+  backdropMesh.visible=false; /* a hard-edged pale rectangle at the end of the
+                                  street; the cards carry the street now */
   backdropNightMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
     new THREE.MeshBasicMaterial({map:tex("backdropNight"),fog:false,transparent:true,opacity:0}));
   backdropNightMesh.position.set(0,28,-171);worldGroup.add(backdropNightMesh);
@@ -1069,6 +1071,10 @@ function buildWorld(){
   endRoof.position.set(0,20.4,-172);worldGroup.add(endRoof);
   /* minaret and dome silhouettes behind it */
   var silMat=new THREE.MeshBasicMaterial({color:0x6d6a74,transparent:true,opacity:0.85,fog:false});
+  /* the minaret and dome silhouettes stood on nothing behind the end wall, which
+     read as a cut-out sticker at the end of the street. Off until the skyline can
+     stand on buildings that exist. */
+  silMat.visible=false;
   [[-16,26,0.9],[10,30,1.1],[22,22,0.8],[-27,20,0.7]].forEach(function(mm,i){
     var shaft=new THREE.Mesh(new THREE.BoxGeometry(mm[2],mm[1],mm[2]),silMat);
     shaft.position.set(mm[0],mm[1]/2,-186-i);worldGroup.add(shaft);
@@ -1136,12 +1142,7 @@ function buildWorld(){
            phase with each other. */
         var list=pick.facades,n=list.length;
         var idx=((variant+(side>0?Math.floor(n/2):0))%n+n)%n;
-        var guard=0;
-        while(guard<4&&lastCardMap[side]&&facadeMatAt(list[idx]).map===lastCardMap[side]){
-          idx=(idx+1)%n;guard++;
-        }
         mat.map=facadeMatAt(list[idx]).map;
-        lastCardMap[side]=mat.map;
         /* the building stands at the height its card declares, so the card is
            never stretched and a short building leaves sky above it */
         var hgt=FACADE_HEIGHTS[list[idx]]||hi;
@@ -1172,6 +1173,7 @@ function buildWorld(){
     var left=cards.length;
     cards.forEach(function(c,i){
       registerFacadeSkin(i,"assets/facade-"+c[0]+".jpg",c[1]).then(function(){
+        if(i===3&&endWall){endWall.material.map=FACADE_MATS[3].map;endWall.material.needsUpdate=true;}
         if(--left===0){
           scrollers.forEach(function(sc){
             if(sc.reset&&sc.baseX!==undefined&&Math.abs(Math.abs(sc.baseX)-7.75)<0.02)sc.reset();
@@ -1184,10 +1186,10 @@ function buildWorld(){
   /* a second, taller row behind each front row: parallax depth */
   [-1,1].forEach(function(side){
     for(var bs2=0;bs2<8;bs2++){
-      var backH=13.5+((bs2*3)%5)*3.1; /* steps behind the front row, so a short
-                                          front building does not face a flat wall */
+      var backH=7.5+((bs2*3)%5)*1.6; /* stays under the shortest card (9 m), so a
+                                        plain block never stands above a roofline */
       var back=new THREE.Mesh(new THREE.BoxGeometry(1.2,backH,26),
-        new THREE.MeshStandardMaterial({color:0x9c8f7e,roughness:0.98}));
+        new THREE.MeshStandardMaterial({map:plasterMap,color:0xbfb39d,roughness:0.98}));
       back.position.set(side*15.5,backH/2,-bs2*26);
       worldGroup.add(back);
     }
@@ -1552,7 +1554,8 @@ function buildWorld(){
     if(pp===0)puddleShape.moveTo(px3,py3);else puddleShape.lineTo(px3,py3);
   }
   var puddleGeo=new THREE.ShapeGeometry(puddleShape,4);
-  for(var pu=0;pu<16;pu++){
+  var PUDDLE_MESHES=0; /* off: they read as torn paper on the wet road */
+  for(var pu=0;pu<PUDDLE_MESHES;pu++){
     var pud=new THREE.Mesh(puddleGeo,puddleMat);
     pud.rotation.order="YXZ";pud.rotation.x=-Math.PI/2;pud.renderOrder=1;
     worldGroup.add(pud);
@@ -1888,11 +1891,13 @@ function buildScaffold3d(){
     bar.rotation.z=Math.PI/2;bar.position.set(0,y,0.42);grp.add(bar);
     var bar2=bar.clone();bar2.position.z=-0.42;grp.add(bar2);
   });
-  var plank=new THREE.Mesh(new THREE.BoxGeometry(2.9,0.09,0.95),woodMat);
-  plank.position.y=2.2;grp.add(plank);
-  var bucket=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.15,0.34,12),
-    new THREE.MeshStandardMaterial({color:0x2db8e8,roughness:0.5}));
-  bucket.position.set(-0.92,2.42,0);grp.add(bucket);
+  /* One board, not a table: a 0.95 m deep slab at eye level read as a counter
+     across the frame with a bucket parked on it. The board is 0.34 m deep, sits
+     back at the far pair of poles, and the bucket is gone. */
+  var plank=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.07,0.34),woodMat);
+  plank.position.set(0,2.2,0.30);grp.add(plank);
+  var plank2=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.07,0.34),woodMat);
+  plank2.position.set(0,2.52,0.30);grp.add(plank2);
   var streak=lightStreak(1.8,3.6,0xcfe0f2,0.10);
   streak.position.set(0,0.03,1.4);grp.add(streak);
   return grp;
@@ -3338,8 +3343,8 @@ function updatePhase(){
   state.marketBlend=mk;state.nightBlend=nt;
   phaseMix(PHASE.skyDay,PHASE.skyMarket,PHASE.skyNight,mk,nt,scene.background);
   phaseMix(PHASE.fogDay,PHASE.fogMarket,PHASE.fogNight,mk,nt,scene.fog.color);
-  scene.fog.near=lerp(lerp(58,50,mk),32,nt);
-  scene.fog.far=lerp(lerp(166,150,mk),116,nt);
+  scene.fog.near=lerp(lerp(95,80,mk),60,nt);
+  scene.fog.far=lerp(lerp(300,270,mk),210,nt);
   phaseMix(PHASE.sunDay,PHASE.sunMarket,PHASE.sunNight,mk,nt,sun.color);
   sun.intensity=lerp(lerp(2.35,2.1,mk),0.55,nt);
   hemiLight.intensity=lerp(lerp(1.24,1.12,mk),0.56,nt);
