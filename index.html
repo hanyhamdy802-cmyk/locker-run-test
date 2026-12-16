@@ -13,6 +13,11 @@ document.head.appendChild(l);});</script>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"Cairo","Segoe UI",Tahoma,system-ui,sans-serif;color:#fff;touch-action:none}
 #stage{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(100vw,calc(100dvh*.5625),560px);height:100dvh;overflow:hidden;background:#a8d4f0;box-shadow:0 0 70px rgba(0,0,0,.65)}
+/* the course is built for a tall screen; in landscape the stage would only use a
+   quarter of the width, so say plainly that it wants the phone upright */
+#rotateHint{display:none;position:fixed;inset:0;z-index:60;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(4,10,32,.96);color:#ffc93c;font-size:22px;font-weight:900;line-height:1.7}
+#rotateHint span{display:block;font-size:16px;color:#cfe0f5;margin-top:6px}
+@media (orientation:landscape) and (max-height:560px){#rotateHint{display:flex}}
 #gl{position:absolute;inset:0}
 #gl canvas{display:block;width:100%;height:100%}
 #vignette{position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(70,150,230,.10),transparent 26%,transparent 70%,rgba(3,8,22,.30)),radial-gradient(ellipse at 50% 42%,transparent 62%,rgba(10,16,34,.34) 100%)}
@@ -33,7 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 @media (max-width:400px){.pill{padding:3px 6px 4px;gap:3px}.pill b{font-size:16px}.pill small{font-size:8px}#hearts{padding:8px 5px}#hearts svg{width:15px;height:15px}.iconBtn{width:35px}#hud{gap:4px;padding-left:5px;padding-right:5px}.pill>svg{width:17px!important;height:17px!important}}
 #progFill{height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#ff7a1a,#ffc93c)}
 #progDoor{position:absolute;right:-4px;top:50%;transform:translateY(-50%);width:17px;height:22px}
-#toast{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:30px;font-weight:900;color:#ffc93c;text-shadow:0 2px 0 #b35400,0 5px 16px rgba(0,0,0,.65);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
+#toast{position:absolute;top:17%;left:50%;transform:translateX(-50%);width:max-content;max-width:88%;text-align:center;font-size:30px;font-weight:900;color:#ffc93c;background:rgba(6,14,40,.76);border:2px solid rgba(255,201,60,.45);border-radius:20px;padding:7px 22px;text-shadow:0 2px 0 #8f4200,0 5px 16px rgba(0,0,0,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
 .overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);text-align:center}
 #startScr{background:linear-gradient(180deg,rgba(4,12,40,.42),transparent 30%,transparent 58%,rgba(4,10,36,.72))}
 .logo{font-size:min(14.5vw,64px);font-weight:900;letter-spacing:1px;line-height:.92;color:#ffc93c;text-shadow:0 3px 0 #ff7a1a,0 7px 0 #8a3c00,0 15px 32px rgba(0,0,0,.65);direction:ltr;margin-top:1.5vh}
@@ -136,6 +141,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
   </div>
   <div id="errBox" class="hidden"></div>
 </div>
+<div id="rotateHint">لفّ الموبايل عمودي 📱<span>اللعبة مصممة للشاشة الطويلة</span></div>
 <script src="assets/three.min.js"></script>
 <script>
 "use strict";
@@ -1028,57 +1034,9 @@ function buildWorld(){
 /* ============ hero ============ */
 var HERO_H=3.08;
 var heroGroup=new THREE.Group();scene.add(heroGroup);
-var heroMeshes={},heroShadow=null,boardGroup=null,boardWheels=[],heroRefl=null;
+var heroMeshes={},heroShadow=null,heroRefl=null;
 var POSE_KEYS={run0:"hero3-run0",pass:"hero4-pass",run2:"hero3-run2",passB:"hero4-passB",jump:"hero5-jump",slideDown:"hero9-slide-down",slide:"hero9-slide-knees",skate:"hero8-skate"};
 var RUN_POSES=["run0","pass","run2","passB"];
-function buildBoard(){
-  /* real 3D skateboard lying flat on the road, long axis along -z
-     (straight down the lane). A board painted into a billboard sprite
-     always stands vertical on screen, so the deck is geometry. */
-  boardGroup=new THREE.Group();boardGroup.visible=false;scene.add(boardGroup);
-  var W=0.52,L=1.38,R=0.25;
-  var s=new THREE.Shape();
-  s.moveTo(-W/2+R,-L/2);s.lineTo(W/2-R,-L/2);s.quadraticCurveTo(W/2,-L/2,W/2,-L/2+R);
-  s.lineTo(W/2,L/2-R);s.quadraticCurveTo(W/2,L/2,W/2-R,L/2);
-  s.lineTo(-W/2+R,L/2);s.quadraticCurveTo(-W/2,L/2,-W/2,L/2-R);
-  s.lineTo(-W/2,-L/2+R);s.quadraticCurveTo(-W/2,-L/2,-W/2+R,-L/2);
-  var deckGeo=new THREE.ExtrudeGeometry(s,{depth:0.06,bevelEnabled:false});
-  deckGeo.rotateX(-Math.PI/2);
-  var deck=new THREE.Mesh(deckGeo,[
-    new THREE.MeshStandardMaterial({color:0x1b2436,roughness:0.45,metalness:0.1}),
-    new THREE.MeshStandardMaterial({color:0xff7a1a,roughness:0.5,metalness:0.05})]);
-  deck.position.y=0.22;boardGroup.add(deck);
-  var topTex=canvasTex(128,384,function(g,w,h){
-    g.fillStyle="#1b2436";g.fillRect(0,0,w,h);
-    g.fillStyle="#ff7a1a";
-    g.fillRect(w/2-7,18,14,h-36);
-    g.save();g.translate(w/2,h/2);g.rotate(Math.PI/4);
-    g.fillRect(-34,-34,68,68);g.restore();
-    g.fillStyle="#1b2436";
-    g.beginPath();g.arc(w/2,h/2-14,15,0,7);g.fill();
-    g.beginPath();g.moveTo(w/2-11,h/2-4);g.lineTo(w/2+11,h/2-4);
-    g.lineTo(w/2+17,h/2+34);g.lineTo(w/2-17,h/2+34);g.closePath();g.fill();
-  });
-  var top=new THREE.Mesh(new THREE.PlaneGeometry(0.42,1.2),
-    new THREE.MeshStandardMaterial({map:topTex,roughness:0.5,metalness:0.05}));
-  top.rotation.x=-Math.PI/2;top.position.y=0.283;boardGroup.add(top);
-  var truckMat=new THREE.MeshStandardMaterial({color:0x9aa3ad,roughness:0.35,metalness:0.8});
-  var wheelMat=new THREE.MeshStandardMaterial({color:0xff7a1a,roughness:0.45,metalness:0.05});
-  var hubMat=new THREE.MeshStandardMaterial({color:0x22262e,roughness:0.5,metalness:0.3});
-  [-0.44,0.44].forEach(function(z){
-    var truck=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.08,0.18),truckMat);
-    truck.position.set(0,0.17,z);boardGroup.add(truck);
-    [-0.225,0.225].forEach(function(x){
-      var wheel=new THREE.Group();
-      var tyre=new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.115,0.1,20),wheelMat);
-      tyre.rotation.z=Math.PI/2;wheel.add(tyre);
-      var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.106,12),hubMat);
-      hub.rotation.z=Math.PI/2;wheel.add(hub);
-      wheel.position.set(x,0.115,z);
-      boardGroup.add(wheel);boardWheels.push(wheel);
-    });
-  });
-}
 function buildHero(){
   function addPose(name,key,height){
     var m=billboard(key,height);
@@ -1095,7 +1053,6 @@ function buildHero(){
   addPose("slideDown","hero9-slide-down",2.4);
   addPose("slide","hero9-slide-knees",1.96);
   addPose("skate","hero8-skate",3.0);
-  buildBoard();
   heroShadow=fakeShadow(1.72,0.95);heroShadow.position.y=0.04;
   scene.add(heroShadow);
   heroRefl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
@@ -2558,6 +2515,7 @@ stage.addEventListener("pointerup",function(e){
   pointerStart=null;
 });
 window.addEventListener("keydown",function(e){
+  if($("btnPlay").disabled)return; /* nothing starts until the game is ready */
   if(state.mode==="menu"&&(e.key===" "||e.key==="Enter")){startPlay();return;}
   if(e.key==="ArrowLeft"||e.key==="a")doLeft();
   else if(e.key==="ArrowRight"||e.key==="d")doRight();
@@ -2565,10 +2523,20 @@ window.addEventListener("keydown",function(e){
   else if(e.key==="ArrowDown"||e.key==="s")doSlide();
   else if(e.key==="p"||e.key==="Escape")togglePause();
 });
+function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
 function togglePause(){
-  if(state.mode==="play"){state.mode="pause";$("pauseScr").classList.remove("hidden");}
-  else if(state.mode==="pause"){state.mode="play";$("pauseScr").classList.add("hidden");}
+  if(state.mode==="play"){state.mode="pause";$("pauseScr").classList.remove("hidden");stopMusic();}
+  else if(state.mode==="pause"){state.mode="play";$("pauseScr").classList.add("hidden");startMusic();}
 }
+/* leaving the app mid-run: park the run and silence the music, never lose it */
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden){
+    if(state.mode==="play"){togglePause();}
+    stopMusic();
+  }else{
+    lastFrameT=performance.now(); /* no giant dt jump on the way back */
+  }
+});
 /* ============ stages map: the road ahead ============ */
 var STAGES=[
  {name:"شارع السوق",desc:"القاهرة القديمة — بداية الرحلة",state:"current"},
@@ -2931,18 +2899,6 @@ function update(dt){
   heroGroup.rotation.set(pitch,yaw,roll);
   heroGroup.scale.set(1+(1-squash)*0.65,squash,1);
   heroGroup.visible=true;
-  /* board: flat on the road, straight down the lane, feet on the deck */
-  if(boardGroup){
-    boardGroup.visible=false;
-    boardGroup.position.set(state.heroX-0.08,
-      state.heroY+0.27*state.skateBlend-0.27,-0.35);
-    boardGroup.rotation.set(
-      clamp(state.vy*0.01,-0.06,0.08)*state.jumpBlend,
-      clamp(state.heroVX*0.02,-0.12,0.12),
-      -state.lean*0.35);
-    if(playing&&state.grounded)
-      boardWheels.forEach(function(w){w.rotation.x-=state.speed*dt/0.115;});
-  }
   if(heroRefl&&heroMeshes[heroPose]){
     var pw=heroMeshes[heroPose].userData.w,ph=heroMeshes[heroPose].userData.h;
     heroRefl.scale.set(pw*heroGroup.scale.x,-ph*0.8*squash,1);
@@ -2982,7 +2938,7 @@ function update(dt){
     }
     if(o.warn)o.warn.material.opacity=
       (isNearest&&z<-9&&z>-46)?0.16+0.10*Math.sin(state.time*7+o.phase):0;
-    o.grp.visible=z<(o.type==="slide"?0.85:o.type==="block"?0.9:1.15);
+    o.grp.visible=z<-0.1; /* hide the moment he passes it, so it never draws over him */
     if(z>9){o.active=false;o.grp.visible=false;return;}
     if(playing&&!o.resolved&&Math.abs(z)<0.62){
       o.resolved=true;
@@ -3108,8 +3064,10 @@ function frame(){
   var nowT=performance.now();
   var dt=Math.min((nowT-lastFrameT)/1000,0.05);
   lastFrameT=nowT;
-  try{update(dt);}catch(err){
-    var b=$("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+err.message;
+  if(state.mode!=="pause"){
+    try{update(dt);}catch(err){
+      var b=$("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+err.message;
+    }
   }
   renderer.render(scene,camera);
 }
@@ -3144,11 +3102,6 @@ window.__game={
   visiblePoses:function(){
     var n=0;for(var k in heroMeshes)if(heroMeshes[k].visible)n++;
     return n;
-  },
-  board:function(){
-    return boardGroup?{visible:boardGroup.visible,
-      rotX:boardGroup.rotation.x,rotY:boardGroup.rotation.y,
-      rotZ:boardGroup.rotation.z,y:boardGroup.position.y}:null;
   },
   step:function(dt){update(dt);renderer.render(scene,camera);},
   stepLogic:function(dt){update(dt);},
