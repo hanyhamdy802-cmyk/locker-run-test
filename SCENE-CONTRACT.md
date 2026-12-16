@@ -1,0 +1,68 @@
+# Scene content contract — LOCKER RUN stage 1
+
+The mechanics never know what a scene looks like. The street is a list of scenes with
+ids and distance windows; what each one contains lives in a content registry. Content
+can be replaced without touching the path, camera, collision, course or difficulty.
+
+## Where things live
+
+- `SCENES` — the street order. One entry per scene: `{id, a, b}` where `a`/`b` are the
+  distance window in metres. This list is the stage's pacing; content does not change it.
+- `SCENE_CONTENT` — one entry per scene id: what that scene looks like and how it behaves.
+- `registerSceneContent(id, content)` — replace or extend a scene's content at runtime.
+  Fields you leave out keep their previous value; a missing scene id falls back to
+  `SCENE_DEFAULTS`. Partial content is safe.
+- `sceneAt(distance)` — what the mechanics ask for: `{id, a, b, name, tint, props, crowd,
+  facades, hazards, discovery}`.
+
+## The fields
+
+| field | type | meaning |
+| --- | --- | --- |
+| `name` | string | shown once when the player enters the scene |
+| `tint` | hex colour | the scene's single accent hue, applied to block facades and props. 60–70% saturation, one hue per scene, never shared with a neighbouring scene |
+| `props` | `"objects" \| "market" \| "people" \| "build"` | which prop set fills the pavement |
+| `crowd` | 0..1 | how many people walk in the road itself |
+| `facades` | `[int,int]` | which facade skin pair the blocks wear in this scene |
+| `hazards` | array of ids | the scene's own hazard(s), at most one clear challenge at a time |
+| `discovery` | id or null | the one thing a replay can find here (a shortcut, a crate to slide under, a cart that only moves on the second play) |
+
+## What content may change, and what it may not
+
+May change: prop set, facade skin, crowd density, one accent colour, signage and
+awnings, the scene's single hazard, the scene's single discoverable.
+
+May not change: asphalt and kerb geometry, the 5–6 storey block rhythm, the light
+direction (one sun, from the left), the dust haze, the lane geometry, the course rows,
+the spawn logic or the difficulty curve. Those belong to the mechanics and to the
+street, and they are what make eleven different places read as one street.
+
+## Integration steps
+
+1. Build the scene as content: geometry and textures that fit the block rhythm and the
+   kerb line, plus the prop set the scene uses.
+2. Register it: `registerSceneContent("<id>", {...})` with the fields above.
+3. If the scene needs a hazard the game does not have, describe it as a row (distance,
+   lane, type, what the player must do) rather than as a new mechanic. New mechanics go
+   through the path/collision owner.
+4. Verify: autopilot still finishes at the course length, console clean, and the scene
+   looks right at 390 wide. Then hand it over with the scene id and the distance window
+   it belongs in.
+
+## Current stage-1 scenes
+
+| id | window (m) | name |
+| --- | --- | --- |
+| old-quarter | 0–110 | الشارع القديم |
+| market | 110–225 | السوق |
+| works | 225–340 | ورشة وبناء |
+| junction | 340–455 | تقاطع وزحمة |
+| cafe-kiosk | 455–570 | قهوة وكشك |
+| residential | 570–690 | حارة سكنية |
+| flyover | 690–800 | الكوبري |
+| station | 800–910 | شارع المحطة |
+| laundry | 910–1010 | بلكونات وغسيل |
+| night | 1010–1100 | آخر الليل |
+| locker-door | 1100–1181 | باب اللوكر |
+
+Stage 1 is capped at five minutes of play. The course is currently 1180 m.
