@@ -511,6 +511,9 @@ function signTex(text,bg,fg){
 /* ============ world ============ */
 var LANES=[-2.35,0,2.35];
 var worldGroup=new THREE.Group();scene.add(worldGroup);
+/* the terrace that closes the end of the street: built once, re-skinned and
+   lit per frame, so it has to live at top level next to worldGroup */
+var endBlocks=[],endLit=[];
 var roadTexLive,roadRoughLive,walkTexL,walkTexR;
 var scrollers=[]; /* {obj,total,reset} recycled along z */
 var shadowGeo=new THREE.PlaneGeometry(1,1);
@@ -1051,6 +1054,33 @@ function facadeTex(v){
    street face. Warm off-white, grain, a soft vertical gradient, damp at the
    base, a couple of small windows and a drainpipe. Painted into one texture so
    a flank costs no geometry and no extra draw call. */
+/* A sheet of lit windows for the buildings that close the end of the street.
+   Warm rectangles on transparent, each at its own brightness, some dark, a few
+   with a curtain half drawn: at 170 m this is all a window needs to be. */
+var END_LIT_TEX=null;
+function endLitTex(){
+  if(END_LIT_TEX)return END_LIT_TEX;
+  END_LIT_TEX=canvasTex(256,512,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    var cols=6,rows=13,mx=10,my=12;
+    var cw=(w-mx*2)/cols,ch=(h-my*2)/rows;
+    for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
+      if(Math.random()<0.42)continue;
+      var x=mx+c*cw+cw*0.16,y=my+r*ch+ch*0.20,ww=cw*0.68,hh=ch*0.56;
+      var warm=Math.random();
+      var cr=255, cg=Math.round(196+warm*44), cb=Math.round(96+warm*70);
+      g.fillStyle="rgba("+cr+","+cg+","+cb+","+(0.42+Math.random()*0.5).toFixed(2)+")";
+      g.fillRect(x,y,ww,hh);
+      if(Math.random()<0.35){
+        g.fillStyle="rgba(40,26,14,"+(0.30+Math.random()*0.3).toFixed(2)+")";
+        g.fillRect(x,y,ww*(0.2+Math.random()*0.45),hh);
+      }
+      g.fillStyle="rgba(20,14,8,0.55)";
+      g.fillRect(x,y+hh,ww,1.6);
+    }
+  });
+  return END_LIT_TEX;
+}
 function plasterTex(){
   return canvasTex(160,1024,function(g,w,h){
     var grad=g.createLinearGradient(0,0,0,h);
@@ -1510,13 +1540,33 @@ function buildWorld(){
     new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:0.9}));
   base.rotation.x=-Math.PI/2;base.position.set(0,-0.03,-84);worldGroup.add(base);
 
-  /* the street ends in a block, not in open sky */
-  var endWall=new THREE.Mesh(new THREE.BoxGeometry(30,20,5),
-    new THREE.MeshStandardMaterial({map:facadeTex(1),roughness:0.95,metalness:0.02}));
-  endWall.position.set(0,10,-172);worldGroup.add(endWall);
-  var endRoof=new THREE.Mesh(new THREE.BoxGeometry(30,0.9,5.4),
-    new THREE.MeshStandardMaterial({color:0xb0a48f,roughness:0.95}));
-  endRoof.position.set(0,20.4,-172);worldGroup.add(endRoof);
+  /* The street ends in buildings, not in a slab. It used to be one 30 m x 20 m
+     box wearing a single card stretched across it: a flat rectangle with a
+     straight top edge, and at night, with the sun down and no lit windows on
+     it, the darkest and flattest thing in the frame - exactly where the street
+     leads the eye. It is now a short terrace of three blocks at different
+     heights, each with its own card, a parapet on top, and a lit-window overlay
+     that comes on with the night blend. It still rides with the player. */
+  var endParapets=[];
+  (function(){
+    var spec=[{x:0,w:17,h:21,z:-172,card:3},{x:-13,w:9.4,h:16.4,z:-175,card:1},{x:13,w:9.4,h:18.6,z:-175,card:6}];
+    spec.forEach(function(b,i){
+      /* the illustrated card is swapped in once it has loaded, in updatePhase */
+      var m=new THREE.MeshStandardMaterial({map:facadeTex(b.card),roughness:0.95,metalness:0.02,fog:false});
+      var box=new THREE.Mesh(new THREE.BoxGeometry(b.w,b.h,5),m);
+      box.position.set(b.x,b.h/2,b.z);worldGroup.add(box);
+      endBlocks.push(box);
+      var par=new THREE.Mesh(new THREE.BoxGeometry(b.w+0.5,0.75,5.5),
+        new THREE.MeshStandardMaterial({map:plasterMap,color:0xa99d88,roughness:1.0,fog:false}));
+      par.position.set(b.x,b.h+0.37,b.z);worldGroup.add(par);
+      endParapets.push(par);
+      var lit=new THREE.Mesh(new THREE.PlaneGeometry(b.w*0.9,b.h*0.86),
+        new THREE.MeshBasicMaterial({map:endLitTex(),transparent:true,opacity:0,depthWrite:false,fog:false}));
+      lit.position.set(b.x,b.h*0.5,b.z+2.62);worldGroup.add(lit);
+      endLit.push(lit);
+    });
+  })();
+  var endWall=endBlocks[0];   /* the centre block keeps the old name */
   /* minaret and dome silhouettes behind it */
   var silMat=new THREE.MeshBasicMaterial({color:0x6d6a74,transparent:true,opacity:0.85,fog:false});
   /* the minaret and dome silhouettes stood on nothing behind the end wall, which
@@ -3863,7 +3913,7 @@ var PHASE={
   sunDay:new THREE.Color(0xffdfae),sunMarket:new THREE.Color(0xff9440),sunNight:new THREE.Color(0x7fa8d8),
   tintDay:new THREE.Color(1.0,0.985,0.945),tintMarket:new THREE.Color(1.10,0.82,0.62),tintNight:new THREE.Color(0.34,0.44,0.68),
   sprDay:new THREE.Color(1.0,1.0,1.0),sprMarket:new THREE.Color(1.05,0.87,0.73),sprNight:new THREE.Color(0.46,0.56,0.82),
-  tmp:new THREE.Color(),tmp2:new THREE.Color()
+  tmp:new THREE.Color(),tmp2:new THREE.Color(),tmpE:new THREE.Color()
 };
 function phaseMix(day,market,night,mk,nt,out){
   out.copy(day).lerp(market,mk).lerp(night,nt);
@@ -3882,6 +3932,26 @@ function updatePhase(){
   phaseMix(PHASE.sunDay,PHASE.sunMarket,PHASE.sunNight,mk,nt,sun.color);
   sun.intensity=lerp(lerp(2.35,1.80,mk),0.55,nt);
   hemiLight.intensity=lerp(lerp(1.24,1.02,mk),0.56,nt);
+  /* the buildings at the end of the street belong to the section they are
+     standing in, and their windows light up as the light goes */
+  if(endBlocks&&endBlocks.length){
+    var profE=sectionProfileAt(d+172);
+    var cardsE=(profE&&profE.facades)?profE.facades:[3,1,6];
+    for(var ei=0;ei<endBlocks.length;ei++){
+      var em=endBlocks[ei].material;
+      var ec=cardsE[(ei+1)%cardsE.length];
+      if(FACADE_MATS[ec]&&em.map!==FACADE_MATS[ec].map){
+        em.map=FACADE_MATS[ec].map;em.needsUpdate=true;
+      }
+      em.color.copy(PHASE.tmpE.copy(PHASE.tintDay).lerp(PHASE.tintMarket,mk));
+      if(profE&&profE.tint)em.color.lerp(new THREE.Color(profE.tint),0.30);
+      em.color.multiplyScalar(lerp(lerp(1,0.92,mk),0.20,nt));
+    }
+    for(var li=0;li<endLit.length;li++){
+      endLit[li].material.opacity=nt;
+      endLit[li].visible=nt>0.02;
+    }
+  }
   if(backdropMesh){
     backdropMesh.material.opacity=1-nt;
     backdropMesh.material.color.setRGB(1,lerp(1,0.88,mk),lerp(1,0.72,mk));
