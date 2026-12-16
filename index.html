@@ -1093,9 +1093,16 @@ function buildWorld(){
       var plasterMat=new THREE.MeshStandardMaterial({map:plasterMap,roughness:0.96,metalness:0.0});
       /* the card goes on both x faces, so the face that looks at the street wears
          it whichever way the block is built; the inner face is never seen. The
-         other four faces are plaster: party walls, roof, soffit. */
-      var wallMats=[wallMat,wallMat,roofTopMat,plasterMat,plasterMat,plasterMat];
-      var wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,1,13.4),wallMats);
+         other four faces are plaster: party walls, roof, soffit.
+         BoxGeometry lays its faces out px, nx, py, ny, pz, nz, six indices each,
+         so the two card faces are already the first 12 indices and the rest can
+         merge: three draw groups per block instead of six. */
+      var wallGeo=new THREE.BoxGeometry(1.1,1,13.4);
+      wallGeo.clearGroups();
+      wallGeo.addGroup(0,12,0);    /* px + nx: the card */
+      wallGeo.addGroup(12,6,1);    /* py: roof */
+      wallGeo.addGroup(18,18,2);   /* ny + pz + nz: soffit and party walls */
+      var wall=new THREE.Mesh(wallGeo,[wallMat,roofTopMat,plasterMat]);
       wall.position.set(0,0.5,0);wall.scale.y=hi;
       bGrp.add(wall);
       /* parapet, water tank, dishes on the roof */
