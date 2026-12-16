@@ -564,11 +564,11 @@ var PARKED_DEFS=[{k:"taxi",h:1.95,w:2.2,parked:1},{k:"microbus",h:2.55,w:2.6,par
 var BUILD_DEFS=[{k:"scaffold",h:3.5,w:4.1},{k:"p-worker",h:1.78},
   {k:"barrier",h:1.15,w:1.9},{k:"p2-mechanic",h:2.86},{k:"crates",h:1.05,w:1.6},
   {k:"p-heavy",h:2.8},{k:"p2-officer",h:2.86}];
-var sideDecks={people:[],objects:[],marketObjects:[],build:[],parked:[]},sideLast={},sidePickCount=0;
+var sideDecks={people:[],objects:[],marketObjects:[],build:[],parked:[],roadwalk:[]},sideLast={},sidePickCount=0;
 function drawSideDef(kind){
   var deck=sideDecks[kind];
   if(!deck.length){
-    deck=sideDecks[kind]=(kind==="people"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:kind==="build"?BUILD_DEFS:kind==="parked"?PARKED_DEFS:OBJECT_DEFS).slice();
+    deck=sideDecks[kind]=(kind==="people"||kind==="roadwalk"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:kind==="build"?BUILD_DEFS:kind==="parked"?PARKED_DEFS:OBJECT_DEFS).slice();
     for(var i=deck.length-1;i>0;i--){
       var j=Math.floor(rng()*(i+1)),tmp=deck[i];deck[i]=deck[j];deck[j]=tmp;
     }
@@ -1036,6 +1036,9 @@ function buildWorld(){
           if(projected>700&&rng()<0.5)kind="build";
           /* kerbside parking: cars nose to tail along both sides, the way the street really is */
           else if(kind==="objects"&&rng()<0.85)kind="parked";
+          /* people walk in the road itself, between the parked cars */
+          else if(kind==="people"&&rng()<0.42)kind="roadwalk";
+          entry.kind=kind;
           def=drawSideDef(kind);
         }
         entry.isPerson=!!PEOPLE[def.k];
@@ -1062,6 +1065,7 @@ function buildWorld(){
           refl.position.set(0,0.03,0.38);holder.add(refl);
         }
         entry.baseX=def.parked?entry.side*srand(4.15,4.45)
+          :entry.kind==="roadwalk"?entry.side*srand(3.1,3.65)
           :entry.side*(entry.isPerson?srand(5.55,6.65):srand(6.0,6.65));
         holder.position.x=entry.baseX;
         entry.walkSpeed=entry.isPerson?srand(-1.5,1.1):0;
@@ -1112,8 +1116,18 @@ function setHeroPose(name){
   if(name===heroPose)return;
   heroPose=name;
   for(var k in heroMeshes){
-    heroMeshes[k].visible=k===name;
-    heroMeshes[k].material.opacity=1;
+    var hm=heroMeshes[k];
+    hm.visible=k===name;
+    hm.material.opacity=1;
+    if(hm.userData.baseY===undefined)hm.userData.baseY=hm.position.y;
+    hm.position.y=hm.userData.baseY;
+    hm.rotation.z=0;
+  }
+  /* a slide is a slide, not a fall: the body lies back and drops low */
+  var slideMesh=heroMeshes[name];
+  if(slideMesh&&/slide/.test(name)){
+    slideMesh.rotation.z=(name==="slide"?0.17:0.08)*(heroGroup&&heroGroup.scale.x<1?-1:1);
+    slideMesh.position.y=(slideMesh.userData.baseY||0)-0.1;
   }
   if(heroRefl&&POSE_KEYS[name])heroRefl.material.map=tex(POSE_KEYS[name]);
 }
@@ -2251,6 +2265,18 @@ var ROWS=ROW_DEFS.map(function(r){
     items:r[1].map(function(it){return {type:it[0],lane:it[1],key:it[2]};}),
     keys:{lane:r[3],arc:!!r[4]}};
 });
+/* ---- scripted moments: things that happen in the street, not just faster obstacles ---- */
+var SET_PIECES=[
+  {dist:418,type:"block",lane:1,key:"microbus",say:"ميكروباص وقف فجأة!"},
+  {dist:634,type:"slide",lane:0,key:"scaffold",say:"السقالة بتقع!"},
+  {dist:826,type:"block",lane:2,key:"cartPotato",say:"عربية كارو قطعّت!"},
+  {dist:1002,type:"block",lane:0,key:"taxi",say:"عربية طلعت من الجنب!",pullout:1}
+];
+SET_PIECES.forEach(function(sp){
+  ROWS.push({dist:sp.dist,safe:(sp.lane+1)%3,
+    items:[{type:sp.type,lane:sp.lane,key:sp.key}],keys:null,piece:sp});
+});
+ROWS.sort(function(a,b){return a.dist-b.dist;});
 var TOTAL_KEYS=ROWS.length*3;
 var HEART_DEFS=[{dist:302,lane:0},{dist:652,lane:1},{dist:982,lane:1}];
 var SKATE_SEGS=[[150,228],[492,626]];
@@ -2260,6 +2286,7 @@ function spawnRow(row){
     var o=freeObstacle(item.type,item.key);
     if(!o)return;
     o.active=true;o.resolved=false;o.lane=item.lane;o.dist=row.dist;
+    o.piece=row.piece||null;
     o.grp.visible=true;
     o.bubble.visible=true;
     o.spr.rotation.z=0;
@@ -2439,7 +2466,7 @@ function resetRun(){
   state.skating=false;state.skateSeg=0;
   state.missionStage=0;state.prevDist=0;state.recorded=false;
   state.squashX=1;state.squashV=0;state.runPhase=0;state.prevStep=0;
-  spawnedRows={};spawnedHearts={};
+  spawnedRows={};spawnedHearts={};SET_PIECES.forEach(function(sp){sp.said=false;});
   gates.forEach(function(g){g.passed=false;});
   crossings.forEach(function(c){c.warned=false;c.resolved=false;});
   obstaclePool.forEach(function(o){o.active=false;o.grp.visible=false;});
@@ -2796,6 +2823,12 @@ function update(dt){
   if(state.mode==="menu")menuScroll+=scrollAmt;
   if(scrollAmt>0)scrollWorld(scrollAmt,dt);
 
+  /* scripted moments announce themselves as they come */
+  if(playing)SET_PIECES.forEach(function(sp){
+    var ahead2=sp.dist-state.dist;
+    if(!sp.said&&ahead2<30&&ahead2>-1){sp.said=true;toast(sp.say);sfx.near();}
+  });
+
   /* spawn course rows as they approach */
   if(playing||state.mode==="end"){
     ROWS.forEach(function(row,idx){
@@ -2960,7 +2993,12 @@ function update(dt){
     var z=-(o.dist-state.dist);
     var bendNow=bendAt(state.dist);
     o.grp.position.z=z;
-    o.grp.position.x=LANES[o.lane]+curveOffset(-z,bendNow)+
+    var pullX=0;
+    if(o.piece&&o.piece.pullout){
+      var pt2=clamp((30+z)/28,0,1); /* 0 at 30 m ahead, 1 at 2 m: it swings in */
+      pullX=(1-pt2)*(o.lane===0?-1:1)*3.3;
+    }
+    o.grp.position.x=LANES[o.lane]+curveOffset(-z,bendNow)+pullX+
       (o.key==="motorcycle"?Math.sin(state.time*2.2+o.phase)*0.22:0);
     o.grp.rotation.y=-curveRot(-z,bendNow);
     if(o.key==="tuktuk"||o.key==="motorcycle"||o.key==="taxi"||o.key==="microbus")
