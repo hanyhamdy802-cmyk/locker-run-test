@@ -775,6 +775,26 @@ function pathAt(d){
   }
   return {x:x,z:z,h:h};
 }
+/* Two scenes share 30 m at every boundary: 15 m before it and 15 m after.
+   Inside that band both content sets are live at once and the density, the
+   facade pair and the tint slide from one to the other, so nothing switches
+   on a line. sceneAt() still answers "which place am I in" for the name toast. */
+var SCENE_BAND=30;
+function sceneMixAt(d){
+  var n=SCENES.length,cur=0;
+  for(var i=0;i<n;i++){ if(d<SCENES[i].b){cur=i;break;} if(i===n-1)cur=n-1; }
+  var half=SCENE_BAND/2;
+  if(cur+1<n && d>SCENES[cur].b-half){
+    var t=clamp((d-(SCENES[cur].b-half))/SCENE_BAND,0,1);t=t*t*(3-2*t);
+    return {a:sceneInfo(SCENES[cur]),b:sceneInfo(SCENES[cur+1]),t:t};
+  }
+  if(cur>0 && d<SCENES[cur].a+half){
+    var t2=clamp((d-(SCENES[cur].a-half))/SCENE_BAND,0,1);t2=t2*t2*(3-2*t2);
+    return {a:sceneInfo(SCENES[cur-1]),b:sceneInfo(SCENES[cur]),t:t2};
+  }
+  var only=sceneInfo(SCENES[cur]);
+  return {a:only,b:only,t:1};
+}
 function sceneAt(d){
   for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return sceneInfo(SCENES[i]);}
   return sceneInfo(SCENES[SCENES.length-1]);
@@ -836,9 +856,13 @@ function buildWorld(){
       /* each block wears the facades and palette of the scene it stands in, and
          changes as it recycles into the next one */
       var skinBlock=function(grp,mat,variant){
-        var sc2=sceneAt(typeof state!=="undefined"?state.dist:0);
-        mat.map=facadeMats[sc2.facades[variant%2]%facadeMats.length].map;
-        mat.color.setHex(sc2.tint);
+        /* the block wears the scene it actually stands in, not the one the
+           player happens to be in, and inside a seam band it mixes */
+        var dBlock=(typeof state!=="undefined")?(state.dist-grp.position.z):0;
+        var mix=sceneMixAt(dBlock);
+        var pick=(mix.t>rng())?mix.b:mix.a;
+        mat.map=facadeMats[pick.facades[variant%2]%facadeMats.length].map;
+        mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
         mat.needsUpdate=true;
       };
       skinBlock(bGrp,wallMat,bs);
@@ -1295,12 +1319,16 @@ function buildWorld(){
           var wantPerson=pattern[sidePickCount++%pattern.length];
           var projected=(typeof state!=="undefined"?state.dist:0)-holder.position.z;
           /* the last third of the street is being built: scaffolding, painters, barriers */
-          var sc3=sceneAt(typeof state!=="undefined"?state.dist:0);
+          /* the slot's own place in the street decides what it holds, and in a
+             seam band either side may win, so both sets share the frames */
+          var mixP=sceneMixAt(projected);
+          var sc3=(mixP.t>rng())?mixP.b:mixP.a;
+          var crowdMix=mixP.a.crowd+(mixP.b.crowd-mixP.a.crowd)*mixP.t;
           var kind=wantPerson?"people":(sc3.props==="market"?"marketObjects":"objects");
           if(sc3.props==="build"&&rng()<0.55)kind="build";
           else if(kind==="objects"&&rng()<0.85)kind="parked";
-          /* people walk in the road itself, as many as this scene calls for */
-          else if(kind==="people"&&rng()<sc3.crowd)kind="roadwalk";
+          /* people walk in the road itself, as many as this stretch calls for */
+          else if(kind==="people"&&rng()<crowdMix)kind="roadwalk";
           entry.kind=kind;
           def=drawSideDef(kind);
         }
