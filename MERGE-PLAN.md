@@ -1,0 +1,62 @@
+# Draw-call plan — LOCKER RUN stage 1
+
+Target: 350 draw calls. Measured on `stage1-redesign`, 390x844, autopilot, at 600 m
+unless stated.
+
+## Where we are
+
+| step | calls at 600 m | note |
+| --- | --- | --- |
+| before any merge work | 878 | the street as Hany played it, plus the path work |
+| merge pass (one mesh per material inside each scroller group) | 874 to 878 by distance, 828 at the end of a run | 74 calls saved at the end of a run; groups that animate or rebuild a child are skipped |
+| static material dedup (one shared material per signature) | 874 | 4 calls. Almost nothing. |
+
+Across a full run the count moves between about 820 and 920 depending on what is on
+screen: obstacles, crowd and parked cars come and go.
+
+## Why the two cheap passes barely move it
+
+There are about 1175 visible meshes and only 187 distinct material signatures, so the
+floor for merging by material looked like 187. It is not reachable this way because the
+calls are not the buildings: they are **billboards**. Every pedestrian, cart, stall,
+parked car and palm is its own plane with its own material, and each material is
+**tinted every frame** from a per-material base colour (`billboardMats` in the day/night
+phase update) and **disposed individually** when that prop recycles. That is why they
+were deliberately left out of both passes: sharing one of those materials would make
+one prop's tint and one prop's disposal hit every prop that shares it.
+
+## The real win: instance the billboards per texture
+
+One `InstancedMesh` per texture, with a per-instance matrix written each frame.
+
+- Roughly 102 textures are in play, so the billboard cost drops from several hundred
+  calls to about one per texture, and the street's static meshes stay around 190.
+  That lands inside the 350 target with room for Omar's scene content.
+- Per-frame work: recompute each instance's matrix from the position the scroller
+  already computes (z scroll, curve offset, sway, the person bob). The maths exists;
+  it moves from the object transform to a matrix write.
+- Tint: a per-instance colour (`instanceColor`) carrying the material's base tint,
+  multiplied by the day/night phase once per frame, instead of one material each.
+- Recycling: an instance is a slot, so a prop that recycles just rewrites its slot
+  instead of disposing a material. This also removes the per-recycle allocation that
+  the memory work already had to fight.
+- The hero stays a plain mesh with its eight pose planes: exactly one visible pose per
+  frame is a rule that must not be broken by batching.
+
+### What must be checked before it ships
+
+1. Exactly one hero pose visible at every distance, as now (checked every 25 m from
+   50 to 1150 m: 45 samples, always 1, on this build and on the frozen build).
+2. Draw order: the hero draws last (renderOrder 6) and his reflection under the
+   contact shadow; instanced props must not reorder around him.
+3. Alpha edges: props are alpha-tested cut-outs, so instance batching must keep the
+   same `alphaTest` and depth settings or the edges change.
+4. The scene tint, the seam band and the night phase must still reach every prop.
+5. Autopilot finishes 1180 m and the console stays clean at 390 and 360.
+
+## Order of work
+
+1. Instanced billboards per texture (the big one).
+2. Re-measure at 600 m and at the end of a run.
+3. Only then re-pace the beats to one challenge per scene, so the pacing work is not
+   measured against a build whose draw calls are still moving.
