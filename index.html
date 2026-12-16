@@ -150,7 +150,11 @@ var $=function(id){return document.getElementById(id)};
 var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
 var lerp=function(a,b,t){return a+(b-a)*t};
 function seededRng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-var rng=seededRng(20261215);
+var RUN_SEED=(function(){
+  var m=/[#?&]seed=(\d+)/.exec(location.search+location.hash);
+  return m?parseInt(m[1],10):((Date.now()^(Math.random()*4294967296))>>>0);
+})();
+var rng=seededRng(RUN_SEED);
 var srand=function(a,b){return a+rng()*(b-a)};
 var spick=function(a){return a[Math.floor(rng()*a.length)]};
 var DEMO=/demo=1/.test(location.search+location.hash);
@@ -2400,10 +2404,18 @@ var ROW_DEFS=[
  [1142,[["slide",2,"scaffold"],["jump",1,"box"]],0,0,0],
  [1158,[["jump",1,"crates"],["block",2,"microbus"]],0,1,1]
 ];
+var SECTION_EDGES=[389,771]; /* A: market, B: downtown, C: pharaoh gate */
+var SECTION_SHIFT=(function(){
+  var r=seededRng((RUN_SEED^0x5bf03635)>>>0);
+  return [Math.floor(r()*3),Math.floor(r()*3),Math.floor(r()*3)];
+})();
+function sectionOf(dist){return dist<SECTION_EDGES[0]?0:(dist<SECTION_EDGES[1]?1:2);}
+function shiftLane(lane,dist){return (lane+SECTION_SHIFT[sectionOf(dist)])%3;}
 var ROWS=ROW_DEFS.map(function(r){
-  return {dist:r[0],safe:r[2],
-    items:r[1].map(function(it){return {type:it[0],lane:it[1],key:it[2]};}),
-    keys:{lane:r[3],arc:!!r[4]}};
+  var k=SECTION_SHIFT[sectionOf(r[0])];
+  return {dist:r[0],safe:(r[2]+k)%3,
+    items:r[1].map(function(it){return {type:it[0],lane:(it[1]+k)%3,key:it[2]};}),
+    keys:{lane:(r[3]+k)%3,arc:!!r[4]}};
 });
 /* ---- scripted moments: things that happen in the street, not just faster obstacles ---- */
 var SET_PIECES=[
@@ -2414,12 +2426,15 @@ var SET_PIECES=[
   {dist:1116,type:"jump",lane:2,key:"barrier",say:"آخر حتة — الباب قدامك!"}
 ];
 SET_PIECES.forEach(function(sp){
-  ROWS.push({dist:sp.dist,safe:(sp.lane+1)%3,
-    items:[{type:sp.type,lane:sp.lane,key:sp.key}],keys:null,piece:sp});
+  /* each beat sits in the lane its section was shifted to this run */
+  var k2=SECTION_SHIFT[sectionOf(sp.dist)];
+  var lane2=(sp.lane+k2)%3;
+  ROWS.push({dist:sp.dist,safe:(lane2+1)%3,
+    items:[{type:sp.type,lane:lane2,key:sp.key}],keys:null,piece:sp});
 });
 ROWS.sort(function(a,b){return a.dist-b.dist;});
 var TOTAL_KEYS=ROWS.length*3;
-var HEART_DEFS=[{dist:302,lane:0},{dist:652,lane:1},{dist:982,lane:1}];
+var HEART_DEFS=[{dist:302,lane:shiftLane(0,302)},{dist:652,lane:shiftLane(1,652)},{dist:982,lane:shiftLane(1,982)}];
 var SKATE_SEGS=[[150,228],[492,626]];
 var spawnedRows={},spawnedHearts={};
 function spawnRow(row){
@@ -2635,7 +2650,8 @@ function endPlay(won){
   else sfx.lose();
   $("endTitle").textContent=won?"وصلت لباب اللوكر!":"وقعت في الشارع!";
   $("endLine").textContent=won
-    ?(state.hearts===3?"جري نضيف من غير ولا خبطة":"فتحت الباب الذهبي")
+    ?(state.hearts===3?"جري نضيف من غير ولا خبطة — الباب فتح على عالم تاني"
+      :"الباب فتح على عالم تاني… ولسه الطريق طويل")
     :"حاول تاني، الشارع مستنيك";
   $("endScore").textContent=state.score;
   $("endKeys").textContent=state.keys+" من "+TOTAL_KEYS;
@@ -3310,6 +3326,7 @@ onAllLoaded=function(){
 };
 /* debug / playtest hooks (not part of the visible UI) */
 window.__game={
+  seed:RUN_SEED,sectionShift:SECTION_SHIFT,
   state:state,start:startPlay,left:doLeft,right:doRight,autopilot:autopilot,
   bendAt:bendAt,totalKeys:TOTAL_KEYS,
   jump:doJump,slide:doSlide,rows:ROWS,courseLen:COURSE_LEN,
