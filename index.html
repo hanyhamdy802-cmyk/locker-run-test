@@ -660,6 +660,126 @@ function registerFacadeSkin(index,url,heightM){
     img.src=url;
   });
 }
+
+/* ============ window openings: a real reveal in the painted cards ============ */
+/* A card is a plane, so a painted window has no depth at all. A card that has a
+   window grid gets a shell: the card face is rebuilt 0.18 m in front of the
+   plane and cut into strips around every opening, with the opening's reveal
+   walls dropping back to the card. The art is unchanged, because the strips
+   carry the card's own UVs: the wall, the shutters, the laundry and the
+   signage still read exactly as painted, and the glass now sits at the bottom
+   of a real recess that takes the same sun as the balconies.
+   Cost: one extra draw per block that wears a shell card. No new material. */
+var SHELL_DEPTH=0.18;
+var SHELL_CACHE={};
+/* [u0,u1,v0,v1] in card image space, v measured from the TOP of the image, so
+   the numbers can be read straight off the card in an image editor. */
+var WINDOW_RECTS={};
+(function(){
+  var cols=[[82,182],[252,352],[420,520],[592,692]];
+  var rows=[[68,142],[222,296],[378,452],[530,604],[682,756],[832,906]];
+  var W=768,H=1146,r=[];
+  for(var i=0;i<rows.length;i++)for(var j=0;j<cols.length;j++)
+    r.push([cols[j][0]/W,cols[j][1]/W,rows[i][0]/H,rows[i][1]/H]);
+  WINDOW_RECTS[5]=r;              /* facade-f: the six-storey blue block */
+  /* facade-g: two bays, five floors */
+  (function(){
+    var c=[[120,300],[465,645]],rw=[[30,132],[172,272],[318,418],[452,552],[572,668]];
+    var W2=768,H2=917,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W2,c[j][1]/W2,rw[i][0]/H2,rw[i][1]/H2]);
+    WINDOW_RECTS[6]=o;
+  })();
+})();
+function shellGeoFor(cardIdx,dir,H){
+  var key=cardIdx+'|'+dir+'|'+H;
+  if(SHELL_CACHE[key])return SHELL_CACHE[key];
+  var rects=WINDOW_RECTS[cardIdx];
+  if(!rects||!(H>0))return null;
+  var HALF_Z=6.7,WIDE=13.4;
+  var X_FACE=0.55*dir, X_FRONT=(0.55+SHELL_DEPTH)*dir;
+  var pos=[],uvs=[],ind=[];
+  /* u runs the way the box face runs it: the +x face counts u from +z down to
+     -z, the -x face the other way round, so the shell's art lines up with the
+     card behind it and the two faces still read correctly from the street. */
+  function zu(u){return dir>0?(HALF_Z-u*WIDE):(u*WIDE-HALF_Z);}
+  function uu(z){return dir>0?(HALF_Z-z)/WIDE:(z+HALF_Z)/WIDE;}
+  function pushQuad(p,uv,nx,ny,nz){
+    var ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2];
+    var bx=p[2][0]-p[0][0],by=p[2][1]-p[0][1],bz=p[2][2]-p[0][2];
+    var cx=ay*bz-az*by,cy=az*bx-ax*bz,cz=ax*by-ay*bx;
+    var ord=(cx*nx+cy*ny+cz*nz)>=0?[0,1,2,3]:[0,3,2,1];
+    var base=pos.length/3;
+    for(var k=0;k<4;k++){
+      var i=ord[k];
+      pos.push(p[i][0],p[i][1],p[i][2]);
+      uvs.push(uv[i][0],uv[i][1]);
+    }
+    ind.push(base,base+1,base+2,base,base+2,base+3);
+  }
+  /* the grid of strips: every opening edge is a cut line, and a cell whose
+     centre falls inside an opening is not drawn at all */
+  var us=[0,1],vs=[0,1],i,j,k;
+  for(i=0;i<rects.length;i++){
+    us.push(rects[i][0],rects[i][1]);
+    vs.push(1-rects[i][3],1-rects[i][2]);      /* v runs up the image */
+  }
+  us=us.filter(function(v,ix,a){return a.indexOf(v)===ix;}).sort(function(a,b){return a-b;});
+  vs=vs.filter(function(v,ix,a){return a.indexOf(v)===ix;}).sort(function(a,b){return a-b;});
+  function inside(u,v){
+    for(var q=0;q<rects.length;q++){
+      var r=rects[q],v0=1-r[3],v1=1-r[2];
+      if(u>r[0]&&u<r[1]&&v>v0&&v<v1)return true;
+    }
+    return false;
+  }
+  for(i=0;i<us.length-1;i++)for(j=0;j<vs.length-1;j++){
+    var u0=us[i],u1=us[i+1],v0=vs[j],v1=vs[j+1];
+    if(inside((u0+u1)/2,(v0+v1)/2))continue;
+    var zA=zu(u0),zB=zu(u1),yA=v0*H,yB=v1*H;
+    pushQuad([[X_FRONT,yA,zA],[X_FRONT,yA,zB],[X_FRONT,yB,zB],[X_FRONT,yB,zA]],
+             [[u0,v0],[u1,v0],[u1,v1],[u0,v1]],dir,0,0);
+  }
+  /* the reveals: four walls per opening, from the opening rim at the front
+     plane back to the card. Their colour is the plaster just outside the
+     opening, so a reveal reads as the wall folding in, not as a decal. */
+  function clamp01(v){return v<0.004?0.004:(v>0.996?0.996:v);}
+  for(i=0;i<rects.length;i++){
+    var r=rects[i],ru0=r[0],ru1=r[1],rv0=1-r[3],rv1=1-r[2];
+    var rz0=zu(ru0),rz1=zu(ru1),ry0=rv0*H,ry1=rv1*H;
+    var inz=(rz1>rz0)?1:-1;
+    var uIn=(ru0+ru1)/2,vIn=(rv0+rv1)/2;
+    var uvA=[clamp01(ru0-0.008),vIn],uvB=[clamp01(ru1+0.008),vIn];
+    var uvTop=[uIn,clamp01(rv1+0.008)],uvBot=[uIn,clamp01(rv0-0.008)];
+    /* side wall at ru0 */
+    pushQuad([[X_FRONT,ry0,rz0],[X_FRONT,ry1,rz0],[X_FACE,ry1,rz0],[X_FACE,ry0,rz0]],
+             [uvA,uvA,uvA,uvA],0,0,inz);
+    /* side wall at ru1 */
+    pushQuad([[X_FRONT,ry0,rz1],[X_FRONT,ry1,rz1],[X_FACE,ry1,rz1],[X_FACE,ry0,rz1]],
+             [uvB,uvB,uvB,uvB],0,0,-inz);
+    /* head */
+    pushQuad([[X_FRONT,ry1,rz0],[X_FRONT,ry1,rz1],[X_FACE,ry1,rz1],[X_FACE,ry1,rz0]],
+             [uvTop,uvTop,uvTop,uvTop],0,-1,0);
+    /* sill */
+    pushQuad([[X_FRONT,ry0,rz0],[X_FRONT,ry0,rz1],[X_FACE,ry0,rz1],[X_FACE,ry0,rz0]],
+             [uvBot,uvBot,uvBot,uvBot],0,1,0);
+  }
+  /* the shell's own edges, so it reads as a skin with thickness at the roof,
+     the pavement and the party walls instead of a floating pane */
+  var uvT=[0.5,0.996],uvB=[0.5,0.004],uvE=[0.004,0.5],uvE2=[0.996,0.5];
+  pushQuad([[X_FRONT,H,-HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,H,-HALF_Z]],[uvT,uvT,uvT,uvT],0,1,0);
+  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,0,HALF_Z],[X_FACE,0,HALF_Z],[X_FACE,0,-HALF_Z]],[uvB,uvB,uvB,uvB],0,-1,0);
+  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,H,-HALF_Z],[X_FACE,H,-HALF_Z],[X_FACE,0,-HALF_Z]],[uvE,uvE,uvE,uvE],0,0,-1);
+  pushQuad([[X_FRONT,0,HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,0,HALF_Z]],[uvE2,uvE2,uvE2,uvE2],0,0,1);
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  g.setIndex(ind);
+  g.computeVertexNormals();
+  SHELL_CACHE[key]=g;
+  return g;
+}
+
 var SIDE_PROP_DEFS=[
   {k:"stand",h:3.25,w:3.3},{k:"kiosk",h:3.35,w:3.25},{k:"cafe",h:2.65,w:2.2},
   {k:"rack",h:2.65,w:2.25},{k:"cartPotato",h:3.0,w:2.7},{k:"pots",h:1.55,w:1.8},
@@ -1327,7 +1447,10 @@ function buildWorld(){
       wall.position.set(0,0.5,0);wall.scale.y=hi;
       bGrp.add(wall);
       /* parapet, water tank, dishes on the roof */
-      var par=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.8,13.4),
+      /* 1.62 wide, not 1.35: the facade shell stands 0.18 m in front of the
+         card plane, so the parapet has to overhang it and read as the cornice
+         that caps the wall instead of sitting behind it. */
+      var par=new THREE.Mesh(new THREE.BoxGeometry(1.62,0.8,13.4),
         new THREE.MeshStandardMaterial({map:plasterMap,color:0xa99d88,roughness:1.0}));
       par.position.set(0,hi+0.4,0);bGrp.add(par);
       var tank=null;
@@ -1336,13 +1459,19 @@ function buildWorld(){
           new THREE.MeshStandardMaterial({color:0x8d8778,roughness:0.82,metalness:0.06}));
         tank.position.set(side*0.2,hi+1.4,3.2);bGrp.add(tank);
       }
+      /* the window shell: same card, same material, one extra draw, and only
+         for the cards that declare a window grid */
+      var shell=new THREE.Mesh(new THREE.BufferGeometry(),wallMat);
+      shell.visible=false;
+      shell.frustumCulled=true;
+      bGrp.add(shell);
       bGrp.position.set(side*7.75,0,6.6-bs*13.2);
       worldGroup.add(bGrp);
       /* each block wears the facades and palette of the scene it stands in, and
          changes as it recycles into the next one */
       /* the meshes are passed in, not closed over: they are var-declared in the
          loop body, so a closure would see the last block's meshes, not this one's */
-      var skinBlock=function(grp,mat,variant,wallMesh,parMesh,tankMesh){
+      var skinBlock=function(grp,mat,variant,wallMesh,parMesh,tankMesh,shellMesh,faceDir){
         /* the block wears the scene it actually stands in, not the one the
            player happens to be in, and inside a seam band it mixes */
         var dBlock=(typeof state!=="undefined")?(state.dist-grp.position.z):0;
@@ -1366,14 +1495,19 @@ function buildWorld(){
         mat.needsUpdate=true;
         plasterMat.color.copy(mat.color);
         plasterMat.needsUpdate=true;
+        if(shellMesh){
+          var sg=shellGeoFor(list[idx],faceDir,hgt);
+          if(sg){shellMesh.geometry=sg;shellMesh.visible=true;}
+          else shellMesh.visible=false;
+        }
       };
-      skinBlock(bGrp,wallMat,bs,wall,par,tank);
+      skinBlock(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1);
       /* every value the reset needs is captured here: bGrp, wallMat and bs are
          var-declared in the loop body, so a closure that reads them directly
          would re-skin the last block on every recycle instead of its own */
-      (function(grp,mat,variant,wm,pm,tm){
-        scrollers.push({obj:grp,total:198,baseX:side*7.75,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm);}});
-      })(bGrp,wallMat,bs,wall,par,tank);
+      (function(grp,mat,variant,wm,pm,tm,sh,fd){
+        scrollers.push({obj:grp,total:198,baseX:side*7.75,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd);}});
+      })(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1);
     }
   });
   /* The illustrated card set. Registered after the street is built, then every
