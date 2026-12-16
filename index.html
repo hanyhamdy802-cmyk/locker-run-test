@@ -2108,8 +2108,9 @@ function keyShadowTex(){
   if(keyShadowTexCache)return keyShadowTexCache;
   keyShadowTexCache=canvasTex(128,128,function(g,w,h){
     var rg=g.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);
-    rg.addColorStop(0,"rgba(255,255,255,0.95)");
-    rg.addColorStop(0.45,"rgba(255,255,255,0.45)");
+    rg.addColorStop(0,"rgba(255,255,255,1)");
+    rg.addColorStop(0.55,"rgba(255,255,255,0.85)");
+    rg.addColorStop(0.82,"rgba(255,255,255,0.18)");
     rg.addColorStop(1,"rgba(255,255,255,0)");
     g.fillStyle=rg;g.fillRect(0,0,w,h);
   });
@@ -2136,10 +2137,12 @@ function buildKeyMesh(ankh){
   glow.position.z=-0.06;glow.renderOrder=3;grp.add(glow);
   /* a soft shadow on the asphalt under the key, so it reads as an object in the
      street instead of a sticker laid over the picture */
-  var shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.35,1.35),
+  /* tight at the foot, short falloff, nudged the way the sun throws the other
+     shadows in the street so it agrees with the buildings and the crowd */
+  var shadow=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.95),
     new THREE.MeshBasicMaterial({map:keyShadowTex(),color:0x000000,transparent:true,
-      opacity:0.58,depthWrite:false}));
-  shadow.rotation.x=-Math.PI/2;shadow.position.y=-1.2;shadow.renderOrder=1;grp.add(shadow);
+      opacity:0.74,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.set(-0.14,-1.2,0.10);shadow.renderOrder=1;grp.add(shadow);
   grp.userData.keyShadow=shadow;
   return grp;
 }
@@ -4015,7 +4018,7 @@ window.__game={
   stepLogic:function(dt){update(dt);},
   render:function(){renderer.render(scene,camera);},
   renderer:renderer,scene:scene,scrollers:scrollers,heroMeshes:heroMeshes,billboardMats:billboardMats,
-  obstaclePool:obstaclePool,heroGroup:heroGroup,camera:camera,
+  obstaclePool:obstaclePool,heroGroup:heroGroup,camera:camera,keyPool:keyPool,
   shadowProxies:shadowProxies,shadowInst:shadowInst
 };
 </script>
