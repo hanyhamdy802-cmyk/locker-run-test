@@ -780,6 +780,61 @@ function shellGeoFor(cardIdx,dir,H){
   return g;
 }
 
+
+/* A party wall is the flank of a tall block standing beside a short one: it is
+   the biggest plain surface on the street and it used to be blank cream plaster,
+   which read as a pale slab in the sky. In Cairo it is grey cement render, a few
+   steps darker than the facades, streaked from the parapet down, with a soil
+   pipe, a couple of split units and, often, a faded painted advert. Drawn once,
+   shared by every block, so it costs no extra draw. */
+function partyTex(){
+  return canvasTex(256,1024,function(g,w,h){
+    var grad=g.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,"#8e8b84");grad.addColorStop(0.5,"#87847d");grad.addColorStop(1,"#79766f");
+    g.fillStyle=grad;g.fillRect(0,0,w,h);
+    for(var i=0;i<2600;i++){
+      g.fillStyle="rgba("+(90+Math.random()*70|0)+","+(88+Math.random()*66|0)+","+(82+Math.random()*60|0)+","+(0.04+Math.random()*0.10).toFixed(3)+")";
+      g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3);
+    }
+    /* weathering: rain runs from under the parapet, longer streaks where the
+       wall is damp */
+    for(var k=0;k<46;k++){
+      var sx=Math.random()*w,len=h*(0.12+Math.random()*0.55);
+      var sw=1+Math.random()*4;
+      var sg=g.createLinearGradient(0,0,0,len);
+      sg.addColorStop(0,"rgba(56,54,50,"+(0.10+Math.random()*0.16).toFixed(3)+")");
+      sg.addColorStop(1,"rgba(56,54,50,0)");
+      g.fillStyle=sg;g.fillRect(sx,0,sw,len);
+    }
+    /* the soil pipe, with its brackets */
+    var px=w*0.16;
+    g.fillStyle="rgba(112,110,104,.95)";g.fillRect(px,0,7,h);
+    g.fillStyle="rgba(74,72,68,.9)";g.fillRect(px+7,0,2,h);
+    for(var b=0;b<9;b++){
+      g.fillStyle="rgba(64,62,58,.85)";g.fillRect(px-3,h*(0.08+b*0.105),13,5);
+    }
+    /* two split units on their brackets */
+    [[0.62,0.30],[0.40,0.58]].forEach(function(u){
+      var ux=w*u[0],uy=h*u[1],uw=w*0.26,uh=h*0.055;
+      g.fillStyle="rgba(226,224,216,.96)";g.fillRect(ux,uy,uw,uh);
+      g.fillStyle="rgba(160,158,150,.9)";g.fillRect(ux+2,uy+uh*0.55,uw-4,uh*0.3);
+      g.fillStyle="rgba(60,58,54,.55)";g.fillRect(ux,uy+uh,uw,3);
+    });
+    /* a faded painted advert, the old kind: a washed rectangle with a border and
+       lettering blocks, half gone */
+    var ax=w*0.06,ay=h*0.60,aw=w*0.62,ah=h*0.15;
+    g.fillStyle="rgba(226,222,208,.30)";g.fillRect(ax,ay,aw,ah);
+    g.strokeStyle="rgba(120,116,104,.35)";g.lineWidth=3;g.strokeRect(ax,ay,aw,ah);
+    g.fillStyle="rgba(96,92,84,.42)";
+    for(var l=0;l<6;l++)g.fillRect(ax+8+l*((aw-16)/6),ay+ah*0.28,(aw-16)/6-5,ah*0.20);
+    g.fillStyle="rgba(96,92,84,.30)";
+    for(var l2=0;l2<4;l2++)g.fillRect(ax+8+l2*((aw-16)/4),ay+ah*0.62,(aw-16)/4-6,ah*0.16);
+    /* damp at the foot */
+    var st=g.createLinearGradient(0,h*0.78,0,h);
+    st.addColorStop(0,"rgba(52,50,46,0)");st.addColorStop(1,"rgba(52,50,46,.40)");
+    g.fillStyle=st;g.fillRect(0,h*0.78,w,h*0.22);
+  });
+}
 var SIDE_PROP_DEFS=[
   {k:"stand",h:3.25,w:3.3},{k:"kiosk",h:3.35,w:3.25},{k:"cafe",h:2.65,w:2.2},
   {k:"rack",h:2.65,w:2.25},{k:"cartPotato",h:3.0,w:2.7},{k:"pots",h:1.55,w:1.8},
@@ -1419,6 +1474,7 @@ function buildWorld(){
   /* continuous building blocks down both sides: 5-6 storeys, no gaps */
   var lastCardMap={};
   var plasterMap=plasterTex();
+  var PARTY_MAP=partyTex();
   var roofTopMat=new THREE.MeshStandardMaterial({color:0x8b8073,roughness:0.98});
   for(var fv=0;fv<8;fv++){
     FACADE_MATS[fv]=new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02});
@@ -1431,7 +1487,8 @@ function buildWorld(){
       wallMat.userData.mutable=true; /* re-skinned on every recycle: never share it */
       /* the street face wears the card; every other face is plaster, so a tall
          building's flank is a plaster party wall instead of a squeezed card */
-      var plasterMat=new THREE.MeshStandardMaterial({map:plasterMap,roughness:0.96,metalness:0.0});
+      /* the flank wears the party-wall render, not the card's cream plaster */
+      var plasterMat=new THREE.MeshStandardMaterial({map:PARTY_MAP,roughness:0.98,metalness:0.0});
       /* the card goes on both x faces, so the face that looks at the street wears
          it whichever way the block is built; the inner face is never seen. The
          other four faces are plaster: party walls, roof, soffit.
@@ -1493,10 +1550,17 @@ function buildWorld(){
         if(tankMesh)tankMesh.position.y=hgt+1.4;
         mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
         mat.needsUpdate=true;
-        plasterMat.color.copy(mat.color);
+        plasterMat.color.copy(mat.color).multiplyScalar(0.74);
         plasterMat.needsUpdate=true;
         if(shellMesh){
-          var sg=shellGeoFor(list[idx],faceDir,hgt);
+          /* key the shell on the card the block is actually wearing, not on the
+             index we think it should have: a block that recycles from a shell
+             card to a plain one was keeping the old openings */
+          var shellIdx=list[idx];
+          for(var fi=0;fi<FACADE_MATS.length;fi++){
+            if(FACADE_MATS[fi]&&FACADE_MATS[fi].map===mat.map){shellIdx=fi;break;}
+          }
+          var sg=shellGeoFor(shellIdx,faceDir,hgt);
           if(sg){shellMesh.geometry=sg;shellMesh.visible=true;}
           else shellMesh.visible=false;
         }
