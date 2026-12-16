@@ -25,6 +25,27 @@ phase update) and **disposed individually** when that prop recycles. That is why
 were deliberately left out of both passes: sharing one of those materials would make
 one prop's tint and one prop's disposal hit every prop that shares it.
 
+## Composition, measured at 600 m (873 calls)
+
+| group | meshes | distinct textures |
+| --- | --- | --- |
+| sidewalk props that rebuild on recycle | 606 | 19 |
+| not in a scroller (obstacles, hero, backdrop, kerbs, signs) | 331 | 27 |
+| crowd / people billboards | 69 | 22 |
+| scroller static (building blocks, tanks, parapets) | 61 | 4 |
+| sway (palms, flags) | 52 | 3 |
+| road and pavement tiles | 33 | 33 |
+| props that bob | 24 | 7 |
+
+The headline: **606 meshes share 19 textures**. That is the sidewalk prop set, two
+meshes each (the cut-out and its shadow plane). Instanced per texture, that block goes
+from 606 calls to about 19 for the cut-outs plus about 1 for the shadows, which alone
+takes the whole frame from 873 to roughly 300, inside the target.
+
+The road and pavement tiles are 33 meshes with 33 separate texture clones purely so each
+tile can own its own UV offset object. They all use the same offset formula, so they are
+the second target, but they are the smaller half.
+
 ## The real win: instance the billboards per texture
 
 One `InstancedMesh` per texture, with a per-instance matrix written each frame.
