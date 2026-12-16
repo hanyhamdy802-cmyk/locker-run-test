@@ -738,7 +738,13 @@ function sceneInfo(sc){
    putting an arc, a narrower straight and an arc back into PATH.
    Nothing places itself from this yet except the camera: the objects still use
    the straight axis, which is why the stage looks identical. */
-var PATH=[{type:"straight",len:2000}];
+var PATH=[
+  {type:"straight",len:520},
+  {type:"arc",len:Math.PI/2*34,r:34,dir:1},   /* the street turns right */
+  {type:"straight",len:210},                   /* the narrower street it turns into */
+  {type:"arc",len:Math.PI/2*34,r:34,dir:-1},   /* and swings back */
+  {type:"straight",len:2000}
+];
 function pathAt(d){
   var x=0,z=0,h=0,run=0;
   for(var i=0;i<PATH.length;i++){
