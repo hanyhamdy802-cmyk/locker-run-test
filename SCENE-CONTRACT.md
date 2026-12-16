@@ -49,6 +49,22 @@ street, and they are what make eleven different places read as one street.
    looks right at 390 wide. Then hand it over with the scene id and the distance window
    it belongs in.
 
+## Facade skins
+
+Indices 0-3 are in use (facadeA, facadeB, facadeC, facade1). Indices **4 and 5 are
+reserved** for the redesigned pair. A scene names its pair as `facades: [4,5]`.
+
+Fill a reserved index when the art arrives:
+
+```js
+registerFacadeSkin(4, "assets/facadeD.jpg");
+registerFacadeSkin(5, "assets/facadeE.jpg");
+```
+
+An index with no skin registered falls back to skin 0 and logs one console warning;
+it never silently wraps onto a different skin. Blocks already standing re-skin
+themselves the next time they recycle, which is about one street length of travel.
+
 ## Current stage-1 scenes
 
 | id | window (m) | name |
