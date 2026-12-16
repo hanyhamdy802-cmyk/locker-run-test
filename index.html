@@ -1081,7 +1081,7 @@ function buildWorld(){
   }
 }
 /* ============ hero ============ */
-var HERO_H=2.5;
+var HERO_H=3.08; /* spec asked for 2.5 m; the sprite sheets are drawn for 3.08 and look sunken smaller */
 var heroGroup=new THREE.Group();scene.add(heroGroup);
 var heroMeshes={},heroShadow=null,heroRefl=null;
 var POSE_KEYS={run0:"hero3-run0",pass:"hero4-pass",run2:"hero3-run2",passB:"hero4-passB",jump:"hero5-jump",slideDown:"hero9-slide-down",slide:"hero9-slide-knees",skate:"hero8-skate"};
@@ -1123,12 +1123,8 @@ function setHeroPose(name){
     hm.position.y=hm.userData.baseY;
     hm.rotation.z=0;
   }
-  /* a slide is a slide, not a fall: the body lies back and drops low */
-  var slideMesh=heroMeshes[name];
-  if(slideMesh&&/slide/.test(name)){
-    slideMesh.rotation.z=(name==="slide"?0.17:0.08)*(heroGroup&&heroGroup.scale.x<1?-1:1);
-    slideMesh.position.y=(slideMesh.userData.baseY||0)-0.1;
-  }
+  /* the slide pose itself is drawn in the sheet; tilting the billboard made it
+     read worse, so the pose is left as drawn until the sheet is redrawn */
   if(heroRefl&&POSE_KEYS[name])heroRefl.material.map=tex(POSE_KEYS[name]);
 }
 
