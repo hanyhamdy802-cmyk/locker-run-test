@@ -691,6 +691,45 @@ var SCENES=[
   {n:"آخر الليل",       a:1010,b:1100,tint:0xd9dcf0, props:"objects", crowd:0.34, facade:[0,3]},
   {n:"باب اللوكر",      a:1100,b:1181,tint:0xffe0a8, props:"market",  crowd:0.50, facade:[1,2]}
 ];
+
+/* ============ the path ============ */
+/* The street is a path of segments: straight runs and arcs. For any distance
+   along it, pathAt() answers where you are and which way you are facing.
+   Today the whole stage is one straight segment, so every value it returns
+   matches the old straight-axis placement exactly; a side street is added by
+   putting an arc, a narrower straight and an arc back into PATH.
+   Nothing places itself from this yet except the camera: the objects still use
+   the straight axis, which is why the stage looks identical. */
+var PATH=[{type:"straight",len:2000}];
+function pathAt(d){
+  var x=0,z=0,h=0,run=0;
+  for(var i=0;i<PATH.length;i++){
+    var sg=PATH[i];
+    if(d<=run+sg.len){
+      var t=Math.max(0,d-run);
+      if(sg.type==="arc"){
+        var dir=sg.dir||1,r=sg.r||12,a=(t/r)*dir;
+        /* an arc turns the heading; the centre sits r to the side */
+        x+=(Math.sin(a))*r*dir;
+        z-=(1-Math.cos(a))*r;
+        h+=a;
+      }else{
+        x+=Math.sin(h)*t;
+        z-=Math.cos(h)*t;
+      }
+      return {x:x,z:z,h:h};
+    }
+    /* whole segment */
+    if(sg.type==="arc"){
+      var dir2=sg.dir||1,r2=sg.r||12,a2=(sg.len/r2)*dir2;
+      x+=Math.sin(a2)*r2*dir2;z-=(1-Math.cos(a2))*r2;h+=a2;
+    }else{
+      x+=Math.sin(h)*sg.len;z-=Math.cos(h)*sg.len;
+    }
+    run+=sg.len;
+  }
+  return {x:x,z:z,h:h};
+}
 function sceneAt(d){
   for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return SCENES[i];}
   return SCENES[SCENES.length-1];
