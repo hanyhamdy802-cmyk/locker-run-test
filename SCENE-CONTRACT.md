@@ -57,12 +57,16 @@ street, and they are what make eleven different places read as one street.
 | market | 110–225 | السوق |
 | works | 225–340 | ورشة وبناء |
 | junction | 340–455 | تقاطع وزحمة |
-| cafe-kiosk | 455–570 | قهوة وكشك |
-| residential | 570–690 | حارة سكنية |
-| flyover | 690–800 | الكوبري |
-| station | 800–910 | شارع المحطة |
-| laundry | 910–1010 | بلكونات وغسيل |
-| night | 1010–1100 | آخر الليل |
-| locker-door | 1100–1181 | باب اللوكر |
+| cafe-kiosk | 455–520 | قهوة وكشك |
+| side-street | 520–837 | حارة جانبية |
+| flyover | 837–925 | الكوبري |
+| station | 925–1015 | شارع المحطة |
+| laundry | 1015–1090 | بلكونات وغسيل |
+| night | 1090–1145 | آخر الليل |
+| locker-door | 1145–1181 | باب اللوكر |
 
 Stage 1 is capped at five minutes of play. The course is currently 1180 m.
+
+The side street window covers the whole turn: the arc in at 520–573, the side street
+itself 573–783, and the arc back out 783–837. A scene that straddles a turn is fine;
+the path is the mechanics' business and content only fills it.
