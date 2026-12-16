@@ -686,9 +686,9 @@ var SCENES=[
   {id:"market",      a:110, b:225},
   {id:"works",       a:225, b:340},
   {id:"junction",    a:340, b:455},
-  {id:"cafe-kiosk",  a:455, b:570},
-  {id:"residential", a:570, b:690},
-  {id:"flyover",     a:690, b:800},
+  {id:"cafe-kiosk",  a:455, b:520},
+  {id:"side-street", a:520, b:783},
+  {id:"residential", a:783, b:800},
   {id:"station",     a:800, b:910},
   {id:"laundry",     a:910, b:1010},
   {id:"night",       a:1010,b:1100},
@@ -707,6 +707,7 @@ var SCENE_CONTENT={
   "works":      {name:"ورشة وبناء",     tint:0xf0e2cc,props:"build",  crowd:0.28,facades:[3,1]},
   "junction":   {name:"تقاطع وزحمة",    tint:0xfff0d8,props:"objects",crowd:0.50,facades:[1,2]},
   "cafe-kiosk": {name:"قهوة وكشك",      tint:0xffe6c4,props:"market", crowd:0.55,facades:[0,3]},
+  "side-street":{name:"حارة جانبية",    tint:0xf6e2c8,props:"people", crowd:0.30,facades:[2,3]},
   "residential":{name:"حارة سكنية",     tint:0xf2e6d6,props:"people", crowd:0.66,facades:[2,0]},
   "flyover":    {name:"الكوبري",        tint:0xe8eef2,props:"objects",crowd:0.24,facades:[3,2]},
   "station":    {name:"شارع المحطة",    tint:0xffdfc0,props:"market", crowd:0.55,facades:[1,0]},
@@ -1391,8 +1392,8 @@ function setHeroPose(name){
 }
 
 /* ============ street bend: the road itself turns ============ */
-var BEND_KEYS=[[0,0],[170,0],[245,0.55],[330,0.55],[445,0],[515,-0.5],[600,-0.5],
-  [685,0],[795,0.45],[880,0.45],[985,-0.35],[1180,-0.2]];
+var BEND_KEYS=[[0,0],[170,0],[245,0.55],[330,0.55],[445,0],[515,0],[600,0],
+  [685,0],[795,0],[840,0],[880,0.45],[985,-0.35],[1180,-0.2]];
 function bendAt(dist){
   for(var i=1;i<BEND_KEYS.length;i++){
     if(dist<=BEND_KEYS[i][0]){
