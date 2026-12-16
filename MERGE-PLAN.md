@@ -75,9 +75,37 @@ One `InstancedMesh` per texture, with a per-instance matrix written each frame.
 4. The scene tint, the seam band and the night phase must still reach every prop.
 5. Autopilot finishes 1180 m and the console stays clean at 390 and 360.
 
+## What the prop pass has to carry (learned from the shadow pass)
+
+The shadow pass proved the matrix path: a transform-only proxy in the scene graph,
+`p.updateWorldMatrix(true,false)`, copy `p.matrixWorld` into `instanceMatrix`. Same
+world matrix as the mesh, verified element by element. Reuse it, do not reinvent it.
+
+Props are harder than shadows in four ways, all of which the pass must carry:
+
+1. **Per-instance tint.** Each person gets one of five tints on its material, and the
+   day/night phase multiplies every billboard's base tint each frame. Use
+   `InstancedMesh.setColorAt` and fold the phase colour into the instance colour.
+2. **Per-instance scale.** People are mirrored (`scale.x` negative, 46% of the time)
+   and scaled 0.93-1.06. A negative x scale is a valid matrix, so this survives the
+   matrix path; it must be copied, not approximated.
+3. **Reflections.** Every person also gets a `reflectionPlane` mesh under it. Those are
+   separate draws with the same texture as the person, so they instance the same way
+   and should share the person's bucket.
+4. **Rebuild on recycle.** `entry.reset()` disposes the prop and builds a new one from
+   the deck. With instancing, a slot must instead take an instance index in the bucket
+   for its new texture, and release the old one. The dispose path in `reset()` has to
+   stop disposing materials that are now shared.
+
+Also: the bob and lean write `s.prop.position.y` and `s.prop.rotation.z` every frame,
+and the road-walkers get a lateral "step aside". All of those are transforms on the
+proxy, so they need no change.
+
 ## Order of work
 
-1. Instanced billboards per texture (the big one).
-2. Re-measure at 600 m and at the end of a run.
+1. Instanced billboards per texture (the big one), with the four points above.
+2. Re-measure at 600 m and at the end of a run, and re-run the red-tint check with
+   the seed pinned: paint the instanced props a solid colour and confirm they land in
+   exactly the same places as the meshes did.
 3. Only then re-pace the beats to one challenge per scene, so the pacing work is not
    measured against a build whose draw calls are still moving.
