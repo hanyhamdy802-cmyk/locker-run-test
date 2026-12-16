@@ -2103,6 +2103,18 @@ function freeObstacle(type,key){
 /* golden keys, 3D; ankh keys in the pharaoh night section */
 var keyGoldMat=new THREE.MeshStandardMaterial({color:0xffc93c,roughness:0.22,metalness:0.9,
   emissive:0xcc7a00,emissiveIntensity:0.55,envMapIntensity:1.4});
+var keyShadowTexCache=null;
+function keyShadowTex(){
+  if(keyShadowTexCache)return keyShadowTexCache;
+  keyShadowTexCache=canvasTex(128,128,function(g,w,h){
+    var rg=g.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);
+    rg.addColorStop(0,"rgba(255,255,255,0.95)");
+    rg.addColorStop(0.45,"rgba(255,255,255,0.45)");
+    rg.addColorStop(1,"rgba(255,255,255,0)");
+    g.fillStyle=rg;g.fillRect(0,0,w,h);
+  });
+  return keyShadowTexCache;
+}
 function buildKeyMesh(ankh){
   var grp=new THREE.Group();
   var ring=new THREE.Mesh(new THREE.TorusGeometry(0.18,0.05,12,26),keyGoldMat);
@@ -2118,10 +2130,17 @@ function buildKeyMesh(ankh){
       tooth.position.set(0.105,y,0);grp.add(tooth);
     });
   }
-  var glow=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.08),
+  var glow=new THREE.Mesh(new THREE.PlaneGeometry(0.78,0.78),
     new THREE.MeshBasicMaterial({map:puffTex,color:0xffc93c,transparent:true,
-      opacity:0.66,depthWrite:false,blending:THREE.AdditiveBlending}));
+      opacity:0.5,depthWrite:false,blending:THREE.AdditiveBlending}));
   glow.position.z=-0.06;glow.renderOrder=3;grp.add(glow);
+  /* a soft shadow on the asphalt under the key, so it reads as an object in the
+     street instead of a sticker laid over the picture */
+  var shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.05),
+    new THREE.MeshBasicMaterial({map:keyShadowTex(),color:0x000000,transparent:true,
+      opacity:0.42,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=-1.2;shadow.renderOrder=1;grp.add(shadow);
+  grp.userData.keyShadow=shadow;
   return grp;
 }
 var keyPool=[];
@@ -2130,7 +2149,7 @@ function buildKeys(){
     var grp=new THREE.Group();
     var normal=buildKeyMesh(false),ankh=buildKeyMesh(true);
     ankh.visible=false;
-    grp.add(normal);grp.add(ankh);grp.scale.setScalar(1.02);
+    grp.add(normal);grp.add(ankh);grp.scale.setScalar(0.78);
     var streak=lightStreak(0.36,2.3,0xffc93c,0.28);
     streak.position.set(0,-1.02,0.85);grp.add(streak);
     grp.visible=false;worldGroup.add(grp);
@@ -3583,6 +3602,12 @@ function scrollWorld(amount,dt){
   });
 }
 function update(dt){
+  /* Frame-rate guard. The lateral spring that carries the runner between lanes
+     is only stable below about 0.06 s per step: fed 0.108 s it diverges, the
+     runner's x runs away, and the camera follows heroX*0.44 out of the street.
+     frame() already clamps to 0.05, so this is the same clamp applied where the
+     integration happens, for any caller. */
+  if(dt>0.05)dt=0.05;
   state.time+=dt;
   var playing=state.mode==="play";
   if(DEMO)autopilot();
@@ -3829,6 +3854,7 @@ function update(dt){
     var spin=Math.sin(state.time*3.1+k.dist*1.7)*0.28;
     k.normal.rotation.z=spin;k.ankh.rotation.z=spin*0.7;
     k.streak.position.y=-k.y+0.04;
+    if(k.mesh.userData.keyShadow)k.mesh.userData.keyShadow.position.y=-k.y+0.03;
     if(z>1.7){k.active=false;k.mesh.visible=false;return;}
     if(playing&&!k.taken&&Math.abs(z)<0.85&&
        Math.abs(state.heroX-LANES[k.lane])<1.05&&
