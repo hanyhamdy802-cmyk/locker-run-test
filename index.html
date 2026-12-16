@@ -681,6 +681,24 @@ function buildWorld(){
     new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:0.9}));
   base.rotation.x=-Math.PI/2;base.position.set(0,-0.03,-84);worldGroup.add(base);
 
+  /* the street ends in a block, not in open sky */
+  var endWall=new THREE.Mesh(new THREE.BoxGeometry(30,20,5),
+    new THREE.MeshStandardMaterial({map:facadeTex(1),roughness:0.95,metalness:0.02}));
+  endWall.position.set(0,10,-172);worldGroup.add(endWall);
+  var endRoof=new THREE.Mesh(new THREE.BoxGeometry(30,0.9,5.4),
+    new THREE.MeshStandardMaterial({color:0xb0a48f,roughness:0.95}));
+  endRoof.position.set(0,20.4,-172);worldGroup.add(endRoof);
+  /* minaret and dome silhouettes behind it */
+  var silMat=new THREE.MeshBasicMaterial({color:0x6d6a74,transparent:true,opacity:0.85,fog:false});
+  [[-16,26,0.9],[10,30,1.1],[22,22,0.8],[-27,20,0.7]].forEach(function(mm,i){
+    var shaft=new THREE.Mesh(new THREE.BoxGeometry(mm[2],mm[1],mm[2]),silMat);
+    shaft.position.set(mm[0],mm[1]/2,-186-i);worldGroup.add(shaft);
+    var cap=new THREE.Mesh(new THREE.ConeGeometry(mm[2]*0.85,mm[2]*3.4,8),silMat);
+    cap.position.set(mm[0],mm[1]+mm[2]*1.7,-186-i);worldGroup.add(cap);
+  });
+  var dome=new THREE.Mesh(new THREE.SphereGeometry(4.2,14,10),silMat);
+  dome.position.set(-4,21,-188);worldGroup.add(dome);
+
   /* continuous building blocks down both sides: 5-6 storeys, no gaps */
   var facadeMats=[];
   for(var fv=0;fv<4;fv++){
