@@ -45,6 +45,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 @keyframes pulse{50%{box-shadow:0 8px 0 #8a3c00,0 0 36px rgba(255,160,30,.95)}}
 .hint{display:flex;gap:8px;margin-top:14px;font-size:14px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.9);flex-wrap:wrap;justify-content:center}
 .hint i{font-style:normal;background:rgba(6,18,46,.84);border:2px solid rgba(255,255,255,.55);border-radius:12px;padding:3px 11px}
+.saveLine{margin-top:10px;font-size:14px;font-weight:900;color:#ffd76a;text-shadow:0 2px 9px rgba(0,0,0,.95);text-align:center;line-height:1.5}
+.stageStars{display:block;margin-top:7px;font-size:16px;letter-spacing:4px;color:#ffc93c;text-shadow:0 2px 8px rgba(0,0,0,.8)}
 .panel{background:linear-gradient(180deg,rgba(10,28,66,.96),rgba(5,15,42,.96));border:3px solid #ffc93c;border-radius:29px;padding:22px 25px;box-shadow:0 22px 54px rgba(0,0,0,.65);max-width:94%}
 .panel h2{margin:0 0 4px;font-size:36px;font-weight:900;color:#ffc93c;line-height:1.15}
 .panel p{margin:4px 0;font-size:19px;font-weight:800}
@@ -102,6 +104,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
   <div class="overlay" id="startScr">
     <div class="logo">LOCKER <span>RUN</span></div>
     <div class="tag">المرحلة 1 • شارع السوق — اجري وافتح باب اللوكر الذهبي</div>
+    <div class="saveLine hidden" id="saveLine"></div>
     <div class="spacer"></div>
     <button class="bigBtn" id="btnPlay" disabled>بيحمّل…</button>
     <button id="btnMap"><svg viewBox="0 0 24 24" fill="none" stroke="#ffc93c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>خريطة المراحل</button>
@@ -119,6 +122,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
       <p id="endLine"></p>
       <p id="endStars" style="font-size:34px;color:#ffc93c;letter-spacing:6px;margin:2px 0"></p>
       <p>النقاط: <b id="endScore">0</b> &nbsp;•&nbsp; مفاتيح: <b id="endKeys">0</b></p>
+      <p id="endBest" style="font-size:15px;color:#ffd76a"></p>
       <div class="row"><button class="bigBtn" id="btnRetry">العب تاني ▶</button>
       <button class="ghostBtn" id="btnHome">الرئيسية</button>
       <button class="ghostBtn" id="btnMapEnd">الخريطة</button></div>
@@ -2353,6 +2357,72 @@ function updateHUD(){
   var pct=Math.round(clamp(state.dist/COURSE_LEN*100,0,100)*2)/2;
   if(hudCache.pct!==pct){hudCache.pct=pct;$("progFill").style.width=pct+"%";}
 }
+/* ============ saved progress (localStorage, optional) ============ */
+/* Keys banked across runs, stars per stage, best score, furthest stage and the
+   mute setting survive a reload and a browser restart. If storage is missing,
+   blocked or full the game plays exactly as before and keeps the values in memory. */
+var SAVE_KEY="lockerRun.progress.v1";
+var SAVE_PROBE="lockerRun.probe";
+var saveStore=(function(){
+  try{
+    var ls=window.localStorage;
+    ls.setItem(SAVE_PROBE,"1");ls.removeItem(SAVE_PROBE);
+    return ls;
+  }catch(e){return null;}
+})();
+var save={v:1,keys:0,best:0,bestDist:0,stage:1,stars:{},muted:false,runs:0};
+function saveNum(x,d){x=parseInt(x,10);return isFinite(x)&&x>=0?x:d;}
+function loadSave(){
+  if(!saveStore)return;
+  var p=null;
+  try{p=JSON.parse(saveStore.getItem(SAVE_KEY)||"null");}catch(e){p=null;}
+  if(!p||typeof p!=="object")return;
+  save.keys=saveNum(p.keys,0);
+  save.best=saveNum(p.best,0);
+  save.bestDist=saveNum(p.bestDist,0);
+  save.runs=saveNum(p.runs,0);
+  save.stage=Math.min(Math.max(saveNum(p.stage,1),1),STAGES.length);
+  save.muted=!!p.muted;
+  save.stars={};
+  if(p.stars&&typeof p.stars==="object"){
+    for(var k in p.stars){
+      if(!Object.prototype.hasOwnProperty.call(p.stars,k))continue;
+      var n=Math.min(saveNum(p.stars[k],0),3);
+      if(n>0)save.stars[k]=n;
+    }
+  }
+}
+function writeSave(){
+  if(!saveStore)return false;
+  try{saveStore.setItem(SAVE_KEY,JSON.stringify(save));return true;}
+  catch(e){return false;} /* full or blocked: values stay in memory for this session */
+}
+function stageStars(n){return save.stars[n]||0;}
+function starsText(n){return "★★★".slice(0,n)+"☆☆☆".slice(0,3-n);}
+function recordRun(won,stars){
+  save.runs++;
+  save.keys+=state.keys;
+  if(state.score>save.best)save.best=state.score;
+  if(Math.round(state.dist)>save.bestDist)save.bestDist=Math.round(state.dist);
+  if(won&&stars>stageStars(1))save.stars[1]=stars;
+  if(won&&save.stage<2)save.stage=2;
+  writeSave();
+}
+function applySave(){
+  muted=!!save.muted;
+  var w=$("sndWaves");if(w)w.style.opacity=muted?0.15:1;
+  var line=$("saveLine");
+  if(!line)return;
+  if(save.runs>0){
+    var parts=["أفضل نتيجة: "+save.best,"مفاتيحك: "+save.keys];
+    if(stageStars(1)>0)parts.push("نجوم المرحلة 1: "+starsText(stageStars(1)));
+    line.textContent=parts.join("  •  ");
+    line.classList.remove("hidden");
+  }else{
+    line.textContent="";
+    line.classList.add("hidden");
+  }
+}
 function resetRun(){
   state.dist=0;state.speed=8.8;state.lane=1;state.heroX=0;state.heroY=0;state.vy=0;
   state.grounded=true;state.sliding=false;state.slideT=0;state.slideElapsed=0;
@@ -2360,7 +2430,7 @@ function resetRun(){
   state.invuln=0;state.shake=0;state.finished=false;state.landT=0;state.halfToast=false;state.nearToast=false;
   state.heroVX=0;state.slideBlend=0;state.jumpBlend=0;state.skateBlend=0;
   state.skating=false;state.skateSeg=0;
-  state.missionStage=0;state.prevDist=0;
+  state.missionStage=0;state.prevDist=0;state.recorded=false;
   state.squashX=1;state.squashV=0;state.runPhase=0;state.prevStep=0;
   spawnedRows={};spawnedHearts={};
   gates.forEach(function(g){g.passed=false;});
@@ -2395,7 +2465,18 @@ function endPlay(won){
   $("endScore").textContent=state.score;
   $("endKeys").textContent=state.keys+" من "+TOTAL_KEYS;
   var stars=won?1+(state.hearts>=2?1:0)+(state.keys>=95?1:0):0;
-  $("endStars").textContent=won?("★★★".slice(0,stars)+"☆☆☆".slice(0,3-stars)):"";
+  $("endStars").textContent=won?starsText(stars):"";
+  if(!state.recorded){
+    state.recorded=true;
+    var prevBest=save.best;
+    recordRun(won,stars);
+    var bestLine=$("endBest");
+    if(bestLine){
+      bestLine.textContent=(save.best>prevBest&&save.runs>1?"رقم قياسي جديد! ":"")+
+        "أفضل نتيجة: "+save.best+"  •  مفاتيحك: "+save.keys;
+    }
+    applySave();
+  }
   setTimeout(function(){$("endScr").classList.remove("hidden");},won?650:350);
 }
 function goHome(){
@@ -2489,6 +2570,8 @@ var STAGES=[
  {name:"شرم الشيخ",desc:"البحر الأحمر والشعاب",state:"locked"},
  {name:"باب اللوكر الذهبي",desc:"المرحلة الأخيرة — الكنز مستنيك",state:"final"}
 ];
+loadSave();
+applySave();
 function buildMap(){
   var path=$("mapPath");
   var lockSvg='<svg viewBox="0 0 24 24" fill="none" stroke="#ffd76a" stroke-width="2.4"><rect x="5" y="10" width="14" height="10" rx="2" fill="#ffd76a" stroke="none"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
@@ -2506,6 +2589,11 @@ function buildMap(){
       play.id="btnMapPlay";play.textContent="العب دلوقتي ▶";
       play.addEventListener("click",startPlay);
       card.appendChild(play);
+      if(stageStars(1)>0){
+        var st1=document.createElement("span");st1.className="stageStars";
+        st1.textContent=starsText(stageStars(1));
+        card.appendChild(st1);
+      }
     }else{
       var lock=document.createElement("span");lock.className="lock";
       lock.innerHTML=lockSvg+"قريبًا";card.appendChild(lock);
@@ -2532,6 +2620,7 @@ $("btnRestart").addEventListener("click",startPlay);
 $("btnMute").addEventListener("click",function(){
   muted=!muted;
   $("sndWaves").style.opacity=muted?0.15:1;
+  save.muted=muted;writeSave();
   if(!muted){audio();sfx.click();}
 });
 
