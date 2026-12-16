@@ -682,6 +682,38 @@ var WINDOW_RECTS={};
   for(var i=0;i<rows.length;i++)for(var j=0;j<cols.length;j++)
     r.push([cols[j][0]/W,cols[j][1]/W,rows[i][0]/H,rows[i][1]/H]);
   WINDOW_RECTS[5]=r;              /* facade-f: the six-storey blue block */
+  /* facade-a: two floors, six bays, mashrabiya in the third */
+  (function(){
+    var c=[[15,100],[145,225],[250,350],[455,540],[575,660],[690,760]];
+    var rw=[[15,95],[130,210]],W3=768,H3=544,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W3,c[j][1]/W3,rw[i][0]/H3,rw[i][1]/H3]);
+    WINDOW_RECTS[0]=o;
+  })();
+  /* facade-c: two floors, two wide bays */
+  (function(){
+    var c=[[30,215],[295,470]];
+    var rw=[[20,100],[140,215]],W5=768,H5=573,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W5,c[j][1]/W5,rw[i][0]/H5,rw[i][1]/H5]);
+    WINDOW_RECTS[2]=o;
+  })();
+  /* facade-h: one floor, seven bays over the workshops */
+  (function(){
+    var c=[[40,115],[150,225],[230,300],[330,405],[445,510],[545,610],[650,715]];
+    var rw=[[18,85]],W6=768,H6=516,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W6,c[j][1]/W6,rw[i][0]/H6,rw[i][1]/H6]);
+    WINDOW_RECTS[7]=o;
+  })();
+  /* facade-b: four floors, six bays */
+  (function(){
+    var c=[[40,125],[165,250],[295,380],[425,510],[555,640],[675,755]];
+    var rw=[[25,105],[130,210],[245,325],[370,450]],W4=768,H4=802,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W4,c[j][1]/W4,rw[i][0]/H4,rw[i][1]/H4]);
+    WINDOW_RECTS[1]=o;
+  })();
   /* facade-g: two bays, five floors */
   (function(){
     var c=[[120,300],[465,645]],rw=[[30,132],[172,272],[318,418],[452,552],[572,668]];
