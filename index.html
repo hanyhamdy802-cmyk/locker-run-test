@@ -1030,57 +1030,9 @@ function buildWorld(){
 /* ============ hero ============ */
 var HERO_H=3.08;
 var heroGroup=new THREE.Group();scene.add(heroGroup);
-var heroMeshes={},heroShadow=null,boardGroup=null,boardWheels=[],heroRefl=null;
+var heroMeshes={},heroShadow=null,heroRefl=null;
 var POSE_KEYS={run0:"hero3-run0",pass:"hero4-pass",run2:"hero3-run2",passB:"hero4-passB",jump:"hero5-jump",slideDown:"hero9-slide-down",slide:"hero9-slide-knees",skate:"hero8-skate"};
 var RUN_POSES=["run0","pass","run2","passB"];
-function buildBoard(){
-  /* real 3D skateboard lying flat on the road, long axis along -z
-     (straight down the lane). A board painted into a billboard sprite
-     always stands vertical on screen, so the deck is geometry. */
-  boardGroup=new THREE.Group();boardGroup.visible=false;scene.add(boardGroup);
-  var W=0.52,L=1.38,R=0.25;
-  var s=new THREE.Shape();
-  s.moveTo(-W/2+R,-L/2);s.lineTo(W/2-R,-L/2);s.quadraticCurveTo(W/2,-L/2,W/2,-L/2+R);
-  s.lineTo(W/2,L/2-R);s.quadraticCurveTo(W/2,L/2,W/2-R,L/2);
-  s.lineTo(-W/2+R,L/2);s.quadraticCurveTo(-W/2,L/2,-W/2,L/2-R);
-  s.lineTo(-W/2,-L/2+R);s.quadraticCurveTo(-W/2,-L/2,-W/2+R,-L/2);
-  var deckGeo=new THREE.ExtrudeGeometry(s,{depth:0.06,bevelEnabled:false});
-  deckGeo.rotateX(-Math.PI/2);
-  var deck=new THREE.Mesh(deckGeo,[
-    new THREE.MeshStandardMaterial({color:0x1b2436,roughness:0.45,metalness:0.1}),
-    new THREE.MeshStandardMaterial({color:0xff7a1a,roughness:0.5,metalness:0.05})]);
-  deck.position.y=0.22;boardGroup.add(deck);
-  var topTex=canvasTex(128,384,function(g,w,h){
-    g.fillStyle="#1b2436";g.fillRect(0,0,w,h);
-    g.fillStyle="#ff7a1a";
-    g.fillRect(w/2-7,18,14,h-36);
-    g.save();g.translate(w/2,h/2);g.rotate(Math.PI/4);
-    g.fillRect(-34,-34,68,68);g.restore();
-    g.fillStyle="#1b2436";
-    g.beginPath();g.arc(w/2,h/2-14,15,0,7);g.fill();
-    g.beginPath();g.moveTo(w/2-11,h/2-4);g.lineTo(w/2+11,h/2-4);
-    g.lineTo(w/2+17,h/2+34);g.lineTo(w/2-17,h/2+34);g.closePath();g.fill();
-  });
-  var top=new THREE.Mesh(new THREE.PlaneGeometry(0.42,1.2),
-    new THREE.MeshStandardMaterial({map:topTex,roughness:0.5,metalness:0.05}));
-  top.rotation.x=-Math.PI/2;top.position.y=0.283;boardGroup.add(top);
-  var truckMat=new THREE.MeshStandardMaterial({color:0x9aa3ad,roughness:0.35,metalness:0.8});
-  var wheelMat=new THREE.MeshStandardMaterial({color:0xff7a1a,roughness:0.45,metalness:0.05});
-  var hubMat=new THREE.MeshStandardMaterial({color:0x22262e,roughness:0.5,metalness:0.3});
-  [-0.44,0.44].forEach(function(z){
-    var truck=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.08,0.18),truckMat);
-    truck.position.set(0,0.17,z);boardGroup.add(truck);
-    [-0.225,0.225].forEach(function(x){
-      var wheel=new THREE.Group();
-      var tyre=new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.115,0.1,20),wheelMat);
-      tyre.rotation.z=Math.PI/2;wheel.add(tyre);
-      var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.106,12),hubMat);
-      hub.rotation.z=Math.PI/2;wheel.add(hub);
-      wheel.position.set(x,0.115,z);
-      boardGroup.add(wheel);boardWheels.push(wheel);
-    });
-  });
-}
 function buildHero(){
   function addPose(name,key,height){
     var m=billboard(key,height);
@@ -1097,7 +1049,6 @@ function buildHero(){
   addPose("slideDown","hero9-slide-down",2.4);
   addPose("slide","hero9-slide-knees",1.96);
   addPose("skate","hero8-skate",3.0);
-  buildBoard();
   heroShadow=fakeShadow(1.72,0.95);heroShadow.position.y=0.04;
   scene.add(heroShadow);
   heroRefl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
@@ -2936,18 +2887,6 @@ function update(dt){
   heroGroup.rotation.set(pitch,yaw,roll);
   heroGroup.scale.set(1+(1-squash)*0.65,squash,1);
   heroGroup.visible=true;
-  /* board: flat on the road, straight down the lane, feet on the deck */
-  if(boardGroup){
-    boardGroup.visible=false;
-    boardGroup.position.set(state.heroX-0.08,
-      state.heroY+0.27*state.skateBlend-0.27,-0.35);
-    boardGroup.rotation.set(
-      clamp(state.vy*0.01,-0.06,0.08)*state.jumpBlend,
-      clamp(state.heroVX*0.02,-0.12,0.12),
-      -state.lean*0.35);
-    if(playing&&state.grounded)
-      boardWheels.forEach(function(w){w.rotation.x-=state.speed*dt/0.115;});
-  }
   if(heroRefl&&heroMeshes[heroPose]){
     var pw=heroMeshes[heroPose].userData.w,ph=heroMeshes[heroPose].userData.h;
     heroRefl.scale.set(pw*heroGroup.scale.x,-ph*0.8*squash,1);
@@ -3150,11 +3089,6 @@ window.__game={
   visiblePoses:function(){
     var n=0;for(var k in heroMeshes)if(heroMeshes[k].visible)n++;
     return n;
-  },
-  board:function(){
-    return boardGroup?{visible:boardGroup.visible,
-      rotX:boardGroup.rotation.x,rotY:boardGroup.rotation.y,
-      rotZ:boardGroup.rotation.z,y:boardGroup.position.y}:null;
   },
   step:function(dt){update(dt);renderer.render(scene,camera);},
   stepLogic:function(dt){update(dt);},
