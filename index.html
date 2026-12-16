@@ -2552,6 +2552,7 @@ stage.addEventListener("pointerup",function(e){
   pointerStart=null;
 });
 window.addEventListener("keydown",function(e){
+  if($("btnPlay").disabled)return; /* nothing starts until the game is ready */
   if(state.mode==="menu"&&(e.key===" "||e.key==="Enter")){startPlay();return;}
   if(e.key==="ArrowLeft"||e.key==="a")doLeft();
   else if(e.key==="ArrowRight"||e.key==="d")doRight();
