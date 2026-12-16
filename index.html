@@ -254,7 +254,7 @@ function speckle(g,w,h,n,colors,rMax){
 }
 /* Proportion scale: the hero is 2.92 units tall. Road, lanes, people,
    vehicles and obstacles below are sized against that one scale. */
-var ROAD_W=10.4,TILE_L=12;
+var ROAD_W=9.6,TILE_L=12;
 var roadPuddles=[];
 for(var rp=0;rp<26;rp++)roadPuddles.push({x:Math.random(),y:Math.random(),
   rx:34+Math.random()*105,ry:10+Math.random()*28});
@@ -614,12 +614,12 @@ function buildWorld(){
       var wt=walkTex.clone();wt.needsUpdate=true;
       wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(1,13.4/4.67);
       var topMat=new THREE.MeshStandardMaterial({map:wt,roughness:0.38,metalness:0.08,envMapIntensity:0.78,color:0xffffff});
-      var slab=new THREE.Mesh(new THREE.BoxGeometry(3.1,0.22,13.4),topMat);
+      var slab=new THREE.Mesh(new THREE.BoxGeometry(2.3,0.22,13.4),topMat);
       slab.position.y=0.11;slab.receiveShadow=true;
       wGrp.add(slab);
-      wGrp.position.set(side*6.75,0,6.6-ws*13.2);
+      wGrp.position.set(side*5.95,0,6.6-ws*13.2);
       worldGroup.add(wGrp);
-      scrollers.push({obj:wGrp,total:198,baseX:side*6.75,segTex:wt,texScale:4.67});
+      scrollers.push({obj:wGrp,total:198,baseX:side*5.95,segTex:wt,texScale:4.67});
     }
   });
 
@@ -983,7 +983,7 @@ function buildWorld(){
     (function(mesh,chunkMesh){
       var entry={obj:mesh,total:168,maxZ:3.2,reset:function(){
         var sd=rng()<0.5?-1:1;
-        mesh.position.x=sd*srand(5.35,7.0);
+        mesh.position.x=sd*srand(4.9,6.5);
         entry.baseX=mesh.position.x;
         mesh.position.y=mesh.position.x*sd>5.5?0.22:0.0;
         chunkMesh.rotation.set((rng()-0.5)*0.5,rng()*3,(rng()-0.5)*0.5);
@@ -1064,9 +1064,9 @@ function buildWorld(){
           var refl=reflectionPlane(spr.userData.w*Math.abs(spr.scale.x),spr.userData.h*spr.scale.y,tex(def.k),0.14);
           refl.position.set(0,0.03,0.38);holder.add(refl);
         }
-        entry.baseX=def.parked?entry.side*srand(4.15,4.45)
-          :entry.kind==="roadwalk"?entry.side*srand(3.1,3.65)
-          :entry.side*(entry.isPerson?srand(5.55,6.65):srand(6.0,6.65));
+        entry.baseX=def.parked?entry.side*srand(3.75,4.05)
+          :entry.kind==="roadwalk"?entry.side*srand(2.85,3.35)
+          :entry.side*(entry.isPerson?srand(4.75,6.0):srand(5.1,6.2));
         holder.position.x=entry.baseX;
         entry.walkSpeed=entry.isPerson?srand(-1.5,1.1):0;
         entry.prop=spr;entry.phase=srand(0,6);
@@ -1081,7 +1081,7 @@ function buildWorld(){
   }
 }
 /* ============ hero ============ */
-var HERO_H=3.08;
+var HERO_H=2.5;
 var heroGroup=new THREE.Group();scene.add(heroGroup);
 var heroMeshes={},heroShadow=null,heroRefl=null;
 var POSE_KEYS={run0:"hero3-run0",pass:"hero4-pass",run2:"hero3-run2",passB:"hero4-passB",jump:"hero5-jump",slideDown:"hero9-slide-down",slide:"hero9-slide-knees",skate:"hero8-skate"};
@@ -1484,18 +1484,18 @@ function buildGateMesh(type,text,sub){
       var streak=lightStreak(0.55,6,0xffb85c,0.18);
       streak.position.set(x,0.03,2.2);grp.add(streak);
     });
-    var board=new THREE.Mesh(new THREE.BoxGeometry(10.1,1.42,0.2),
+    var board=new THREE.Mesh(new THREE.BoxGeometry(8.6,0.95,0.16),
       bannerMat);
-    board.position.y=6.3;grp.add(board);
+    board.position.y=3.55;grp.add(board);
     /* bunting flags under the board */
     var flagCols=[0xe83a30,0xffc93c,0x2db8e8,0x51d88a,0xff7a1a];
-    var flagGeo=new THREE.PlaneGeometry(0.62,0.7);
+    var flagGeo=new THREE.PlaneGeometry(0.3,0.34);
     for(var f=0;f<13;f++){
       var fx=-4.8+f*0.8;
       var flag=new THREE.Mesh(flagGeo,new THREE.MeshBasicMaterial({
         map:pennantTex,color:flagCols[f%5],transparent:true,alphaTest:0.45,
         side:THREE.DoubleSide,depthWrite:false}));
-      flag.position.set(fx,5.42-Math.cos(fx/4.8*Math.PI/2)*0.3,0.18);
+      flag.position.set(fx,3.92-Math.cos(fx/4.8*Math.PI/2)*0.24,0.18);
       grp.add(flag);
     }
   }else if(type==="pharaoh"){
@@ -1526,7 +1526,7 @@ function buildGateMesh(type,text,sub){
         opacity:0.20,depthWrite:false,blending:THREE.AdditiveBlending}));
     glow2.position.set(0,4.9,-0.6);glow2.renderOrder=2;grp.add(glow2);
   }else{ /* locker */
-    [-5.35,5.35].forEach(function(x){
+    [-4.6,4.6].forEach(function(x){
       var base=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,1.0),darkStoneMat);
       base.position.set(x,0.4,0);grp.add(base);
       var pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.42,5.05,14),stoneMat);
@@ -1953,7 +1953,7 @@ function buildIntersections(){
       /* dropped kerb ramp */
       var ramp=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.1,7.6),
         new THREE.MeshStandardMaterial({color:0x8d7c62,roughness:0.8}));
-      ramp.position.set(side*5.35,0.12,0);ramp.rotation.z=-side*0.24;grp.add(ramp);
+      ramp.position.set(side*4.95,0.12,0);ramp.rotation.z=-side*0.24;grp.add(ramp);
       /* side-street opening: painted vista framed in stone */
       var vistaMat=new THREE.MeshBasicMaterial({map:tex("sideStreet")});
       vistaMat.userData.baseTint=new THREE.Color(0xffffff);
