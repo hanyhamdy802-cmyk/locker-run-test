@@ -267,6 +267,11 @@
         g.fillRect(x + 1, y + 1, 40, 40);
       }
     });
+    var shopwall = tex(256, 256, function (g, w, h) {
+      g.fillStyle = '#d8c7a6'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 1600; i++) { g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      for (var j = 0; j < 400; j++) { g.fillStyle = 'rgba(120,98,74,.05)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    });
     var concrete = tex(256, 256, function (g, w, h) {
       g.fillStyle = '#9c9a95'; g.fillRect(0, 0, w, h);
       for (var i = 0; i < 2200; i++) { g.fillStyle = 'rgba(70,70,70,.14)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
@@ -285,6 +290,11 @@
       wall: std(wall, 0.9, [1, 1]),
       floor: std(shopfloor, 0.75, [1, 1]),
       concrete: std(concrete, 0.95, [1, 1]),
+      shopwall: std(shopwall, 0.92, [0.34, 0.34]),
+      counter: new THREE.MeshStandardMaterial({ color: 0x2f5d54, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide }),
+      counterTop: new THREE.MeshStandardMaterial({ color: 0xe9e0cd, roughness: 0.55, metalness: 0.04, side: THREE.DoubleSide }),
+      shelf: new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.85, metalness: 0.03, side: THREE.DoubleSide }),
+      goods: new THREE.MeshStandardMaterial({ color: 0xc4553a, roughness: 0.8, metalness: 0.02, side: THREE.DoubleSide }),
       roof: std(roofdeck, 0.95, [1, 1]),
       dark: new THREE.MeshStandardMaterial({ color: 0x2a2b30, roughness: 0.95, metalness: 0.05, side: THREE.DoubleSide }),
       metal: new THREE.MeshStandardMaterial({ color: 0x8f9298, roughness: 0.5, metalness: 0.5 }),
@@ -538,7 +548,7 @@
       var cdx = cp1.x - cp0.x, cdz = cp1.z - cp0.z;
       walls.box(cmx, f0.y + cl + 0.2, cmz, f0.w + 0.8, 0.4, Math.hypot(cdx, cdz) + 0.05, Math.atan2(-cdz, cdx) + Math.PI / 2);
     }
-    addMesh(grp, walls, M.concrete, 'walls', [1, 1]);
+    addMesh(grp, walls, M.shopwall || M.concrete, 'walls', [1, 1]);
     // portals: jambs and a lintel tall enough for the camera to pass under
     var port = new Batch();
     [0, seg.len].forEach(function (t) {
@@ -550,6 +560,23 @@
       port.box(p.x, f.y + cl + 0.35, p.z, f.w + 1.2, 0.7, 0.5, -f.h);
     });
     addMesh(grp, port, M.dark, 'portal', [1, 1]);
+    var skirt = new Batch();
+    [-1, 1].forEach(function (s2) {
+      var sk0 = frame(seg.s0), sk1 = frame(seg.s0 + seg.len);
+      var a = point(seg.s0, s2 * (sk0.w / 2 + 0.05)), b = point(seg.s0 + seg.len, s2 * (sk1.w / 2 + 0.05));
+      var mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+      var dx = b.x - a.x, dz = b.z - a.z;
+      skirt.box(mx, sk0.y + 0.09, mz, 0.12, 0.18, Math.hypot(dx, dz), Math.atan2(-dz, dx) + Math.PI / 2);
+    });
+    addMesh(grp, skirt, M.dark, 'skirting', [1, 1]);
+    var lamps = new Batch();
+    var ln = Math.max(2, Math.round(seg.len / 9));
+    for (var li = 0; li < ln; li++) {
+      var ls = (li + 0.5) * (seg.len / ln), lf = frame(seg.s0 + ls), lpp = point(seg.s0 + ls, 0);
+      lamps.box(lpp.x, lf.y + cl - 0.42, lpp.z, 0.9, 0.14, 0.9, -lf.h);
+      lamps.box(lpp.x, lf.y + cl - 0.72, lpp.z, 0.34, 0.44, 0.34, -lf.h);
+    }
+    addMesh(grp, lamps, M.lamp, 'shoplamps', [1, 1]);
     dressInterior(grp, seg, M);
   }
 
@@ -562,7 +589,7 @@
   function dressInterior(grp, seg, M) {
     var cl = seg.clearance || CLEAR;
     var A = (typeof SLICE !== 'undefined' && SLICE.anchorsFor) ? SLICE.anchorsFor(seg) : null;
-    var fit = new Batch(), wood = new Batch(), lit = new Batch();
+    var fit = new Batch(), wood = new Batch(), lit = new Batch(), goodsB = new Batch();
     function at(s, u) { return { p: point(seg.s0 + s, u), f: frame(seg.s0 + s) }; }
     function put(batch, s, u, yBase, sx, sy, sz, extra) {
       var a = at(s, u);
@@ -576,22 +603,34 @@
     if (counter) {
       var cu = counter.u + (counter.u < 0 ? counter.halfWidth : -counter.halfWidth);
       var cy = counter.y || 0, cw = counter.halfWidth * 2;
-      put(fit, counter.s, cu, cy, cw, 1.0, 3.2);
-      put(wood, counter.s, cu, cy + 1.0, cw + 0.14, 0.09, 3.35);
-      put(fit, counter.s + 1.1, cu, cy + 1.09, 0.34, 0.30, 0.30);   /* till */
-      put(lit, counter.s - 0.85, cu, cy + 1.09, 0.5, 0.06, 0.9);    /* lit tray */
+      /* body stands on a kick, so there is a shadow line at the floor */
+      put(fit, counter.s, cu, cy + 0.12, cw - 0.12, 0.88, 3.1);
+      /* worktop overhangs the body on every side */
+      put(wood, counter.s, cu, cy + 1.0, cw + 0.16, 0.08, 3.34);
+      put(fit, counter.s + 1.05, cu, cy + 1.08, 0.36, 0.32, 0.32);        /* till */
+      put(lit, counter.s - 0.9, cu, cy + 1.08, 0.5, 0.10, 0.9);          /* lit tray */
+      put(goodsB, counter.s - 0.2, cu, cy + 1.08, 0.34, 0.26, 0.7);      /* a stack of stock */
+      put(goodsB, counter.s + 0.35, cu, cy + 1.08, 0.30, 0.34, 0.30);
     }
     shelfList.forEach(function (an, si) {
       var su = an.u + (an.u < 0 ? an.halfWidth : -an.halfWidth);
       var sy = an.y || 0, hgt = si === 0 ? 2.3 : 1.85, ln = si === 0 ? 3.2 : 2.2, sw = an.halfWidth * 2;
-      put(fit, an.s, su, sy, sw, hgt, ln);
-      for (var k = 0; k < 3; k++) put(wood, an.s, su, sy + 0.35 + k * 0.62, sw + 0.1, 0.07, ln - 0.12);
-      for (var k2 = 0; k2 < 4; k2++)
-        put(lit, an.s - ln * 0.30 + k2 * (ln * 0.20), su, sy + 0.42 + (k2 % 2) * 0.62, sw * 0.7, 0.32, 0.32);
+      /* two end panels and a back, not a solid block: it reads as shelving */
+      put(fit, an.s - ln / 2 + 0.06, su, sy, sw, hgt, 0.12);
+      put(fit, an.s + ln / 2 - 0.06, su, sy, sw, hgt, 0.12);
+      put(fit, an.s, su + (su < 0 ? -sw / 2 + 0.05 : sw / 2 - 0.05), sy, 0.1, hgt, ln);
+      for (var k = 0; k < 4; k++) {
+        var by = sy + 0.1 + k * (hgt - 0.2) / 3.6;
+        put(wood, an.s, su, by, sw, 0.06, ln - 0.1);
+        /* stock on the board: three boxes, a different colour from the wall */
+        for (var k2 = 0; k2 < 3; k2++)
+          put(k2 === 1 ? lit : goodsB, an.s - ln * 0.3 + k2 * (ln * 0.3), su, by + 0.06, sw * 0.62, 0.30, 0.34);
+      }
     });
-    addMesh(grp, fit, M.floor, 'fittings', [1, 1]);      /* wooden carcasses */
-    addMesh(grp, wood, M.concrete, 'fitboards', [1, 1]);  /* pale shelf boards */
-    addMesh(grp, lit, M.lamp, 'fitgoods', [1, 1]);        /* warm goods on them */
+    addMesh(grp, fit, M.counter || M.dark, 'fittings', [1, 1]);
+    addMesh(grp, wood, M.counterTop || M.concrete, 'fitboards', [1, 1]);
+    addMesh(grp, lit, M.lamp, 'fitgoods', [1, 1]);
+    addMesh(grp, goodsB, M.goods || M.dark, 'stock', [1, 1]);
 
     /* the far portal, built as a door. The frame stands just inside the room so
        it does not fight the jamb geometry. */
@@ -599,10 +638,13 @@
     var dw = new Batch(), dl = new Batch(), dt = new Batch();
     [-1, 1].forEach(function (s2) {
       var jp = point(seg.s0 + dS, s2 * (hw - 0.46));
-      dw.box(jp.x, fe.y + dh / 2, jp.z, 0.34, dh, 0.44, -fe.h);
+      dw.box(jp.x, fe.y + dh / 2, jp.z, 0.46, dh, 0.62, -fe.h);
     });
     var tp = point(seg.s0 + dS, 0);
-    dw.box(tp.x, fe.y + dh + 0.17, tp.z, hw * 2 - 0.24, 0.34, 0.44, -fe.h);
+    dw.box(tp.x, fe.y + dh + 0.20, tp.z, hw * 2 - 0.24, 0.40, 0.62, -fe.h);
+    /* a lit sign board over the door, so the far end of the shop reads as the
+       way out rather than as a wall */
+    dl.box(tp.x, fe.y + dh + 0.72, tp.z, Math.min(2.4, hw * 1.3), 0.55, 0.16, -fe.h);
     /* a brass-coloured threshold strip, so the opening reads as a way in */
     dt.box(tp.x, fe.y + 0.02, tp.z, hw * 2 - 0.6, 0.04, 0.7, -fe.h);
     /* the leaf swung 65 degrees into the room, hinged on the left jamb */
@@ -619,7 +661,10 @@
 
     /* the room behind the opening */
     var pe = point(seg.s0 + seg.len, 0), h = fe.h;
-    var fwd = { x: -Math.sin(h), z: -Math.cos(h) }, lat = { x: Math.cos(h), z: Math.sin(h) };
+    /* direction of travel along the route at this station: point() advances with
+       s the same way the runner does. The back room is built on the far side of
+       the portal, not inside the shop. */
+    var fwd = { x: Math.sin(h), z: Math.cos(h) }, lat = { x: Math.cos(h), z: -Math.sin(h) };
     function bp(d, u, y) { return { x: pe.x + fwd.x * d + lat.x * u, y: fe.y + y, z: pe.z + fwd.z * d + lat.z * u }; }
     var RL = 7.0, RW = 2.7, shell = new Batch();
     var q = bp(RL / 2, 0, -0.15); shell.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
@@ -637,8 +682,11 @@
     q = bp(RL * 0.5, 0, cl - 0.52); blit.box(q.x, q.y, q.z, 1.0, 0.14, 1.0, -h);
     /* a warm back wall and a lit counter behind the door: from the corridor the
        opening is a lit room carrying on, not a grey dead end */
-    q = bp(RL - 0.3, 0, 1.5); blit.box(q.x, q.y, q.z, RW * 1.5, 1.5, 0.06, -h);
+    /* the whole back wall of the room is lit, so from the far end of the shop
+       the door is a bright warm rectangle and not a grey hole */
+    q = bp(RL - 0.32, 0, cl * 0.46); blit.box(q.x, q.y, q.z, RW * 1.92, cl * 0.92, 0.06, -h);
     q = bp(RL * 0.72, -1.2, 0.35); blit.box(q.x, q.y, q.z, 0.9, 0.7, 0.9, -h);
+    q = bp(RL * 0.35, 1.9, 1.1); blit.box(q.x, q.y, q.z, 0.7, 1.2, 1.4, -h);
     addMesh(grp, bfit, M.dark, 'backfittings', [1, 1]);
     addMesh(grp, blit, M.lamp, 'backlamp', [1, 1]);
   }
