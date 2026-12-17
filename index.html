@@ -362,6 +362,44 @@ var roadTex=canvasTex(1024,1024,function(g,w,h){
     g.fillStyle=wg;g.fillRect(sd>0?X(3.4):0,0,Math.abs(X(5.2)-X(3.4)),h);
   });
   speckle(g,w,h,2600,["#2a2d33","#33373e"],2.6); /* wear on the paint */
+  /* grit: the loose sand and broken asphalt that collects along the gutters.
+     Real grit is the thing that makes a road read as a surface rather than a
+     sheet, so it is heaviest where the water pushes it. */
+  [-1,1].forEach(function(sd){
+    for(var gi=0;gi<1500;gi++){
+      var gx=X(sd*(3.2+Math.random()*2.2)),gy=Math.random()*h;
+      var gs=0.8+Math.random()*2.4;
+      g.fillStyle="rgba("+(120+Math.random()*70|0)+","+(112+Math.random()*62|0)+","+(96+Math.random()*54|0)+","+(0.10+Math.random()*0.30).toFixed(3)+")";
+      g.fillRect(gx,gy,gs,gs);
+    }
+    /* a scatter of grit into the lane too, thinning as it goes */
+    for(var gi2=0;gi2<700;gi2++){
+      var gx2=X(sd*(0.4+Math.random()*3.0)),gy2=Math.random()*h;
+      g.fillStyle="rgba("+(110+Math.random()*60|0)+","+(104+Math.random()*56|0)+","+(90+Math.random()*48|0)+","+(0.05+Math.random()*0.16).toFixed(3)+")";
+      g.fillRect(gx2,gy2,1+Math.random()*1.8,1+Math.random()*1.8);
+    }
+  });
+  /* drain covers: a cast-iron plate set in a recessed frame in the gutter.
+     A flush plate has no volume to model, so what sells it is the dark frame
+     and the bars, not a box standing on the road. Two per tile, both gutters,
+     which puts one about every six metres - the spacing a real street uses. */
+  [-1,1].forEach(function(sd){
+    [0.22,0.72].forEach(function(fy){
+      var dx=X(sd*4.35),dy=fy*h,dw=44,dh=26;
+      g.fillStyle="rgba(4,6,9,.72)";g.fillRect(dx-dw/2-4,dy-dh/2-4,dw+8,dh+8);  /* the recess */
+      g.fillStyle="#2b3038";g.fillRect(dx-dw/2,dy-dh/2,dw,dh);                   /* the plate */
+      g.strokeStyle="rgba(150,160,172,.30)";g.lineWidth=2;g.strokeRect(dx-dw/2,dy-dh/2,dw,dh);
+      g.fillStyle="rgba(8,10,13,.85)";                                           /* the bars */
+      for(var bi2=0;bi2<6;bi2++)g.fillRect(dx-dw/2+5+bi2*6.4,dy-dh/2+4,3,dh-8);
+      g.fillStyle="rgba(170,180,190,.12)";g.fillRect(dx-dw/2,dy-dh/2,dw,2);
+    });
+  });
+  /* the lane paint gets an edge: a dark line under the wear and a bright one
+     along the top, so the marking reads as paint sitting on the surface */
+  g.fillStyle="rgba(226,222,208,.20)";
+  g.fillRect(X(-4.95)-4,0,2,h);g.fillRect(X(4.95)+2,0,2,h);
+  g.fillStyle="rgba(255,252,240,.30)";
+  g.fillRect(X(-4.95)+3,0,2,h);g.fillRect(X(4.95)-5,0,2,h);
   /* polished tire tracks: two darker, glossier bands per lane */
   [-2.35,0,2.35].forEach(function(m){
     [-0.62,0.62].forEach(function(off){
@@ -516,6 +554,7 @@ var worldGroup=new THREE.Group();scene.add(worldGroup);
 var endBlocks=[],endLit=[];
 var roadTexLive,roadRoughLive,walkTexL,walkTexR;
 var scrollers=[]; /* {obj,total,reset} recycled along z */
+var roofSync=null; /* set by the street builder: keeps the roof clutter on its own roof */
 var shadowGeo=new THREE.PlaneGeometry(1,1);
 /* Shadows are hundreds of identical flat quads. Each one is a transform-only
    proxy in the scene graph, so it moves and hides exactly as before, and one
@@ -1609,6 +1648,61 @@ function buildWorld(){
   var plasterMap=plasterTex();
   var PARTY_MAP=partyTex();
   var roofTopMat=new THREE.MeshStandardMaterial({color:0x8b8073,roughness:0.98});
+  /* The roofline is what you see against the sky when the camera looks up the
+     street, and it was bare: a parapet and a tank on every third block, nothing
+     else. A stair head and a satellite dish on every block, carried by two
+     instanced meshes for the whole street, so the skyline gets its clutter for
+     two draw calls instead of sixty. */
+  var ROOF_N=30;
+  var stairMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2.3,1.5,2.5),
+    new THREE.MeshStandardMaterial({map:plasterMap,color:0xa89c86,roughness:0.98}),ROOF_N);
+  stairMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  stairMesh.frustumCulled=false;worldGroup.add(stairMesh);
+  var dishMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46,0.46,0.06,12),
+    new THREE.MeshStandardMaterial({color:0xcfd3d8,roughness:0.55,metalness:0.35}),ROOF_N);
+  dishMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  dishMesh.frustumCulled=false;worldGroup.add(dishMesh);
+  var _rm=new THREE.Matrix4(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),
+      _rq3=new THREE.Quaternion(),_rp=new THREE.Vector3(),_rs=new THREE.Vector3(),
+      _re=new THREE.Euler();
+  /* The prop is placed from the block it belongs to every frame. A matrix baked
+     once at skin time was only right for that one frame: the block keeps sliding
+     and bending after it is skinned, so the baked prop stayed where the block had
+     been and the stair heads hung in the sky over the roofline. */
+  var _roofProps=[];
+  function syncRoofProps(){
+    var n=0;
+    for(var i=0;i<_roofProps.length;i++){
+      var p=_roofProps[i];if(!p)continue;
+      n=i+1;
+      /* a block is hidden past 122 m, but an instanced prop has no visibility of
+         its own: without this the far blocks' stair heads and dishes went on
+         drawing over empty sky, which is what the pale boxes in the roofline
+         frame were. Collapse the prop to nothing when its block is hidden. */
+      if(!p.grp.visible){
+        _rm.makeScale(0,0,0);
+        stairMesh.setMatrixAt(i,_rm);dishMesh.setMatrixAt(i,_rm);
+        continue;
+      }
+      _rq.setFromEuler(_re.set(0,p.grp.rotation.y,0)); /* the block's own yaw */
+      _rp.set(p.sgn*0.15,p.hgt+0.7,3.6).applyQuaternion(_rq).add(p.grp.position);
+      _rs.set(1,0.82+((i*7)%5)*0.10,1);
+      _rm.compose(_rp,_rq,_rs);stairMesh.setMatrixAt(i,_rm);
+      _re.set(-0.92,0,p.sgn*0.38);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
+      _rp.set(-p.sgn*0.45,p.hgt+1.42,-4.4).applyQuaternion(_rq).add(p.grp.position);
+      _rs.set(1,1,1);
+      _rm.compose(_rp,_rq2,_rs);dishMesh.setMatrixAt(i,_rm);
+    }
+    stairMesh.count=n;dishMesh.count=n;
+    stairMesh.instanceMatrix.needsUpdate=true;
+    dishMesh.instanceMatrix.needsUpdate=true;
+  }
+  roofSync=syncRoofProps;
+  function setRoofProps(ri,grp,hgt,sgn){
+    if(ri<0||ri>=ROOF_N)return;
+    _roofProps[ri]={grp:grp,hgt:hgt,sgn:sgn};
+    syncRoofProps();
+  }
   for(var fv=0;fv<8;fv++){
     FACADE_MATS[fv]=new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02});
   }
@@ -1643,6 +1737,9 @@ function buildWorld(){
       var par=new THREE.Mesh(new THREE.BoxGeometry(1.62,0.8,13.4),
         new THREE.MeshStandardMaterial({map:plasterMap,color:0xa99d88,roughness:1.0}));
       par.position.set(0,hi+0.4,0);bGrp.add(par);
+      /* the roofline above the facades: a stair head and a dish on every block,
+         drawn as two instanced meshes for the whole street rather than two
+         meshes a block, so the skyline gets its clutter for two draw calls. */
       var tank=null;
       if(bs%3===0){
         tank=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,1.15,10),
@@ -1666,7 +1763,7 @@ function buildWorld(){
          changes as it recycles into the next one */
       /* the meshes are passed in, not closed over: they are var-declared in the
          loop body, so a closure would see the last block's meshes, not this one's */
-      var skinBlock=function(grp,mat,variant,wallMesh,parMesh,tankMesh,shellMesh,faceDir){
+      var skinBlock=function(grp,mat,variant,wallMesh,parMesh,tankMesh,shellMesh,faceDir,ridx){
         /* the block wears the scene it actually stands in, not the one the
            player happens to be in, and inside a seam band it mixes */
         var dBlock=(typeof state!=="undefined")?(state.dist-grp.position.z):0;
@@ -1697,6 +1794,7 @@ function buildWorld(){
         wallMesh.position.y=hgt/2;   /* the unit box scales about its centre */
         parMesh.position.y=hgt+0.4;
         if(tankMesh)tankMesh.position.y=hgt+1.4;
+        setRoofProps(ridx,grp,hgt,-faceDir);
         mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
         if(prof&&prof.tint)mat.color.lerp(new THREE.Color(prof.tint),0.38);
         mat.needsUpdate=true;
@@ -1724,13 +1822,13 @@ function buildWorld(){
           else shellMesh.visible=false;
         }
       };
-      skinBlock(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1);
+      skinBlock(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1,(side>0?15:0)+bs);
       /* every value the reset needs is captured here: bGrp, wallMat and bs are
          var-declared in the loop body, so a closure that reads them directly
          would re-skin the last block on every recycle instead of its own */
-      (function(grp,mat,variant,wm,pm,tm,sh,fd){
-        scrollers.push({obj:grp,total:198,baseX:side*7.75,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd);}});
-      })(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1);
+      (function(grp,mat,variant,wm,pm,tm,sh,fd,ri){
+        scrollers.push({obj:grp,total:198,baseX:side*7.75,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd,ri);}});
+      })(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1,(side>0?15:0)+bs);
     }
   });
   /* The illustrated card set. Registered after the street is built, then every
@@ -4101,6 +4199,9 @@ function scrollWorld(amount,dt){
       s.obj.position.x=s.baseX+Math.sign(s.baseX)*aside+curveOffset(ahead,B);
     }
   });
+  /* after every block has moved and bent this frame, put the roof clutter back
+     on its own roof */
+  if(roofSync)roofSync();
 }
 function update(dt){
   /* Frame-rate guard. The lateral spring that carries the runner between lanes
