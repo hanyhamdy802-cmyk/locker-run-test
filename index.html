@@ -3763,7 +3763,23 @@ var HEART_DEFS=[{dist:302,lane:shiftLane(0,302)},{dist:652,lane:shiftLane(1,652)
 var SKATE_SEGS=[[150,228],[492,626]];
 var spawnedRows={},spawnedHearts={};
 function spawnRow(row){
+  /* On a route, a hazard only goes into a lane the hero can legally stand in.
+     The test is the DRAWN half width against the road edge at that s, because a
+     lane whose centre is nearer the kerb than the sprite's half width clips the
+     pavement even though the collision test would pass. If the lane is not
+     usable the hazard moves one lane inward; if that lane already has something
+     in this row, the slot is skipped rather than stacked, and counted. */
+  var laneUse={};
+  row.items.forEach(function(it){laneUse[it.lane]=1;});
+  var skips=0, moved=0;
   row.items.forEach(function(item){
+    if(window.SLICE&&SLICE.active&&!SLICE.laneUsableAt(row.dist,LANES[item.lane])){
+      var inward=item.lane+(item.lane>1?-1:1);
+      if(item.lane===1)inward=1;
+      if(inward!==item.lane&&SLICE.laneUsableAt(row.dist,LANES[inward])&&!laneUse[inward]){
+        laneUse[item.lane]=0; laneUse[inward]=1; item.lane=inward; moved++;
+      }else{ skips++; window.__laneSkips=(window.__laneSkips||0)+1; return; }
+    }
     var o=freeObstacle(item.type,item.key);
     if(!o)return;
     o.active=true;o.resolved=false;o.lane=item.lane;o.dist=row.dist;
@@ -4841,6 +4857,7 @@ onAllLoaded=function(){
     try{
       SLICE.load('path/real/path.json');
       SLICE.loadProfiles('path/real/profiles.json');
+      SLICE.loadAnchors('path/real/anchors.json');
       SLICE.setup();
     }catch(err){
       var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;

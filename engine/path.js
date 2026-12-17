@@ -611,6 +611,32 @@
     load: load,
     setTable: setTable,
 
+    /* the anchors file: per-segment prop slots, walk bands and the hazard
+       window, straight from the file the geometry was validated against */
+    anchors: null,
+    loadAnchors: function (url) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, false); xhr.send(null);
+      if (xhr.status === 200 || xhr.status === 0) SLICE.anchors = JSON.parse(xhr.responseText);
+      return SLICE.anchors;
+    },
+    anchorsFor: function (seg) {
+      var A = SLICE.anchors;
+      if (!A || !A.segments) return null;
+      for (var i = 0; i < A.segments.length; i++) if (A.segments[i].seg === seg.id) return A.segments[i];
+      return null;
+    },
+
+    /* A lane centre is usable when the road half width at that s, minus the
+       lane's own offset, is at least the hero's DRAWN half width (1.18 m). The
+       drawn width is the one the player can see: at 1.08 the collision test
+       passes while the sprite's edge is still over the kerb. */
+    HERO_HALF: 1.18,
+    laneUsableAt: function (s, u) {
+      var f = frame(s);
+      return (f.w / 2 - Math.abs(u)) >= SLICE.HERO_HALF;
+    },
+
     loadProfiles: function (url) {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', url, false); xhr.send(null);
