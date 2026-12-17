@@ -307,7 +307,8 @@
       cream: new THREE.MeshStandardMaterial({ color: 0xe4d8bf, roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide }),
       navy: new THREE.MeshStandardMaterial({ color: 0x1b2a4a, roughness: 0.66, metalness: 0.12, side: THREE.DoubleSide }),
       gold: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.34, metalness: 0.72, envMapIntensity: 1.1, side: THREE.DoubleSide }),
-      pit: new THREE.MeshStandardMaterial({ color: 0x5d4433, roughness: 0.98, metalness: 0.0, side: THREE.DoubleSide }),
+      pit: new THREE.MeshStandardMaterial({ color: 0x0d0f14, roughness: 0.99, metalness: 0.0, side: THREE.DoubleSide }),
+      deep: new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.99, metalness: 0.0, side: THREE.DoubleSide }),
       plant: new THREE.MeshStandardMaterial({ color: 0x565c63, roughness: 0.82, metalness: 0.22, side: THREE.DoubleSide })
     };
     return MATS;
@@ -499,7 +500,7 @@
   /* roof: the deck with a real thickness, split around the gap, a step down at
      the drop, parapets with a top face, and clutter that shows the height */
   function buildRoof(grp, seg, M) {
-    var slabs = new Batch(), trim = new Batch(), caps = new Batch(), gold = new Batch(), pit = new Batch(), rimB = new Batch(), metalB = new Batch();
+    var slabs = new Batch(), trim = new Batch(), caps = new Batch(), gold = new Batch(), pit = new Batch(), rimB = new Batch(), metalB = new Batch(), deepB = new Batch();
     var ranges = [];
     if (seg.gap) ranges.push([0, seg.gap.sStart], [seg.gap.sEnd, seg.len]);
     else ranges.push([0, seg.len]);
@@ -527,9 +528,9 @@
     }
     if (seg.gap) {
       var a = edgeFace(seg.gap.sStart), b2 = edgeFace(seg.gap.sEnd);
-      /* the bottom of the hole is a lower roof, not a black void: a different
-         surface at the bottom is what gives the eye a depth to read */
-      rimB.box((a.p.x + b2.p.x) / 2, a.f.y - DEPTH + 0.08, (a.p.z + b2.p.z) / 2, a.f.w - 0.4,
+      /* the bottom of the hole is the lower roof, dim and far down: nothing
+         inside the shaft is allowed to look like a surface to run on */
+      deepB.box((a.p.x + b2.p.x) / 2, a.f.y - DEPTH + 0.08, (a.p.z + b2.p.z) / 2, a.f.w - 0.4,
         0.14, seg.gap.sEnd - seg.gap.sStart, -a.f.h);
       /* a steel beam across the hole, below deck level */
       metalB.box((a.p.x + b2.p.x) / 2, a.f.y - 1.15, (a.p.z + b2.p.z) / 2, a.f.w - 0.2, 0.26, 0.26, -a.f.h);
@@ -554,6 +555,11 @@
     if (seg.drop) {
       var fd = frame(seg.s0 + seg.drop.s), pd = point(seg.s0 + seg.drop.s, 0);
       pit.box(pd.x, fd.y - seg.drop.height / 2, pd.z, fd.w + 0.02, seg.drop.height, 0.16, -fd.h);
+      /* roof, then a lit edge, then dark, then street: the roof's own edge
+         catches light and the foot of the wall carries its shadow, so the
+         street below cannot read as the roof continuing */
+      rimB.box(pd.x, fd.y + 0.05, pd.z + 0.36, fd.w, 0.12, 0.72, -fd.h);
+      pit.box(pd.x, fd.y - seg.drop.height + 0.05, pd.z - 0.62, fd.w, 0.14, 1.1, -fd.h);
       var dl = point(seg.s0 + Math.max(0, seg.drop.s - 0.4), 0);
       gold.box(dl.x, dl.y + 0.07, dl.z, fd.w, 0.14, 0.8, -fd.h);
       var dh = point(seg.s0 + Math.max(0, seg.drop.s - 3.2), 0);
@@ -598,12 +604,20 @@
         metalB.box(dq.x, fk.y + 0.55, dq.z, 0.34, 1.1, 0.34, -fk.h);
         rimB.box(dq.x, fk.y + 1.12, dq.z, 0.44, 0.08, 0.44, -fk.h);
       }
+      /* a silhouette that says rooftop unit rather than box: a vent stack with
+         a cap and a pipe running off toward the parapet */
+      var st = point(seg.s0 + tk - w * 0.22, side * (fk.w / 2 - 1.5 - w * 0.1));
+      metalB.box(st.x, fk.y + h + 0.62, st.z, 0.26, 1.24, 0.26, -fk.h);
+      metalB.box(st.x, fk.y + h + 1.3, st.z, 0.44, 0.14, 0.44, -fk.h);
+      var pipeP = point(seg.s0 + tk - w * 0.1, side * (fk.w / 2 - 0.55));
+      metalB.box(pipeP.x, fk.y + h * 0.55, pipeP.z, 0.12, 0.12, Math.abs(side * (fk.w / 2 - 1.5 - w * 0.1) - side * (fk.w / 2 - 0.55)), -fk.h);
     }
     addMesh(grp, trim, M.plant, 'roofplant', [1, 1]);
     addMesh(grp, caps, M.navy, 'roofcaps', [1, 1]);
     addMesh(grp, gold, M.gold, 'roofedge', [1, 1]);
     addMesh(grp, rimB, M.line, 'roofrim', [1, 1]);
     addMesh(grp, metalB, M.metal, 'roofbeam', [1, 1]);
+    addMesh(grp, deepB, M.deep, 'rooflower', [1, 1]);
     addMesh(grp, pit, M.pit, 'roofshaft', [1, 1]);
   }
 
