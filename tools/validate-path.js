@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+/* validate-path.js — the referee for PATH-CONTRACT.md.
+ *
+ *   node tools/validate-path.js path/path.json [path/anchors.json] [--json]
+ *   node tools/validate-path.js --self-test
+ *
+ * Checks every rule the engine will enforce on Omar's delivery: the segment
+ * schema (§2), the joint rules (§3), the prop/hazard anchors (§6) and the
+ * engine-side limits (§7). Exits non-zero on any error, so it can run in a
+ * pipeline before anything is wired.
+ */
+'use strict';
+const fs = require('fs');
+
+const KINDS = ['street', 'lane', 'interior', 'stair', 'roof'];
+const TYPES = ['straight', 'arc'];
+const LANES = [-2.35, 0, 2.35];
+const MIN_W = 6.4;
+const MAX_GAP = 4.5;
+const MAX_SLOPE_STREET = Math.tan(10 * Math.PI / 180);   // 0.1763
+const MAX_SLOPE_STAIR = Math.tan(25 * Math.PI / 180);    // 0.4663
+const MIN_CLEARANCE = 6.6;
+const TOL_POS = 0.001, TOL_ANG = 0.5 * Math.PI / 180, TOL_LEN = 0.001;
+
+const fwd = h => ({ x: Math.sin(h), z: -Math.cos(h) });
+
+/* end point of a segment, integrated the way the engine integrates it */
+function segmentEnd(seg) {
+  const p = { x: seg.start.x, y: seg.yIn, z: seg.start.z };
+  let h = seg.dirIn;
+  if (seg.type === 'arc') {
+    const dir = seg.arcDir || 1, r = seg.r || 0;
+    const a = (seg.len / r) * dir;
+    p.x += Math.sin(a) * r * dir;
+    p.z -= (1 - Math.cos(a)) * r;
+    h += a;
+  } else {
+    const f = fwd(h);
+    p.x += f.x * seg.len;
+    p.z += f.z * seg.len;
+  }
+  p.y = seg.yOut;
+  return { p, h };
+}
+
+function validate(path, anchors, profiles) {
+  const errors = [], warnings = [];
+  const E = (m) => errors.push(m);
+  const W = (m) => warnings.push(m);
+
+  if (!path || !Array.isArray(path.segments)) {
+    E('path.json: no "segments" array');
+    return { errors, warnings };
+  }
+  if (!path.segments.length) E('path.json: empty segment list');
+
+  const ids = new Set();
+  let prev = null;
+
+  path.segments.forEach((s, i) => {
+    const at = `segments[${i}] ${s && s.id ? s.id : '(no id)'}`;
+    if (!s || typeof s !== 'object') { E(`${at}: not an object`); return; }
+
+    // §2 schema
+    if (!s.id) E(`${at}: missing id`); else if (ids.has(s.id)) E(`${at}: duplicate id`); else ids.add(s.id);
+    if (!KINDS.includes(s.kind)) E(`${at}: kind "${s.kind}" is not one of ${KINDS.join(', ')}`);
+    if (!TYPES.includes(s.type)) E(`${at}: type "${s.type}" is not one of ${TYPES.join(', ')}`);
+    if (!(s.len >= 4)) E(`${at}: len ${s.len} is below the 4 m minimum`);
+    ['start', 'end'].forEach(k => {
+      const p = s[k];
+      if (!p || !isFinite(p.x) || !isFinite(p.y) || !isFinite(p.z)) E(`${at}: ${k} is not a finite {x,y,z}`);
+    });
+    ['dirIn', 'dirOut', 'wIn', 'wOut', 'yIn', 'yOut'].forEach(k => {
+      if (!isFinite(s[k])) E(`${at}: ${k} is not a finite number`);
+    });
+    if (!s.surface) E(`${at}: missing surface key`);
+
+    // §7 engine limits
+    if (s.wIn < MIN_W || s.wOut < MIN_W) E(`${at}: width ${s.wIn}→${s.wOut} is below the ${MIN_W} m minimum (outer lanes sit at ±2.35)`);
+    if (s.wIn <= 0 || s.wOut <= 0) E(`${at}: width must be positive`);
+    const slope = Math.abs(s.yOut - s.yIn) / Math.max(0.001, s.len);
+    const slopeMax = s.kind === 'stair' ? MAX_SLOPE_STAIR : MAX_SLOPE_STREET;
+    if (slope > slopeMax + 1e-6) {
+      E(`${at}: slope ${(Math.atan(slope) * 180 / Math.PI).toFixed(1)}° exceeds ${(Math.atan(slopeMax) * 180 / Math.PI).toFixed(0)}° for kind "${s.kind}"`);
+    }
+    if (s.enclosed) {
+      if (!(s.clearance >= MIN_CLEARANCE)) E(`${at}: enclosed segment needs clearance >= ${MIN_CLEARANCE} m (has ${s.clearance})`);
+      if (s.pavement && s.pavement !== 'none') W(`${at}: enclosed segment declares pavement; the engine spawns no pavement props inside`);
+    }
+    if (s.kind === 'street' && (!s.pavement || s.pavement === 'none')) E(`${at}: a street segment needs a pavement definition on both sides`);
+    if (s.kind === 'interior' && !s.enclosed) E(`${at}: interior segment must set enclosed: true`);
+    if (s.kind === 'stair' && !s.stairs) W(`${at}: stair segment has no stairs {riser,tread}; the mesh must still average to the segment slope`);
+    if (s.stairs) {
+      if (s.stairs.riser > 0.18 + 1e-9) E(`${at}: riser ${s.stairs.riser} exceeds 0.18 m`);
+      const stairSlope = s.stairs.riser / s.stairs.tread;
+      if (Math.abs(stairSlope - slope) > 0.02) {
+        E(`${at}: riser/tread slope ${stairSlope.toFixed(3)} does not average to the segment slope ${slope.toFixed(3)} (the runner's ground is the slope)`);
+      }
+    }
+    if (s.gap) {
+      const g = s.gap;
+      if (!(g.sEnd > g.sStart)) E(`${at}: gap sEnd must be greater than sStart`);
+      if (g.sEnd > s.len || g.sStart < 0) E(`${at}: gap lies outside the segment`);
+      if (g.sEnd - g.sStart > MAX_GAP + 1e-9) E(`${at}: gap ${(g.sEnd - g.sStart).toFixed(2)} m exceeds the ${MAX_GAP} m jumpable maximum`);
+      if (s.kind !== 'roof') E(`${at}: gap is declared on kind "${s.kind}"; gaps belong to roof segments`);
+    }
+    if (s.type === 'arc') {
+      if (!(s.r >= 6)) E(`${at}: arc radius ${s.r} is below the 6 m minimum`);
+      if (![1, -1].includes(s.arcDir)) E(`${at}: arcDir must be +1 or -1 on an arc`);
+      const dh = s.dirOut - s.dirIn;
+      if (Math.abs(Math.abs(dh) - s.len / s.r) > 1e-3) {
+        E(`${at}: arc length ${s.len} != r*|dirOut-dirIn| (${(Math.abs(dh) * s.r).toFixed(4)})`);
+      }
+      if (Math.sign(dh) !== s.arcDir && Math.abs(dh) > 1e-9) E(`${at}: arcDir ${s.arcDir} contradicts the heading change ${(dh * 180 / Math.PI).toFixed(1)}°`);
+    } else {
+      if (Math.abs(s.dirOut - s.dirIn) > TOL_ANG) E(`${at}: straight segment turns ${((s.dirOut - s.dirIn) * 180 / Math.PI).toFixed(2)}°`);
+      if (s.r) W(`${at}: straight segment declares r=${s.r}; ignored`);
+    }
+
+    // §2/§3 the end point is supplied and checked
+    const calc = segmentEnd(s);
+    if (s.end && isFinite(s.end.x)) {
+      const d = Math.hypot(calc.p.x - s.end.x, calc.p.y - s.end.y, calc.p.z - s.end.z);
+      if (d > TOL_POS) E(`${at}: supplied end is ${d.toFixed(4)} m from the computed end (${calc.p.x.toFixed(3)}, ${calc.p.y.toFixed(3)}, ${calc.p.z.toFixed(3)})`);
+    }
+
+    // §3 joints
+    if (prev) {
+      const d = Math.hypot(prev.end.x - s.start.x, prev.end.y - s.start.y, prev.end.z - s.start.z);
+      if (d > TOL_POS) E(`joint ${prev.id} → ${s.id}: start is ${d.toFixed(4)} m from the previous end`);
+      if (Math.abs(prev.dirOut - s.dirIn) > TOL_ANG) {
+        E(`joint ${prev.id} → ${s.id}: heading jumps ${((s.dirIn - prev.dirOut) * 180 / Math.PI).toFixed(2)}°`);
+      }
+      if (Math.abs(prev.wOut - s.wIn) > TOL_LEN) E(`joint ${prev.id} → ${s.id}: width ${prev.wOut} → ${s.wIn}`);
+      if (Math.abs(prev.yOut - s.yIn) > TOL_LEN) E(`joint ${prev.id} → ${s.id}: elevation ${prev.yOut} → ${s.yIn}`);
+      if (prev.surface !== s.surface) W(`joint ${prev.id} → ${s.id}: surface changes ${prev.surface} → ${s.surface}; allowed only inside a 1.5 m transition band`);
+      const pav = (p) => p && p !== 'none' ? ['left', 'right'].map(k => p[k] && p[k].profile).join('/') : 'none';
+      if (pav(prev.pavement) !== pav(s.pavement)) W(`joint ${prev.id} → ${s.id}: pavement profile changes ${pav(prev.pavement)} → ${pav(s.pavement)}`);
+    } else if (path.origin && Math.hypot(s.start.x - path.origin.x, s.start.y - path.origin.y, s.start.z - path.origin.z) > TOL_POS) {
+      E(`first segment does not start at path.origin`);
+    }
+    prev = s;
+  });
+
+  // §6 anchors
+  if (anchors && Array.isArray(anchors.segments)) {
+    const byId = {};
+    path.segments.forEach(s => byId[s.id] = s);
+    anchors.segments.forEach((a, i) => {
+      const s = byId[a.seg];
+      const at = `anchors[${i}] ${a.seg}`;
+      if (!s) { E(`${at}: unknown segment id`); return; }
+      (a.anchors || []).forEach((an, j) => {
+        const bt = `${at} anchor[${j}] ${an.name || '(no name)'}`;
+        if (!an.name) E(`${bt}: missing name`);
+        if (!(an.s >= 0 && an.s <= s.len)) E(`${bt}: s=${an.s} outside 0..${s.len}`);
+        const halfRoad = s.wIn / 2, pav = s.pavement && s.pavement !== 'none';
+        const edge = halfRoad + (pav ? 3.0 : 0.0) + 0.5;
+        if (Math.abs(an.u) > edge) E(`${bt}: u=${an.u} is outside the segment's ${edge.toFixed(2)} m half-width`);
+        if (!isFinite(an.y)) E(`${bt}: y is not a number`);
+      });
+      if (a.hazardWindow) {
+        const [h0, h1] = a.hazardWindow;
+        if (!(h1 > h0)) E(`${at}: hazardWindow is empty`);
+        if (h0 < 4 - 1e-9) E(`${at}: hazardWindow starts at ${h0}; the first 4 m are reserved for the entry read`);
+        if (h1 > s.len + 1e-9) E(`${at}: hazardWindow ends past the segment (${h1} > ${s.len})`);
+        if (s.gap) {
+          const g0 = s.gap.sStart - 6, g1 = s.gap.sEnd + 6;
+          if (h0 < g1 && h1 > g0) E(`${at}: hazardWindow overlaps the gap's 6 m exclusion (${g0}..${g1})`);
+        }
+      }
+      if (a.hazardLanes) {
+        const us = a.hazardLanes.map(l => l.u).sort((x, y) => x - y);
+        const want = LANES.slice().sort((x, y) => x - y);
+        if (us.length !== 3 || us.some((u, k) => Math.abs(u - want[k]) > 1e-6)) {
+          E(`${at}: hazardLanes ${JSON.stringify(us)} must be the signed-off lanes ${JSON.stringify(want)}`);
+        }
+      }
+      if (a.walkBand && s.pavement && s.pavement !== 'none') {
+        ['left', 'right'].forEach(side => {
+          const b = a.walkBand[side];
+          if (!b) { W(`${at}: no walkBand.${side}`); return; }
+          const sign = side === 'left' ? -1 : 1;
+          if (Math.sign(b.uMin) !== sign || Math.sign(b.uMax) !== sign) E(`${at}: walkBand.${side} crosses the centreline`);
+        });
+      }
+    });
+  }
+
+  // §5 profiles referenced by the table
+  if (profiles) {
+    const keys = new Set(Object.keys(profiles));
+    path.segments.forEach(s => {
+      if (s.surface && !keys.has(s.surface)) E(`${s.id}: surface "${s.surface}" is not in profiles.json`);
+      if (s.pavement && s.pavement !== 'none') {
+        ['left', 'right'].forEach(k => {
+          const pr = s.pavement[k] && s.pavement[k].profile;
+          if (pr && !keys.has(pr)) E(`${s.id}: pavement.${k}.profile "${pr}" is not in profiles.json`);
+        });
+      }
+    });
+  }
+  return { errors, warnings };
+}
+
+/* ---------- self test: the worked example must pass, a broken one must fail ---------- */
+function selfTest() {
+  const example = JSON.parse(fs.readFileSync(__dirname + '/../path/example/path.json', 'utf8'));
+  const anchors = JSON.parse(fs.readFileSync(__dirname + '/../path/example/anchors.json', 'utf8'));
+  const profiles = JSON.parse(fs.readFileSync(__dirname + '/../path/example/profiles.json', 'utf8'));
+  const ok = validate(example, anchors, profiles);
+  const bad = JSON.parse(JSON.stringify(example));
+  bad.segments[2].wIn += 0.5;                 // breaks a joint width
+  bad.segments[3].end.x += 2;                 // breaks the supplied end
+  bad.segments[4].gap = { sStart: 1, sEnd: 9 }; // gap on a non-roof, too wide
+  const broke = validate(bad, anchors, profiles);
+  const pass = ok.errors.length === 0 && broke.errors.length >= 3;
+  console.log(JSON.stringify({
+    exampleErrors: ok.errors, exampleWarnings: ok.warnings,
+    brokenErrors: broke.errors, selfTest: pass ? 'PASS' : 'FAIL'
+  }, null, 1));
+  process.exit(pass ? 0 : 1);
+}
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  if (args.includes('--self-test')) selfTest();
+  const files = args.filter(a => !a.startsWith('--'));
+  if (!files.length) { console.error('usage: node tools/validate-path.js path/path.json [path/anchors.json] [path/profiles.json] [--json]'); process.exit(2); }
+  const read = (f) => f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+  const path = read(files[0]);
+  const anchors = read(files[1]);
+  const profiles = read(files[2]);
+  const res = validate(path, anchors, profiles);
+  const out = { path: files[0], errors: res.errors, warnings: res.warnings, verdict: res.errors.length ? 'REJECT' : 'ACCEPT' };
+  if (args.includes('--json')) console.log(JSON.stringify(out, null, 1));
+  else {
+    console.log(`${out.verdict}  ${files[0]}`);
+    res.errors.forEach(e => console.log('  ERROR   ' + e));
+    res.warnings.forEach(w => console.log('  warning ' + w));
+    if (!res.errors.length) console.log(`  ${(path.segments || []).length} segments, ${(path.segments || []).reduce((a, s) => a + s.len, 0).toFixed(1)} m`);
+  }
+  process.exit(res.errors.length ? 1 : 0);
+}
+
+module.exports = { validate, segmentEnd };

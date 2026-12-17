@@ -1,0 +1,346 @@
+{
+ "contract": "PATH-CONTRACT v1",
+ "origin": {
+  "x": 0,
+  "y": 0,
+  "z": 0
+ },
+ "units": "metres",
+ "totalLen": 570.8407,
+ "segments": [
+  {
+   "id": "s01",
+   "kind": "street",
+   "type": "straight",
+   "len": 150,
+   "start": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "dirIn": 0,
+   "dirOut": 0,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 14,
+   "wOut": 14,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "stairs": null,
+   "end": {
+    "x": 0,
+    "y": 0,
+    "z": -150
+   }
+  },
+  {
+   "id": "s02",
+   "kind": "lane",
+   "type": "arc",
+   "len": 40.8407,
+   "start": {
+    "x": 0,
+    "y": 0,
+    "z": -150
+   },
+   "dirIn": 0,
+   "dirOut": 1.5708,
+   "r": 26,
+   "arcDir": 1,
+   "wIn": 14,
+   "wOut": 9,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "stairs": null,
+   "end": {
+    "x": 26,
+    "y": 0,
+    "z": -176
+   }
+  },
+  {
+   "id": "s03",
+   "kind": "lane",
+   "type": "straight",
+   "len": 130,
+   "start": {
+    "x": 26,
+    "y": 0,
+    "z": -176
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 9,
+   "wOut": 7,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "pavement": {
+    "left": {
+     "wIn": 2.2,
+     "wOut": 2.2,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.2,
+     "wOut": 2.2,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "stairs": null,
+   "end": {
+    "x": 156,
+    "y": 0,
+    "z": -175.9995
+   }
+  },
+  {
+   "id": "s04",
+   "kind": "lane",
+   "type": "straight",
+   "len": 40,
+   "start": {
+    "x": 156,
+    "y": 0,
+    "z": -175.9995
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 7,
+   "wOut": 13,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "stairs": null,
+   "end": {
+    "x": 196,
+    "y": 0,
+    "z": -175.9994
+   }
+  },
+  {
+   "id": "s05",
+   "kind": "interior",
+   "type": "straight",
+   "len": 56,
+   "start": {
+    "x": 196,
+    "y": 0,
+    "z": -175.9994
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 13,
+   "wOut": 9,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "floor-A",
+   "pavement": "none",
+   "clearance": 7.2,
+   "enclosed": true,
+   "gap": null,
+   "stairs": null,
+   "end": {
+    "x": 252,
+    "y": 0,
+    "z": -175.9992
+   }
+  },
+  {
+   "id": "s06",
+   "kind": "stair",
+   "type": "straight",
+   "len": 8,
+   "start": {
+    "x": 252,
+    "y": 0,
+    "z": -175.9992
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 9,
+   "wOut": 9,
+   "yIn": 0,
+   "yOut": 2,
+   "surface": "concrete-A",
+   "pavement": "none",
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "stairs": {
+    "riser": 0.18,
+    "tread": 0.72
+   },
+   "end": {
+    "x": 260,
+    "y": 2,
+    "z": -175.9992
+   }
+  },
+  {
+   "id": "s07",
+   "kind": "stair",
+   "type": "straight",
+   "len": 8,
+   "start": {
+    "x": 260,
+    "y": 2,
+    "z": -175.9992
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 9,
+   "wOut": 9,
+   "yIn": 2,
+   "yOut": 4,
+   "surface": "concrete-A",
+   "pavement": "none",
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "stairs": {
+    "riser": 0.18,
+    "tread": 0.72
+   },
+   "end": {
+    "x": 268,
+    "y": 4,
+    "z": -175.9992
+   }
+  },
+  {
+   "id": "s08",
+   "kind": "stair",
+   "type": "straight",
+   "len": 8,
+   "start": {
+    "x": 268,
+    "y": 4,
+    "z": -175.9992
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 9,
+   "wOut": 10,
+   "yIn": 4,
+   "yOut": 6,
+   "surface": "concrete-A",
+   "pavement": "none",
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "stairs": {
+    "riser": 0.18,
+    "tread": 0.72
+   },
+   "end": {
+    "x": 276,
+    "y": 6,
+    "z": -175.9992
+   }
+  },
+  {
+   "id": "s09",
+   "kind": "roof",
+   "type": "straight",
+   "len": 130,
+   "start": {
+    "x": 276,
+    "y": 6,
+    "z": -175.9992
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 10,
+   "wOut": 10,
+   "yIn": 6,
+   "yOut": 6,
+   "surface": "roofdeck-A",
+   "pavement": "none",
+   "clearance": 0,
+   "enclosed": false,
+   "gap": {
+    "sStart": 40,
+    "sEnd": 44.5
+   },
+   "stairs": null,
+   "end": {
+    "x": 406,
+    "y": 6,
+    "z": -175.9987
+   }
+  }
+ ]
+}

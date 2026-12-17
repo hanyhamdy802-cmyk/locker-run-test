@@ -1,0 +1,40 @@
+{
+ "asphalt-A": {
+  "kind": "surface",
+  "texture": "asphalt.webp",
+  "repeat": 0.25,
+  "roughness": 0.92,
+  "tint": "#ffffff"
+ },
+ "floor-A": {
+  "kind": "surface",
+  "texture": "shopfloor.webp",
+  "repeat": 0.4,
+  "roughness": 0.7,
+  "tint": "#ffffff"
+ },
+ "concrete-A": {
+  "kind": "surface",
+  "texture": "concrete.webp",
+  "repeat": 0.5,
+  "roughness": 0.95,
+  "tint": "#ffffff"
+ },
+ "roofdeck-A": {
+  "kind": "surface",
+  "texture": "roofdeck.webp",
+  "repeat": 0.35,
+  "roughness": 0.95,
+  "tint": "#ffffff"
+ },
+ "pav-A": {
+  "kind": "pavement",
+  "texture": "pavement.webp",
+  "repeat": 0.4,
+  "kerb": {
+   "h": 0.15,
+   "face": "kerbstone.webp",
+   "gutter": 0.34
+  }
+ }
+}

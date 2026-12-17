@@ -1,0 +1,410 @@
+{
+ "segments": [
+  {
+   "seg": "s01",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 37.5,
+     "u": -9.7,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 97.5,
+     "u": 9.7,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 75,
+     "u": -7,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "uMin": -9.85,
+     "uMax": -7.1,
+     "y": 0.15
+    },
+    "right": {
+     "uMin": 7.1,
+     "uMax": 9.85,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    148
+   ]
+  },
+  {
+   "seg": "s02",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 10.2102,
+     "u": -9.7,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 26.5465,
+     "u": 9.7,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 20.4204,
+     "u": -7,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "uMin": -9.85,
+     "uMax": -7.1,
+     "y": 0.15
+    },
+    "right": {
+     "uMin": 7.1,
+     "uMax": 9.85,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    38.8407
+   ]
+  },
+  {
+   "seg": "s03",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 32.5,
+     "u": -7.2,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 84.5,
+     "u": 7.2,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 65,
+     "u": -4.5,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "uMin": -7.35,
+     "uMax": -4.6,
+     "y": 0.15
+    },
+    "right": {
+     "uMin": 4.6,
+     "uMax": 7.35,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    128
+   ]
+  },
+  {
+   "seg": "s04",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 10,
+     "u": -6.2,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 26,
+     "u": 6.2,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 20,
+     "u": -3.5,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "uMin": -6.35,
+     "uMax": -3.6,
+     "y": 0.15
+    },
+    "right": {
+     "uMin": 3.6,
+     "uMax": 6.35,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    38
+   ]
+  },
+  {
+   "seg": "s05",
+   "anchors": [
+    {
+     "name": "counter",
+     "kind": "prop",
+     "s": 22.4,
+     "u": -3.6,
+     "y": 0,
+     "facing": "left"
+    },
+    {
+     "name": "shelves",
+     "kind": "prop",
+     "s": 33.6,
+     "u": 3.4,
+     "y": 0,
+     "facing": "right"
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "hazardWindow": [
+    4,
+    54
+   ]
+  },
+  {
+   "seg": "s06",
+   "anchors": [
+    {
+     "name": "stair-lip",
+     "kind": "edge",
+     "s": 0,
+     "u": -4.5,
+     "y": 0
+    },
+    {
+     "name": "landing",
+     "kind": "edge",
+     "s": 8,
+     "u": 4.5,
+     "y": 2
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "hazardWindow": [
+    4,
+    6
+   ]
+  },
+  {
+   "seg": "s07",
+   "anchors": [
+    {
+     "name": "stair-lip",
+     "kind": "edge",
+     "s": 0,
+     "u": -4.5,
+     "y": 0
+    },
+    {
+     "name": "landing",
+     "kind": "edge",
+     "s": 8,
+     "u": 4.5,
+     "y": 2
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "hazardWindow": [
+    4,
+    6
+   ]
+  },
+  {
+   "seg": "s08",
+   "anchors": [
+    {
+     "name": "stair-lip",
+     "kind": "edge",
+     "s": 0,
+     "u": -4.5,
+     "y": 0
+    },
+    {
+     "name": "landing",
+     "kind": "edge",
+     "s": 8,
+     "u": 4.5,
+     "y": 2
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "hazardWindow": [
+    4,
+    6
+   ]
+  },
+  {
+   "seg": "s09",
+   "anchors": [
+    {
+     "name": "parapet-l",
+     "kind": "edge",
+     "s": 0,
+     "u": -5,
+     "y": 0
+    },
+    {
+     "name": "parapet-r",
+     "kind": "edge",
+     "s": 0,
+     "u": 5,
+     "y": 0
+    },
+    {
+     "name": "gap-lip",
+     "kind": "edge",
+     "s": 40,
+     "u": 0,
+     "y": 0
+    },
+    {
+     "name": "gap-far",
+     "kind": "edge",
+     "s": 44.5,
+     "u": 0,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "hazardWindow": [
+    4,
+    34
+   ]
+  }
+ ]
+}
