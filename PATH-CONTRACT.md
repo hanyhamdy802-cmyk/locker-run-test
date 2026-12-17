@@ -387,6 +387,14 @@ The two traps this test exists to catch:
    path/profiles.json` — every rule in §2, §3, §5, §6, §7, §9. Errors block; the
    only warnings allowed are declared surface/pavement changes at a joint.
    `--self-test` proves the checker itself still bites.
+   Then `node tools/check-anchors.js path/path.json path/anchors.json`: every
+   anchor's footprint, `|u| - halfWidth` to `|u| + halfWidth`, must sit inside
+   the zone at that anchor's own `s` — the pavement from `w(s)/2` to
+   `w(s)/2 + pavement`, or the floor from 0 to `w(s)/2` inside. A fixed `u`
+   carried over from a narrower street fails on the wide side of a taper, and a
+   slot centred on a wider segment's pavement fails on the narrow one; both are
+   reported with the overshoot in metres. `--self-test` seeds both, plus the
+   same `u` legal at a taper's entry and illegal at its exit.
 2. `node tools/check-segments.js path/path.json segments/` — a GLB per segment,
    no baked transform, road surface on local y=0, entry and exit cross-sections
    matching `wIn`/`wOut` within 0.02 m, length matching `len`, and the per-segment
