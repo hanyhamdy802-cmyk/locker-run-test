@@ -1969,7 +1969,7 @@ function buildWorld(){
          var-declared in the loop body, so a closure that reads them directly
          would re-skin the last block on every recycle instead of its own */
       (function(grp,mat,variant,wm,pm,tm,sh,fd,ri){
-        scrollers.push({obj:grp,total:198,baseX:side*7.75,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd,ri);}});
+        scrollers.push({obj:grp,total:198,baseX:side*7.75,structural:true,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd,ri);}});
       })(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1,(side>0?15:0)+bs);
     }
   });
@@ -2023,7 +2023,7 @@ function buildWorld(){
     rGrp.add(rMesh);
     rGrp.position.z=6.6-rs*13.2;
     worldGroup.add(rGrp);
-    scrollers.push({obj:rGrp,total:198,baseX:0,segTex:rTex,segRough:rRough,texScale:TILE_L});
+    scrollers.push({obj:rGrp,total:198,baseX:0,structural:true,segTex:rTex,segRough:rRough,texScale:TILE_L});
   }
   [-1,1].forEach(function(side){
     for(var ws=0;ws<15;ws++){
@@ -2036,7 +2036,7 @@ function buildWorld(){
       wGrp.add(slab);
       wGrp.position.set(side*5.95,0,6.6-ws*13.2);
       worldGroup.add(wGrp);
-      scrollers.push({obj:wGrp,total:198,baseX:side*5.95,segTex:wt,texScale:4.67});
+      scrollers.push({obj:wGrp,total:198,baseX:side*5.95,structural:true,segTex:wt,texScale:4.67});
     }
   });
 
@@ -2189,7 +2189,7 @@ function buildWorld(){
       grp.position.set(side*9.9,0,17-i*SEG);
       worldGroup.add(grp);
       (function(front,sign,awns,group){
-        scrollers.push({obj:group,total:TOTAL,reset:function(){
+        scrollers.push({obj:group,total:TOTAL,structural:true,reset:function(){
           front.map=facadeVariants[Math.floor(rng()*facadeVariants.length)];
           front.userData.baseTint.setHex(FACADE_TINTS[Math.floor(rng()*FACADE_TINTS.length)]);
           front.needsUpdate=true;
@@ -4315,7 +4315,7 @@ function updatePhase(){
      that is the pale slab that reads as a blown-out wall beside the doorway.
      Nothing from the street belongs inside the shop, so they stand down for
      the length of the interior segment and come back after it. */
-  if(streetProps.length){
+  {
     var _inShop=false;
     if(window.SLICE&&SLICE.segments&&SLICE.segments.length){
       for(var _s4=0;_s4<SLICE.segments.length;_s4++){
@@ -4323,12 +4323,19 @@ function updatePhase(){
         if(_g4.dress==='interior-shop'&&d>_g4.s0-2&&d<_g4.s0+_g4.len+2){_inShop=true;break;}
       }
     }
-    for(var _p4=0;_p4<streetProps.length;_p4++)streetProps[_p4].visible=!_inShop;
-    /* the same rule for the pavement props the route file places: nothing from
-       the street stands in the room, where its base is at street level and it
-       reads as a bright slab across the floor */
+    /* The rule is general, not a list of three things: every group that scrolls
+       with the street except the buildings, the road and the sidewalks stands
+       down for the length of the interior segment. Palms, trees, side props,
+       pavement clutter, lamps, wires, bunting and people all come through here,
+       so nothing from the street can end up standing in the room. */
+    for(var _c4=0;_c4<scrollers.length;_c4++){
+      var _sc4=scrollers[_c4];
+      if(_sc4.structural||!_sc4.obj)continue;
+      _sc4.obj.visible=!_inShop;
+    }
     if(!window.__anchorPropsGrp)window.__anchorPropsGrp=scene.getObjectByName('anchorProps')||null;
     if(window.__anchorPropsGrp)window.__anchorPropsGrp.visible=!_inShop;
+
   }
   lampGlowMat.emissiveIntensity=1.6+1.3*nt;
   keyGoldMat.emissiveIntensity=0.55+0.75*nt;
