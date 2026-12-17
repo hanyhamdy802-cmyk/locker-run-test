@@ -3782,6 +3782,9 @@ function spawnRow(row){
     }
     var o=freeObstacle(item.type,item.key);
     if(!o)return;
+    if(window.SLICE&&SLICE.active){
+      (window.__rowLog=window.__rowLog||[]).push({dist:Math.round(row.dist*10)/10,lane:item.lane,key:item.key||""});
+    }
     o.active=true;o.resolved=false;o.lane=item.lane;o.dist=row.dist;
     o.piece=row.piece||null;
     o.grp.visible=true;
