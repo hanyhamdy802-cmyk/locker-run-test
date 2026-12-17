@@ -851,26 +851,135 @@
      building line past the shop on both sides: boxes at the same heights and
      the same wall material as the rest of the route, with a parapet on top and
      a dark plinth at the foot, so the block reads as built and not as a slab. */
+  /* The shop sits in a block, not in open sky. The street's own building line
+     stops at the segment before it, so from the road the entry read as a portal
+     standing on the pavement with nothing either side. These blocks wear the
+     street's own facade cards - the same shutters, balconies, laundry, dishes,
+     awnings and shop signs the accepted street has painted on it - at the
+     street's own block length, so the shop sits in the street he already knows
+     instead of in a plainer version of it. */
   function buildShopBlock(grp, seg, M) {
-    var b = new Batch();
-    var n = Math.max(2, Math.round(seg.len / 6));
+    var hook = (typeof window !== 'undefined' && window.LOCKER_FACADES) || null;
+    var n = Math.max(2, Math.round(seg.len / 13.2));
     var step = seg.len / n;
     for (var i = 0; i < n; i++) {
       var t = (i + 0.5) * step;
       var f = frame(seg.s0 + t);
-      var depth = 9 + ((i * 7) % 3) * 1.4;
-      var height = 9 + ((i * 5) % 4) * 1.6;
       for (var sd = -1; sd <= 1; sd += 2) {
-        var u = sd * (f.w / 2 + 0.35 + depth / 2);
-        var p = point(seg.s0 + t, u);
-        b.box(p.x, f.y + height / 2, p.z, depth, height, step + 0.6, -f.h);
-        var up = point(seg.s0 + t, sd * (f.w / 2 + 0.35 + depth / 2 - 0.25));
-        b.box(up.x, f.y + height + 0.35, up.z, depth, 0.7, step + 0.6, -f.h);
-        var pl = point(seg.s0 + t, sd * (f.w / 2 + 0.30));
-        b.box(pl.x, f.y + 0.22, pl.z, 0.24, 0.44, step + 0.6, -f.h);
+        var idx = ((i + (sd > 0 ? 4 : 0)) % 8 + 8) % 8;
+        var info = hook ? hook(idx) : null;
+        var hgt = (info && info.h) ? info.h : 12;
+        var p = point(seg.s0 + t, sd * (f.w / 2 + 0.35 + 0.55));
+        var g = new THREE.BoxGeometry(1.1, 1, step + 0.04);
+        g.clearGroups();
+        g.addGroup(0, 12, 0);    /* px + nx: the card, as the street lays it out */
+        g.addGroup(12, 6, 1);    /* py: roof */
+        g.addGroup(18, 18, 2);   /* ny + pz + nz: soffit and party walls */
+        var m = new THREE.Mesh(g, [info ? info.mat : M.wall, M.roof || M.concrete, M.concrete]);
+        m.position.set(p.x, f.y + hgt / 2, p.z);
+        m.scale.y = hgt;
+        m.rotation.y = -f.h;
+        m.name = 'shopblock';
+        grp.add(m);
+        var par = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, step + 0.04), M.concrete);
+        par.position.set(p.x, f.y + hgt + 0.35, p.z);
+        par.rotation.y = -f.h; par.name = 'shopblockparapet';
+        grp.add(par);
+        /* a water tank on one block in three, so the roof line is not a clean
+           sawtooth all the way down the segment */
+        if ((i + (sd > 0 ? 1 : 0)) % 3 === 0) {
+          var tk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 1.6), M.dark);
+          tk.position.set(p.x, f.y + hgt + 1.4, p.z);
+          tk.rotation.y = -f.h; tk.name = 'shopblocktank';
+          grp.add(tk);
+        }
       }
     }
-    addMesh(grp, b, wallMatFor(seg), 'shopblock', [0.085, 0.062]);
+  }
+
+  /* The shopfront, street side. Without it the entry reads as a portal in a
+     wall: no name over the door, nothing to walk under, nothing in the window.
+     All three take the wordmark's own palette - navy #0a1e4a, gold #ffc93c,
+     orange #ff7a1a - so the frontage is the same brand as the sign inside. */
+  function dressShopfront(grp, seg, M) {
+    var cl = seg.clearance || CLEAR;
+    var f0 = frame(seg.s0), p0 = point(seg.s0, 0);
+    var lat = { x: Math.cos(f0.h), z: Math.sin(f0.h) };
+    var s0 = seg.s0;
+
+    /* the sign board over the door, its own thickness, then the wordmark face
+       proud of it so the letters are never sunk in the wall */
+    var board = new Batch();
+    var by = f0.y + cl + 1.55;
+    board.box(p0.x, by, p0.z, 7.6, 1.5, 0.3, -f0.h);
+    addMesh(grp, board, M.dark, 'shopsignboard', [1, 1]);
+    var face = new Batch();
+    var sp = point(s0 - 0.18, 0);
+    signQuad(face, sp.x, by, sp.z, 7.2, 0.62, lat);
+    var fm = signMatTex('RUN');
+    fm.emissiveIntensity = 0.7;
+    addMesh(grp, face, fm, 'shopsignface', [1, 1]);
+
+    /* the awning: gold and orange stripes, sloping out over the entrance, with
+       a valance hanging off the outer edge so it reads from below as well */
+    var awnA = new Batch(), awnB = new Batch(), valA = new Batch(), valB = new Batch();
+    var wIn = f0.w, stripes = 15, half = wIn / 2 - 0.2;
+    var yIn = f0.y + cl + 0.62, yOut = f0.y + cl - 0.42, depth = 2.4;
+    for (var j = 0; j < stripes; j++) {
+      var u0 = -half + (2 * half) * (j / stripes), u1 = -half + (2 * half) * ((j + 1) / stripes);
+      var A = point(s0 - 0.12, u0), B = point(s0 - 0.12, u1);
+      var C = point(s0 - 0.12 - depth, u1), D = point(s0 - 0.12 - depth, u0);
+      var b = (j % 2) ? awnB : awnA;
+      b.quad([A.x, yIn, A.z], [B.x, yIn, B.z], [C.x, yOut, C.z], [D.x, yOut, D.z], 1, 1);
+      var v = (j % 2) ? valB : valA;
+      v.quad([D.x, yOut, D.z], [C.x, yOut, C.z], [C.x, yOut - 0.34, C.z], [D.x, yOut - 0.34, D.z], 1, 1);
+    }
+    addMesh(grp, awnA, M.lamp, 'awning-gold', [1, 1]);
+    addMesh(grp, awnB, M.goods, 'awning-orange', [1, 1]);
+    addMesh(grp, valA, M.lamp, 'awningval-gold', [1, 1]);
+    addMesh(grp, valB, M.goods, 'awningval-orange', [1, 1]);
+
+    /* the frontage beside the door. The room is as wide as the road, so on its
+       own the opening is the whole width of the segment and there is no wall
+       beside it to put a window in. These panels close the opening down to a
+       shop door and carry the display window: lit inside, stock standing in it,
+       glass in front, so from the street there is something to see. */
+    var pan = new Batch(), winLit = new Batch(), winFrame = new Batch(),
+        winStock = new Batch(), winGlass = new Batch(), winSill = new Batch();
+    var halfOpen = f0.w / 2 - 0.3, panelW = 1.9, winW = 1.42, winH = 1.9;
+    [-1, 1].forEach(function (sd) {
+      var uOut = sd * halfOpen, uIn = sd * (halfOpen - panelW), mid = (uIn + uOut) / 2;
+      var c = point(s0 - 0.15, mid);
+      pan.box(c.x, f0.y + (cl + 0.7) / 2, c.z, panelW, cl + 0.7, 0.34, -f0.h);
+      var wb = f0.y + 1.02, wm = wb + winH / 2;
+      var lit = point(s0 + 0.03, mid);
+      winLit.box(lit.x, wm, lit.z, winW, winH, 0.12, -f0.h);
+      var fr = point(s0 - 0.32, mid);
+      winFrame.box(fr.x, wb - 0.09, fr.z, winW + 0.2, 0.18, 0.22, -f0.h);
+      winFrame.box(fr.x, wb + winH + 0.09, fr.z, winW + 0.2, 0.18, 0.22, -f0.h);
+      winFrame.box(fr.x, wm, fr.z, 0.16, winH, 0.22, -f0.h);
+      var sill = point(s0 - 0.34, mid);
+      winSill.box(sill.x, wb - 0.16, sill.z, winW + 0.42, 0.14, 0.5, -f0.h);
+      for (var k = 0; k < 3; k++) {
+        var kp = point(s0 - 0.06, mid - winW * 0.3 + k * (winW * 0.3));
+        winStock.box(kp.x, wb + 0.42 + (k % 2) * 0.06, kp.z, 0.34, 0.84, 0.5, -f0.h);
+      }
+      var gl = point(s0 - 0.36, mid);
+      winGlass.box(gl.x, wm, gl.z, winW - 0.08, winH - 0.06, 0.05, -f0.h);
+    });
+    addMesh(grp, pan, M.shopwall || M.concrete, 'shopfrontage', [1, 1]);
+    addMesh(grp, winLit, M.lamp, 'windowlit', [1, 1]);
+    addMesh(grp, winFrame, M.dark, 'windowframe', [1, 1]);
+    addMesh(grp, winSill, M.concrete, 'windowsill', [1, 1]);
+    addMesh(grp, winStock, M.goods, 'windowstock', [1, 1]);
+    addMesh(grp, winGlass, glassMat(), 'windowglass', [1, 1]);
+  }
+  var GLASS_MAT = null;
+  function glassMat() {
+    if (GLASS_MAT) return GLASS_MAT;
+    GLASS_MAT = new THREE.MeshStandardMaterial({ color: 0x9fd0e0, transparent: true, opacity: 0.22,
+      roughness: 0.15, metalness: 0.4, side: THREE.DoubleSide });
+    return GLASS_MAT;
   }
 
   function buildStairs(grp, seg, M) {
@@ -958,6 +1067,7 @@
     if (seg.kind === 'interior') {
       buildInterior(grp, seg, M);
       buildShopBlock(grp, seg, M);
+      dressShopfront(grp, seg, M);
     }
     else if (seg.kind === 'stair') buildStairs(grp, seg, M);
     else if (seg.kind === 'roof') buildRoof(grp, seg, M);

@@ -1847,6 +1847,12 @@ function buildWorld(){
   for(var fv=0;fv<8;fv++){
     FACADE_MATS[fv]=new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02});
   }
+  /* the engine's shop blocks wear these same cards, so the shop sits in the
+     street's own building line rather than a plainer one built beside it */
+  window.LOCKER_FACADES=function(i){
+    i=((i%8)+8)%8;
+    return {mat:FACADE_MATS[i],h:FACADE_HEIGHTS[i]||12};
+  };
   [-1,1].forEach(function(side){
     for(var bs=0;bs<15;bs++){
       var bGrp=new THREE.Group();
