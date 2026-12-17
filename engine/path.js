@@ -343,8 +343,21 @@
         return [[inner, KERB_H], [outer, KERB_H], [outer, -SLAB], [inner, -SLAB]];
       });
       addMesh(grp, k, M.concrete, 'kerbstone' + (side < 0 ? 'L' : 'R'), [0.5, 0.5]);
+      /* The pavement runs 1.6 m further out than its declared width, under the
+         building. The declared width is where the wall stands, but a wall is a
+         straight block placed along an arc while the pavement follows the curve,
+         so on the OUTSIDE of a bend the chord falls away from the arc and leaves
+         a wedge of nothing between the pavement edge and the wall base, with sky
+         through it. Carrying the ground past the wall line closes that wedge
+         everywhere, on any radius, without changing where the pavement visibly
+         ends, because the extra strip is behind the wall. */
+      /* 1.6 m covers the chord sagitta of a gentle bend; on a tight arc the
+         block spacing subtends a bigger angle and the wedge is wider, so the
+         apron grows with the radius: sagitta of a 13 m chord on radius r is
+         r*(1-cos(6.5/r)), and the apron clears it with room to spare. */
+      var APRON = seg.type === 'arc' ? Math.max(1.6, (seg.r || 12) * (1 - Math.cos(6.5 / (seg.r || 12))) + 0.6) : 1.6;
       var b = sweep(seg, function (t, w) {
-        var inner = side * (half(w) + KS), outer = side * (half(w) + pw);
+        var inner = side * (half(w) + KS), outer = side * (half(w) + pw + APRON);
         return [[inner, KERB_H], [outer, KERB_H], [outer, -SLAB], [inner, -SLAB]];
       });
       addMesh(grp, b, M.pave, 'pavement' + (side < 0 ? 'L' : 'R'), [0.34, 0.34]);
