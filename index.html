@@ -187,6 +187,9 @@ function initEnvironment(){
    pull-back shrinks the runner and the far obstacles and makes jump timing
    harder to read. */
 var CAM={fov:65,back:7.6,h:5.40,lookH:3.30,lookA:16.0};
+/* camera aim: 'cur' aims along the player's tangent, 'a' aims at the path point
+   16 m ahead. Query ?cam=a picks the second; nothing else changes. */
+var CAM_AIM=(function(){var m=/[?&]cam=([a-z]+)/.exec(location.search);return m?m[1]:'cur';})();
 var camera=new THREE.PerspectiveCamera(CAM.fov,0.5625,0.1,360);
 var hemiLight=new THREE.HemisphereLight(0xd8efff,0x8a6a44,1.24);
 scene.add(hemiLight);
@@ -2576,11 +2579,23 @@ function bendAt(dist){
   }
   return BEND_KEYS[BEND_KEYS.length-1][1];
 }
+/* The fake bend: on the straight stage-1 street the world is not curved, so a
+   bend is faked by pushing everything sideways and turning it by an angle that
+   grows with distance ahead. That is retired whenever a route is loaded, because
+   the route IS the bend: worldGroup is placed and turned on the path frame and
+   the segment meshes carry the curvature, so applying this on top would bend
+   the street twice. One switch here rather than a rewrite at every call site,
+   and the call sites keep their shape for the straight street. */
+function fakeBendOff(){
+  return !!(window.SLICE&&SLICE.active);
+}
 function curveOffset(ahead,B){
+  if(fakeBendOff())return 0;
   var a=clamp(ahead,-14,112);
   return B*6*Math.pow(a/55,2)*(a<0?-0.25:1);
 }
 function curveRot(ahead,B){
+  if(fakeBendOff())return 0;
   return Math.atan(2*B*6*clamp(ahead,0,112)/3025);
 }
 
@@ -4737,9 +4752,17 @@ function update(dt){
   camera.position.set(pfCam.x+state.heroX*0.44*ch-CAM.back*sh2,
     (pfCam.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
     pfCam.z+state.heroX*0.44*sh2+CAM.back*ch);
-  camera.lookAt(pfCam.x+state.heroX*0.62*ch+CAM.lookA*sh2,
-    (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
-    pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
+  if(CAM_AIM==='a'){
+    /* A: aim at the point on the PATH 16 m ahead, so the lens follows the road
+       round the corner instead of cutting across it */
+    var lp=pathAt(state.dist+CAM.lookA);
+    var lc=Math.cos(lp.h), ls=Math.sin(lp.h);
+    camera.lookAt(lp.x+state.heroX*0.62*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+state.heroX*0.62*ls);
+  }else{
+    camera.lookAt(pfCam.x+state.heroX*0.62*ch+CAM.lookA*sh2,
+      (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
+      pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
+  }
   if(SLICE_ON)SLICE.onUpdate();
   cullEdgePeople(pfCam);
 }
@@ -4816,8 +4839,8 @@ onAllLoaded=function(){
   /* a route instead of the straight street, when the page asks for it */
   if(window.SLICE&&SLICE.requested){
     try{
-      SLICE.load('path/example/path.json');
-      SLICE.loadProfiles('path/example/profiles.json');
+      SLICE.load('path/real/path.json');
+      SLICE.loadProfiles('path/real/profiles.json');
       SLICE.setup();
     }catch(err){
       var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
