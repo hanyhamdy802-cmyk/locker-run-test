@@ -349,16 +349,17 @@
       floor: std(shopfloor, 0.50, [1, 1]),
       concrete: std(concrete, 0.95, [1, 1]),
       shopwall: std(shopwall, 0.92, [0.34, 0.34]),
-      counter: new THREE.MeshStandardMaterial({ color: 0x2f5d54, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide }),
+      counter: new THREE.MeshStandardMaterial({ color: 0x1b2a4a, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide }),
       counterTop: new THREE.MeshStandardMaterial({ color: 0xe9e0cd, roughness: 0.55, metalness: 0.04, side: THREE.DoubleSide }),
       shelf: new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.85, metalness: 0.03, side: THREE.DoubleSide }),
       goods: new THREE.MeshStandardMaterial({ color: 0xc4553a, roughness: 0.8, metalness: 0.02, side: THREE.DoubleSide }),
       roof: std(roofdeck, 0.95, [1, 1]),
       dark: new THREE.MeshStandardMaterial({ color: 0x2a2b30, roughness: 0.95, metalness: 0.05, side: THREE.DoubleSide }),
       metal: new THREE.MeshStandardMaterial({ color: 0x8f9298, roughness: 0.5, metalness: 0.5 }),
-      lamp: new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffc76a, emissiveIntensity: 0.9, roughness: 0.6 }),
+      lamp: new THREE.MeshStandardMaterial({ color: 0xfff6e6, emissive: 0xfff2d8, emissiveIntensity: 1.9, roughness: 0.6 }),
       below: new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide }),
-      line: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide })
+      line: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.42, metalness: 0.35, side: THREE.DoubleSide })
     };
     /* The interior is lit by the same street light, which blows the stone out to
        near-white and makes a 7 m room read like a hospital passage. Take the
@@ -733,14 +734,14 @@
          fitting that stands down into the room looms in the frame. A slim trim
          and a flat panel in the plane of the ceiling reads as a light without
          ever getting between the camera and the room. */
-      lampHous.box(lpp.x, lf.y + cl - 0.07, lpp.z, 2.6, 0.14, 2.6, -lf.h);
-      lamps.box(lpp.x, lf.y + cl - 0.12, lpp.z, 2.2, 0.08, 2.2, -lf.h);
+      lampHous.box(lpp.x, lf.y + cl - 0.06, lpp.z, 2.7, 0.12, 2.7, -lf.h);
+      lamps.box(lpp.x, lf.y + cl - 0.20, lpp.z, 2.3, 0.12, 2.3, -lf.h);
       /* and a strip under each soffit, so the light comes from where a shop
          puts it - over the rails - instead of only down the running line */
       for (var sl = -1; sl <= 1; sl += 2) {
         var lp2 = point(seg.s0 + ls, sl * Math.min(2.7, lf.w * 0.32));
-        lampHous.box(lp2.x, lf.y + cl - 0.07, lp2.z, 1.7, 0.14, 1.7, -lf.h);
-        lamps.box(lp2.x, lf.y + cl - 0.12, lp2.z, 1.35, 0.08, 1.35, -lf.h);
+        lampHous.box(lp2.x, lf.y + cl - 0.06, lp2.z, 1.8, 0.12, 1.8, -lf.h);
+        lamps.box(lp2.x, lf.y + cl - 0.20, lp2.z, 1.5, 0.12, 1.5, -lf.h);
       }
     }
     addMesh(grp, lamps, M.lamp, 'shoplamps', [1, 1]);
@@ -843,6 +844,64 @@
         put(cards, an.s, su + (su < 0 ? -sw / 2 + 0.06 : sw / 2 - 0.06), by + 0.02, 0.04, 0.14, ln * 0.5);
       }
     });
+    /* Floor at the sides. The strip between the runner and the rails was bare
+       grey stone for the whole length, which is what made ten metres read as a
+       hall. Low steps at the foot of each run, display tables with folded
+       stacks, and plinths with one piece on them. Every position is measured
+       out from the runner's own edge, so nothing ever enters the lane. */
+    var furnB = new Batch(), furnTop = new Batch(), foldB = new Batch(), plinB = new Batch();
+    var keepS = [];
+    if (counter) keepS.push(counter.s);
+    shelfList.forEach(function (an) { keepS.push(an.s); });
+    for (var fs = 5; fs < seg.len - 4; fs += 5) {
+      for (var fgn = -1; fgn <= 1; fgn += 2) {
+        var ff = frame(seg.s0 + fs);
+        var uu = fgn * Math.max(2.15, ff.w / 2 - 1.6);
+        var clash = false;
+        for (var kk = 0; kk < keepS.length; kk++) if (Math.abs(keepS[kk] - fs) < 2.8) clash = true;
+        if (clash) continue;
+        put(furnB, fs, uu + fgn * 0.5, 0, 0.85, 0.22, 2.4);
+        put(furnTop, fs, uu + fgn * 0.5, 0.22, 0.9, 0.05, 2.46);
+        if ((Math.round(fs / 5) % 2) === 0) {
+          put(furnB, fs, uu, 0, 1.05, 0.84, 1.45);
+          put(furnTop, fs, uu, 0.84, 1.11, 0.05, 1.51);
+          for (var st = 0; st < 3; st++)
+            put(foldB, fs + 0.4 - st * 0.4, uu, 0.89, 0.6, 0.10, 0.40);
+        } else {
+          put(plinB, fs, uu, 0, 0.52, 0.60, 0.52);
+          put(foldB, fs, uu, 0.60, 0.26, 0.28, 0.26);
+        }
+      }
+    }
+    addMesh(grp, furnB, M.counter || M.dark, 'floorfurniture', [1, 1]);
+    addMesh(grp, furnTop, M.counterTop || M.concrete, 'furnituretops', [1, 1]);
+    addMesh(grp, foldB, M.goods || M.dark, 'foldedstock', [1, 1]);
+    addMesh(grp, plinB, M.counterTop || M.concrete, 'plinths', [1, 1]);
+
+    /* Upper wall. Above the rails the plaster ran untouched to the slab, and
+       that emptiness is what seven metres of ceiling looked like. A navy
+       signage band with a gold line top and bottom, running the length of both
+       walls, gives the height a reason and puts the brand where the eye lands. */
+    var bandB = new Batch(), bandG = new Batch();
+    for (var bs = 0; bs < seg.len - 0.1; bs += 2) {
+      var bf = frame(seg.s0 + bs + 1);
+      for (var bgn = -1; bgn <= 1; bgn += 2) {
+        var bu = bgn * (bf.w / 2 - 0.05);
+        put(bandB, bs + 1, bu, 3.30, 0.12, 0.64, 2.02);
+        put(bandG, bs + 1, bu - bgn * 0.05, 3.24, 0.09, 0.07, 2.02);
+        put(bandG, bs + 1, bu - bgn * 0.05, 3.93, 0.09, 0.07, 2.02);
+      }
+    }
+    /* the far end wall: the wordmark again, big, over the door line, so the
+       length of the room ends on the brand instead of a bare panel */
+    var ew = point(seg.s0 + seg.len - 0.12, 0), ewf = frame(seg.s0 + seg.len - 0.12);
+    var ewlat = { x: Math.cos(ewf.h), z: Math.sin(ewf.h) };
+    var endMark = new Batch();
+    signQuad(endMark, ew.x, ewf.y + 4.55, ew.z, 5.0, 0.92, ewlat);
+    var em = signMatTex('RUN'); em.emissiveIntensity = 0.5;
+    addMesh(grp, endMark, em, 'endwordmark', [1, 1]);
+    addMesh(grp, bandB, M.counter || M.dark, 'signband', [1, 1]);
+    addMesh(grp, bandG, M.gold || M.lamp, 'signbandgold', [1, 1]);
     addMesh(grp, fit, M.counter || M.dark, 'fittings', [1, 1]);
     addMesh(grp, cards, M.counterTop || M.concrete, 'pricecards', [1, 1]);
     addMesh(grp, trimB, M.counterTop || M.concrete, 'counterlip', [1, 1]);
