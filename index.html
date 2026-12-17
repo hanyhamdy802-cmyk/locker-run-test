@@ -93,7 +93,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
   <div id="vignette"></div>
   <div id="hud" class="hidden">
     <button class="iconBtn" id="btnPause" aria-label="إيقاف"><svg viewBox="0 0 24 24" fill="#fff"><rect x="5" y="4" width="5" height="16" rx="1.6"/><rect x="14" y="4" width="5" height="16" rx="1.6"/></svg></button>
-    <button class="iconBtn" id="btnMute" aria-label="الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#fff" stroke="none"/><path id="sndWaves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    <button class="iconBtn" id="btnMute" aria-label="الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#fff" stroke="none"/><path id="sndWaves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/><g id="sndMuteMark" style="display:none"><path d="M2.4 2.4 21.6 21.6" stroke="#1a1208" stroke-width="5" stroke-linecap="round" opacity="0.85"/><path d="M2.4 2.4 21.6 21.6" stroke="#ff4d4d" stroke-width="3" stroke-linecap="round"/><path d="M15 4.5 21 10.5M21 4.5 15 10.5" stroke="#ff4d4d" stroke-width="2.2" stroke-linecap="round"/></g></svg></button>
     <div class="sp"></div>
     <div class="pill" id="hearts">
       <svg viewBox="0 0 24 24"><path d="M12 21s-8.5-5.6-8.5-11A4.6 4.6 0 0 1 12 6.4 4.6 4.6 0 0 1 20.5 10C20.5 15.4 12 21 12 21z" fill="#ff3b4e" stroke="#ffb3ba" stroke-width="1.2"/></svg>
@@ -3778,6 +3778,15 @@ function spawnRow(row){
 }
 /* ============ audio (synthesized, starts on first tap) ============ */
 var AC=null,muted=false,musicTimer=null,musicStep=0;
+/* Muting used to dim the wave glyph to 15%, which on a phone reads as a quiet
+   speaker, not a silent one. A muted game now shows the waves gone and a red
+   slash through the speaker, which is legible at 24 px on a 390 wide screen. */
+function setMuteCue(m){
+  var w=$("sndWaves");if(w)w.style.display=m?"none":"";
+  var k=$("sndMuteMark");if(k)k.style.display=m?"":"none";
+  var b=$("btnMute");if(b){b.setAttribute("aria-pressed",m?"true":"false");
+    b.setAttribute("aria-label",m?"الصوت مكتوم":"الصوت");}
+}
 function audio(){
   if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
   if(AC&&AC.state==="suspended")AC.resume();
@@ -3916,7 +3925,7 @@ function recordRun(won,stars){
 }
 function applySave(){
   muted=!!save.muted;
-  var w=$("sndWaves");if(w)w.style.opacity=muted?0.15:1;
+  setMuteCue(muted);
   var line=$("saveLine");
   if(!line)return;
   if(save.runs>0){
@@ -4147,7 +4156,7 @@ $("btnResume").addEventListener("click",togglePause);
 $("btnRestart").addEventListener("click",startPlay);
 $("btnMute").addEventListener("click",function(){
   muted=!muted;
-  $("sndWaves").style.opacity=muted?0.15:1;
+  setMuteCue(muted);
   save.muted=muted;writeSave();
   if(!muted){audio();sfx.click();}
 });
@@ -4311,6 +4320,12 @@ function scrollWorld(amount,dt){
       s.sway.rotation.z=Math.sin(state.time*1.15+s.phase)*(s.swayAmp||0.02);
     }
     if(s.isPerson&&s.prop){
+      /* A painted figure that passes close to the lens crops hard at the frame
+         edge and reads as a card. Fade it out over the last few metres before
+         it reaches the camera; at every other distance it is untouched. */
+      var _pf=Math.min(1,Math.max(0,(ahead-9)/5));
+      s.prop.material.opacity=_pf;
+      s.prop.visible=_pf>0.02;
       var stride=state.time*(s.strideSpeed||8.5)+s.phase;
       s.prop.position.y=Math.abs(Math.sin(stride))*(s.strideAmp||0.09);
       s.prop.rotation.z=Math.sin(stride)*(s.leanAmp||0.055);
