@@ -287,12 +287,12 @@
       }
       /* large-format joints: one grout line each way, dark enough to read as
          tile at running speed instead of a plain sheet */
-      g.strokeStyle = 'rgba(74,63,48,.55)'; g.lineWidth = 3;
+      g.strokeStyle = 'rgba(58,49,37,.85)'; g.lineWidth = 4.5;
       g.beginPath();
       g.moveTo(0, h / 2); g.lineTo(w, h / 2);
       g.moveTo(w / 2, 0); g.lineTo(w / 2, h);
       g.stroke();
-      g.strokeStyle = 'rgba(196,178,150,.35)'; g.lineWidth = 1.4;
+      g.strokeStyle = 'rgba(206,188,158,.55)'; g.lineWidth = 1.8;
       g.beginPath();
       g.moveTo(0, h / 2 + 2.6); g.lineTo(w, h / 2 + 2.6);
       g.moveTo(w / 2 + 2.6, 0); g.lineTo(w / 2 + 2.6, h);
@@ -345,7 +345,7 @@
       road: std(asphalt, 0.95, [1, 1]),
       pave: std(pave, 0.9, [1, 1]),
       wall: std(wall, 0.9, [1, 1]),
-      floor: std(shopfloor, 0.75, [1, 1]),
+      floor: std(shopfloor, 0.70, [1, 1]),
       concrete: std(concrete, 0.95, [1, 1]),
       shopwall: std(shopwall, 0.92, [0.34, 0.34]),
       counter: new THREE.MeshStandardMaterial({ color: 0x2f5d54, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide }),
@@ -593,7 +593,11 @@
       return [[-hw, 0], [hw, 0], [hw, -SLAB], [-hw, -SLAB]];
     });
     addMesh(grp, floor, M.floor, 'floor', [0.3, 0.3]);
-    var walls = new Batch();
+    /* three plaster variants, cycled bay by bay: the same wall with the pattern
+       at a different scale, a different offset and a slight rotation each time,
+       so the eye cannot find the repeat down the length of the room */
+    var walls = [new Batch(), new Batch(), new Batch()];
+    var ceil = [new Batch(), new Batch(), new Batch()];
     var n = Math.max(2, Math.ceil(seg.len / 2));
     for (var i = 0; i < n; i++) {
       var t0 = i * seg.len / n, t1 = (i + 1) * seg.len / n;
@@ -604,15 +608,18 @@
         var mx = (p0.x + p1.x) / 2, mz = (p0.z + p1.z) / 2;
         var dx = p1.x - p0.x, dz = p1.z - p0.z;
         var len = Math.hypot(dx, dz) + 0.05;
-        walls.box(mx, f0.y + cl / 2, mz, 0.4, cl, len, Math.atan2(-dz, dx) + Math.PI / 2);
+        walls[i % 3].box(mx, f0.y + cl / 2, mz, 0.4, cl, len, Math.atan2(-dz, dx) + Math.PI / 2);
       }
       // ceiling slab, so the camera is inside a room and not under the sky
       var cp0 = point(seg.s0 + t0, 0), cp1 = point(seg.s0 + t1, 0);
       var cmx = (cp0.x + cp1.x) / 2, cmz = (cp0.z + cp1.z) / 2;
       var cdx = cp1.x - cp0.x, cdz = cp1.z - cp0.z;
-      walls.box(cmx, f0.y + cl + 0.2, cmz, f0.w + 0.8, 0.4, Math.hypot(cdx, cdz) + 0.05, Math.atan2(-cdz, cdx) + Math.PI / 2);
+      ceil[i % 3].box(cmx, f0.y + cl + 0.2, cmz, f0.w + 0.8, 0.4, Math.hypot(cdx, cdz) + 0.05, Math.atan2(-cdz, cdx) + Math.PI / 2);
     }
-    addMesh(grp, walls, M.shopwall || M.concrete, 'walls', [1, 1]);
+    for (var wv = 0; wv < 3; wv++) {
+      addMesh(grp, walls[wv], plasterVariant(M.shopwall || M.concrete, wv), 'walls' + wv, [1, 1]);
+      addMesh(grp, ceil[wv], shopCeilMat(M, wv), 'ceiling' + wv, [1, 1]);
+    }
     // portals: jambs and a lintel tall enough for the camera to pass under
     var port = new Batch();
     [0, seg.len].forEach(function (t) {
@@ -723,7 +730,8 @@
   function dressInterior(grp, seg, M) {
     var cl = seg.clearance || CLEAR;
     var A = (typeof SLICE !== 'undefined' && SLICE.anchorsFor) ? SLICE.anchorsFor(seg) : null;
-    var fit = new Batch(), wood = new Batch(), lit = new Batch(), goodsB = new Batch();
+    var fit = new Batch(), wood = new Batch(), lit = new Batch(), goodsB = new Batch(),
+        cards = new Batch(), trimB = new Batch();
     function at(s, u) { return { p: point(seg.s0 + s, u), f: frame(seg.s0 + s) }; }
     function put(batch, s, u, yBase, sx, sy, sz, extra) {
       var a = at(s, u);
@@ -742,6 +750,10 @@
       /* worktop overhangs the body on every side */
       put(wood, counter.s, cu, cy + 1.0, cw + 0.16, 0.08, 3.34);
       put(fit, counter.s + 1.05, cu, cy + 1.08, 0.36, 0.32, 0.32);        /* till */
+      /* the till has a screen and the counter has a lip: a fitting that has
+         been bought and used, not a box */
+      put(cards, counter.s + 1.05, cu - 0.18, cy + 1.40, 0.05, 0.26, 0.34);
+      put(trimB, counter.s, cu, cy + 1.02, cw + 0.2, 0.05, 3.38);
       put(lit, counter.s - 0.9, cu, cy + 1.08, 0.5, 0.10, 0.9);          /* lit tray */
       put(goodsB, counter.s - 0.2, cu, cy + 1.08, 0.34, 0.26, 0.7);      /* a stack of stock */
       put(goodsB, counter.s + 0.35, cu, cy + 1.08, 0.30, 0.34, 0.30);
@@ -759,43 +771,123 @@
         /* stock on the board: three boxes, a different colour from the wall */
         for (var k2 = 0; k2 < 3; k2++)
           put(k2 === 1 ? lit : goodsB, an.s - ln * 0.3 + k2 * (ln * 0.3), su, by + 0.06, sw * 0.62, 0.30, 0.34);
+        /* a price card on the front edge of every board */
+        put(cards, an.s, su + (su < 0 ? -sw / 2 + 0.06 : sw / 2 - 0.06), by + 0.02, 0.04, 0.14, ln * 0.5);
       }
     });
     addMesh(grp, fit, M.counter || M.dark, 'fittings', [1, 1]);
+    addMesh(grp, cards, M.counterTop || M.concrete, 'pricecards', [1, 1]);
+    addMesh(grp, trimB, M.counterTop || M.concrete, 'counterlip', [1, 1]);
     addMesh(grp, wood, M.counterTop || M.concrete, 'fitboards', [1, 1]);
     addMesh(grp, lit, M.lamp, 'fitgoods', [1, 1]);
     addMesh(grp, goodsB, M.goods || M.dark, 'stock', [1, 1]);
 
-    /* garments on the side walls. A rail with pieces hanging from it in the
-       brand colours, in the two stretches between the fittings, so the shop
-       reads as a clothing shop and the running line stays clear. */
-    var rails = new Batch(), clothA = new Batch(), clothB = new Batch(), clothC = new Batch();
+    /* the garments. This is a clothes shop, so the rails are the room: packed,
+       in colour, at different lengths, with hangers over each piece, running
+       the length of both walls between the fittings. One rail per stretch with
+       an upright every couple of metres, and the pieces hung close together so
+       the wall reads as stock rather than as pale sticks. */
+    var rails = new Batch(), hangers = new Batch();
+    var cloth = [new Batch(), new Batch(), new Batch(), new Batch(), new Batch(), new Batch()];
     var wHalf = frame(seg.s0 + 10).w / 2;
-    [[4, 17], [25, 35], [43, 56]].forEach(function (run) {
+    var clothMats = null;
+    var runs = [[2.4, 20.5], [22.5, 36.5], [38.5, 57.5]];
+    runs.forEach(function (run) {
       [-1, 1].forEach(function (side) {
-        var ru = side * (wHalf - 0.42);
-        for (var s5 = run[0]; s5 < run[1]; s5 += 2.6) {
-          if (side < 0 && s5 > 23.5 && s5 < 30.5) continue;   /* clear of the counter */
-          var ra = at(s5, ru);
-          /* one thin bar, and below it pieces that are thin and tall, hanging at
-             slightly different heights with a gap between them and a gap under
-             the hem, so they read as clothes and not as boxes on a shelf */
-          rails.box(ra.p.x, ra.f.y + 1.66, ra.p.z, 0.05, 0.05, 2.3, -ra.f.h);
-          rails.box(ra.p.x, ra.f.y + 1.92, ra.p.z, 0.04, 0.46, 0.04, -ra.f.h);
-          for (var k3 = 0; k3 < 4; k3++) {
-            var cs = s5 - 0.96 + k3 * 0.46;
-            var ca = at(cs, ru - side * 0.20);
-            var cb = [clothA, clothB, clothC][k3 % 3];
-            var hgt2 = 0.80 + (k3 % 3) * 0.07;
-            cb.box(ca.p.x, ca.f.y + 1.02 + (k3 % 2) * 0.05, ca.p.z, 0.05, hgt2, 0.26, -ca.f.h);
+        /* the room narrows from 10.5 m to 6.4 m along its length, so the rail
+           has to follow the wall it hangs on, not a single offset measured at
+           the door: a fixed offset puts the far half of the stock inside the
+           wall. */
+        function wallU(sPos) { return side * (frame(seg.s0 + sPos).w / 2 - 0.42); }
+        var ru = wallU(sA);
+        var sA = run[0], sB = run[1];
+        /* the counter and the shelf runs stand against these walls: leave the
+           rail clear where a fitting is bolted to it */
+        if (counter && Math.sign(counter.u) === side) {
+          var cS = counter.s;
+          if (sA < cS + 2.2 && sB > cS - 2.2) {
+            if (cS - sA > 2.4) sB = Math.min(sB, cS - 2.2);
+            else sA = Math.max(sA, cS + 2.2);
+          }
+        }
+        shelfList.forEach(function (an) {
+          if (Math.sign(an.u) !== side) return;
+          if (sB > an.s - 2.0 && sA < an.s + 2.0) {
+            if (an.s - sA > 2.2) sB = Math.min(sB, an.s - 2.0);
+            else if (sB - an.s > 2.2) sA = Math.max(sA, an.s + 2.0);
+          }
+        });
+        if (sB - sA < 2.0) return;
+        /* the bar in one-metre pieces, each on its own width, so it steps in
+           with the wall instead of running straight through it */
+        for (var bp = sA; bp < sB - 0.01; bp += 1.0) {
+          var bl = Math.min(1.0, sB - bp);
+          var bm = at(bp + bl / 2, wallU(bp + bl / 2));
+          rails.box(bm.p.x, bm.f.y + 1.70, bm.p.z, 0.05, 0.05, bl + 0.02, -bm.f.h);
+          rails.box(bm.p.x, bm.f.y + 2.36, bm.p.z, 0.04, 0.04, bl + 0.02, -bm.f.h);
+        }
+        for (var up = sA; up <= sB + 0.01; up += 2.4) {
+          var ua = at(up, wallU(up));
+          rails.box(ua.p.x, ua.f.y + 1.94, ua.p.z, 0.04, 0.50, 0.04, -ua.f.h);
+        }
+        /* pieces shoulder to shoulder, with almost no gap: a rail of stock is
+           packed, and a gap every third piece is what made it read as sticks.
+           The far third of each run hangs a little lower and further out, so the
+           wall has two depths to it instead of one flat line. */
+        for (var gs2 = sA + 0.18; gs2 < sB - 0.1; gs2 += 0.30) {
+          var row = ((Math.floor(gs2 * 3.7) % 5) === 0) ? 1 : 0;
+          var ga = at(gs2, wallU(gs2) - side * (0.22 + row * 0.16));
+          var ci = Math.floor(gs2 * 7.3) % 6;
+          var gh = 0.92 + ((Math.floor(gs2 * 13.7) % 4) * 0.085) - row * 0.10;
+          var gw = 0.34 + ((Math.floor(gs2 * 5.1) % 3) * 0.035);
+          var gy = ga.f.y + 1.64 - row * 0.06 - gh;
+          cloth[ci].box(ga.p.x, gy + gh / 2, ga.p.z, 0.10, gh, gw, -ga.f.h);
+          /* shoulders and a hanger hook, so the top of the garment is not a
+             cut edge hanging off the bar */
+          hangers.box(ga.p.x, ga.f.y + 1.66, ga.p.z, 0.03, 0.09, 0.03, -ga.f.h);
+          cloth[ci].box(ga.p.x, gy + gh - 0.03, ga.p.z, 0.19, 0.07, gw * 0.78, -ga.f.h);
+          /* a hem: the bottom of a garment is a fold, not a slice */
+          cloth[ci].box(ga.p.x, gy + 0.02, ga.p.z, 0.13, 0.05, gw * 0.92, -ga.f.h);
+          /* a second, shorter run on a higher bar: at running height the eye is
+             level with the upper wall, and one rail leaves the top half of it
+             bare */
+          if ((Math.floor(gs2 * 2.3) % 2) === 0) {
+            var ci2 = (ci + 3) % 6;
+            var gh2 = 0.52 + ((Math.floor(gs2 * 9.1) % 3) * 0.07);
+            var gy2 = ga.f.y + 2.30 - gh2;
+            cloth[ci2].box(ga.p.x, gy2 + gh2 / 2, ga.p.z, 0.10, gh2, gw * 0.9, -ga.f.h);
+            hangers.box(ga.p.x, ga.f.y + 2.32, ga.p.z, 0.03, 0.07, 0.03, -ga.f.h);
           }
         }
       });
     });
     addMesh(grp, rails, M.dark, 'rails', [1, 1]);
-    addMesh(grp, clothA, M.lamp, 'cloth-gold', [1, 1]);
-    addMesh(grp, clothB, M.dark, 'cloth-navy', [1, 1]);
-    addMesh(grp, clothC, M.counter || M.dark, 'cloth-deep', [1, 1]);
+    addMesh(grp, hangers, M.metal || M.dark, 'hangers', [1, 1]);
+    var CLOTH_COLS = [0x1f2a44, 0xc9a24a, 0xb4522f, 0xe6dcc6, 0x2f5d54, 0x6d6f74];
+    var CLOTH_NAMES = ['navy', 'gold', 'rust', 'cream', 'teal', 'grey'];
+    for (var cq = 0; cq < 6; cq++) {
+      addMesh(grp, cloth[cq], clothMat(CLOTH_COLS[cq]), 'cloth-' + CLOTH_NAMES[cq], [1, 1]);
+    }
+
+    /* folded stock and floor goods: a stack on the counter, baskets and a bin
+       against the wall, so the room has something at floor level besides the
+       fittings and the running line stays clear */
+    var floorGoods = new Batch(), basket = new Batch();
+    if (counter) {
+      var fu = counter.u + (counter.u < 0 ? counter.halfWidth : -counter.halfWidth);
+      for (var fk = 0; fk < 3; fk++) {
+        put(floorGoods, counter.s - 1.3 + fk * 0.42, fu, 1.08, 0.34, 0.16 + (fk % 2) * 0.06, 0.30);
+      }
+    }
+    [[7.5, -1], [19.0, 1], [33.0, -1], [47.5, 1], [54.0, -1]].forEach(function (fr, fi) {
+      var bu = fr[1] * (frame(seg.s0 + fr[0]).w / 2 - 0.64);
+      var ba = at(fr[0], bu);
+      var bh = 0.52 + (fi % 3) * 0.12;
+      basket.box(ba.p.x, ba.f.y + bh / 2, ba.p.z, 0.52, bh, 0.52, -ba.f.h);
+      floorGoods.box(ba.p.x, ba.f.y + bh + 0.10, ba.p.z, 0.42, 0.20, 0.42, -ba.f.h);
+    });
+    addMesh(grp, basket, M.counter || M.dark, 'baskets', [1, 1]);
+    addMesh(grp, floorGoods, M.goods || M.dark, 'floorgoods', [1, 1]);
 
     /* the far portal, built as a door. The frame stands just inside the room so
        it does not fight the jamb geometry. */
@@ -1060,6 +1152,41 @@
     WINDOW_BACK = new THREE.MeshStandardMaterial({ color: 0x8a7350, emissive: 0xffb347,
       emissiveIntensity: 0.30, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
     return WINDOW_BACK;
+  }
+  var CLOTH_MATS = {};
+  function clothMat(hex) {
+    if (CLOTH_MATS[hex]) return CLOTH_MATS[hex];
+    CLOTH_MATS[hex] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.88,
+      metalness: 0.0, side: THREE.DoubleSide });
+    return CLOTH_MATS[hex];
+  }
+  var PLASTER_V = [], SHOP_CEIL = [];
+  var PL_REP = [[0.30, 0.30], [0.41, 0.35], [0.24, 0.44]];
+  var PL_OFF = [[0, 0], [0.37, 0.21], [0.61, 0.53]];
+  function plasterVariant(base, i) {
+    if (PLASTER_V[i]) return PLASTER_V[i];
+    var m = base.clone();
+    if (m.map) {
+      var t = m.map.clone();
+      t.needsUpdate = true;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(PL_REP[i][0], PL_REP[i][1]);
+      t.offset.set(PL_OFF[i][0], PL_OFF[i][1]);
+      t.rotation = i === 1 ? 0.42 : (i === 2 ? 1.1 : 0);
+      m.map = t;
+    }
+    PLASTER_V[i] = m;
+    return m;
+  }
+  function shopCeilMat(M, i) {
+    i = i || 0;
+    if (SHOP_CEIL[i]) return SHOP_CEIL[i];
+    var m = plasterVariant(M.shopwall || M.concrete, i).clone();
+    m.color = new THREE.Color(0xcfbf9e);
+    m.emissive = new THREE.Color(0x6b6252);
+    m.emissiveIntensity = 0.55;
+    SHOP_CEIL[i] = m;
+    return m;
   }
   var SHADOW_MATS = {};
   function shadowMat(op) {
