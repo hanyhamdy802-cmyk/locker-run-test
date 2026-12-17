@@ -685,7 +685,7 @@ var manholeTex=canvasTex(256,256,function(g,w,h){
     g.beginPath();g.arc(128+Math.cos(a)*90,128+Math.sin(a)*90,9,0,7);g.fill();}
   speckle(g,w,h,500,["#565d66","#1c1e22","#6e6250"],2.4);
 });
-var backdropMesh=null,backdropNightMesh=null,marketMats=[],marketDressing=[];
+var backdropMesh=null,backdropNightMesh=null,marketMats=[],marketDressing=[],streetProps=[];
 var lampHalos=[],frontMats=[];
 var SIGN_DEFS=[["LOCKER","#0a1e4a","#ffc93c"],["ملابس","#6e1b26","#ffe9c9"],
   ["مجوهرات","#4d0e2b","#ffe3ee"],["عطور","#21384c","#e6f4ff"],
@@ -2251,7 +2251,7 @@ function buildWorld(){
     tg.add(crown);
     var tsh=fakeShadow(2.0,0.7);tsh.position.y=0.02;tg.add(tsh);
     tg.position.set(tSide*7.45,0.22,4-ti*21-srand(0,6));
-    worldGroup.add(tg);
+    worldGroup.add(tg);streetProps.push(tg);
     scrollers.push({obj:tg,total:168,sway:crown,phase:srand(0,6),swayAmp:0.015});
   }
   for(var p=0;p<6;p++){
@@ -2260,7 +2260,7 @@ function buildWorld(){
     var pg=new THREE.Group();pg.add(palm);
     var ps=fakeShadow(3.0,0.75);ps.position.set(0.6,0.02,0);pg.add(ps);
     pg.position.set(pSide*6.9,0.22,-6-p*28-srand(0,8));
-    worldGroup.add(pg);
+    worldGroup.add(pg);streetProps.push(pg);
     scrollers.push({obj:pg,total:168,sway:palm,phase:srand(0,6),swayAmp:0.014});
   }
 
@@ -4310,6 +4310,26 @@ function updatePhase(){
   var marketVis=mk*(1-nt);
   marketMats.forEach(function(mm){mm.mat.opacity=mm.base*marketVis;});
   marketDressing.forEach(function(mg){mg.visible=marketVis>0.03;});
+  /* Street trees and palms scroll along the whole route, so a palm walks
+     through the shop and stands in the room as a five-metre unlit billboard:
+     that is the pale slab that reads as a blown-out wall beside the doorway.
+     Nothing from the street belongs inside the shop, so they stand down for
+     the length of the interior segment and come back after it. */
+  if(streetProps.length){
+    var _inShop=false;
+    if(window.SLICE&&SLICE.segments&&SLICE.segments.length){
+      for(var _s4=0;_s4<SLICE.segments.length;_s4++){
+        var _g4=SLICE.segments[_s4];
+        if(_g4.dress==='interior-shop'&&d>_g4.s0-2&&d<_g4.s0+_g4.len+2){_inShop=true;break;}
+      }
+    }
+    for(var _p4=0;_p4<streetProps.length;_p4++)streetProps[_p4].visible=!_inShop;
+    /* the same rule for the pavement props the route file places: nothing from
+       the street stands in the room, where its base is at street level and it
+       reads as a bright slab across the floor */
+    if(!window.__anchorPropsGrp)window.__anchorPropsGrp=scene.getObjectByName('anchorProps')||null;
+    if(window.__anchorPropsGrp)window.__anchorPropsGrp.visible=!_inShop;
+  }
   lampGlowMat.emissiveIntensity=1.6+1.3*nt;
   keyGoldMat.emissiveIntensity=0.55+0.75*nt;
   if(motes)motes.material.opacity=0.42+0.45*nt;
