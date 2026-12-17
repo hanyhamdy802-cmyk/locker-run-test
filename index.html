@@ -310,6 +310,9 @@ function speckle(g,w,h,n,colors,rMax){
 /* Proportion scale: the hero is 2.92 units tall. Road, lanes, people,
    vehicles and obstacles below are sized against that one scale. */
 var ROAD_W=9.6,TILE_L=12;
+/* review only: ?legacyprops=1 restores the old centred pavement props so the
+   before and after frames come from one build and differ by nothing else. */
+var LEGACY_PROPS=(function(){return /[?&]legacyprops=1/.test(location.search);})();
 var roadPuddles=[];
 for(var rp=0;rp<0;rp++)roadPuddles.push({x:Math.random(),y:Math.random(),
   rx:34+Math.random()*105,ry:10+Math.random()*28});
@@ -983,7 +986,7 @@ var SIDE_PROP_DEFS=[
   {k:"bicycle",h:1.95,w:1.35},
   /* Omar's painted set, integrated under the manifest's runtime ids */
   {k:"cart",h:1.60,w:3.20},{k:"stall",h:1.80,w:3.60},{k:"sacks",h:1.20,w:2.40},
-  {k:"scooter",h:1.10,w:1.10},{k:"barberpole",h:2.40,w:1.20},{k:"awning",h:1.20,w:4.80},
+  {k:"scooter",h:1.10,w:1.10},{k:"barberpole",h:2.40,w:1.20},
   {k:"hydrant",h:1.05,w:0.72},{k:"laundry",h:1.7,w:2.0},{k:"locker",h:2.85,w:1.95},
   {k:"cat",h:0.72,w:1.25},{k:"dog",h:0.92,w:1.45}
 ];
@@ -2471,6 +2474,7 @@ function buildWorld(){
           def=drawSideDef(kind);
         }
         entry.isPerson=!!PEOPLE[def.k];
+        entry.isParked=!!def.parked;
         entry.defKey=def.k;
         entry.forcedDef=null;
         var spr=billboard(def.k,def.h,def.w||3.7);
@@ -2505,6 +2509,11 @@ function buildWorld(){
           :entry.kind==="roadwalk"?entry.side*srand(2.85,3.35)
           :entry.isPerson?entry.side*srand(4.75,6.0)
           :entry.side*(4.72+0.20+propW*0.5);
+        if(LEGACY_PROPS){
+          entry.baseX=def.parked?entry.side*srand(3.75,4.05)
+            :entry.kind==="roadwalk"?entry.side*srand(2.85,3.35)
+            :entry.side*(entry.isPerson?srand(4.75,6.0):srand(5.1,6.2));
+        }
         holder.position.x=entry.baseX;
         entry.walkSpeed=entry.isPerson?srand(-1.5,1.1):0;
         entry.prop=spr;entry.phase=srand(0,6);
@@ -2515,7 +2524,7 @@ function buildWorld(){
     if(s===4)entry.forcedDef={k:"p2-woman-basket",h:2.58};
     entry.reset();
     holder.position.z=s===2?6.5:12-s*4.2-srand(0,1.6);
-    if(!entry.isPerson&&entry.prop){
+    if(!entry.isPerson&&entry.prop&&!entry.isParked&&entry.kind!=="parked"&&entry.kind!=="roadwalk"){
       var w=(entry.prop.userData&&entry.prop.userData.w)||0;
       var inner=Math.abs(entry.baseX)-w*0.5, outer=Math.abs(entry.baseX)+w*0.5;
       if(inner<4.72+0.19||outer>7.57){
