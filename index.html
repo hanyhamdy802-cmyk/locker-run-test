@@ -1767,7 +1767,7 @@ function buildWorld(){
       /* and only inside 45 m, where the dish is big enough on screen to read as
          a dish: past that it is a speck on the skyline, which is the failure
          this whole pass is meant to remove */
-      if(p.hgt<13.5||rdist>45){
+      if(p.hgt<13.5){
         _rm.makeScale(0,0,0);dishMesh.setMatrixAt(i,_rm);
       }else{
         _re.set(-0.78,0,p.sgn*0.42);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
