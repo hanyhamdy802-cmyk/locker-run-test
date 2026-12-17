@@ -355,7 +355,7 @@
          block spacing subtends a bigger angle and the wedge is wider, so the
          apron grows with the radius: sagitta of a 13 m chord on radius r is
          r*(1-cos(6.5/r)), and the apron clears it with room to spare. */
-      var APRON = seg.type === 'arc' ? Math.max(1.6, (seg.r || 12) * (1 - Math.cos(6.5 / (seg.r || 12))) + 0.6) : 1.6;
+      var APRON = seg.type === 'arc' ? Math.max(2.0, (seg.r || 12) * 0.5) : 1.6;
       var b = sweep(seg, function (t, w) {
         var inner = side * (half(w) + KS), outer = side * (half(w) + pw + APRON);
         return [[inner, KERB_H], [outer, KERB_H], [outer, -SLAB], [inner, -SLAB]];
