@@ -352,7 +352,36 @@ Every joint satisfies §3 by construction: heading continuous through the arc
 (0 → π/2), width and elevation carried across as the next segment's entry value,
 dress changes only at joints.
 
-## 11. Acceptance: what the engine runs before anything is wired
+## 11. Named test: arc endpoints (any follower must reproduce these)
+
+Three implementations got this wrong in one night, so it is a test with numbers
+rather than a formula to interpret. `dir` is +1 right, -1 left; `a = (len/r)*dir`.
+
+    p.x = p0.x + dir*r*(cos(h0) - cos(h0+a))
+    p.z = p0.z + dir*r*(sin(h0) - sin(h0+a))
+    h(t) = h0 + a
+
+With r = 26, len = 20.4204 m (a 45 degree turn), starting at the origin:
+
+| case | dir | entry heading | end x | end z | exit heading |
+| --- | --- | --- | --- | --- | --- |
+| right 45 | +1 | 0 | **7.6152** | **-18.3848** | 0.7854 |
+| left 45 | -1 | 0 | **-7.6152** | **-18.3848** | -0.7854 |
+| right 45 | +1 | 1.047198 (60 deg) | **19.7293** | **-2.5974** | 1.8326 |
+| left 45 | -1 | 1.047198 (60 deg) | **12.1141** | **-15.7874** | 0.2618 |
+
+`node tools/validate-path.js --arc-test` prints exactly this table.
+
+The two traps this test exists to catch:
+
+- the wrong form `x += sin(a)*r*dir`, `z -= (1-cos(a))*r` is **correct at entry
+  heading 0 and 90 degrees**, which is where it was first tested. It returns
+  (18.385, -7.615) for case 1: the same numbers with the axes swapped;
+- a 90 degree turn cannot see the bug at all, because at 90 degrees `sin` and
+  `1-cos` are equal. A 45 degree case, a left turn and a non-zero entry heading
+  are each individually sufficient to expose it, so all four are kept.
+
+## 12. Acceptance: what the engine runs before anything is wired
 
 1. `node tools/validate-path.js path/path.json path/anchors.json
    path/profiles.json` — every rule in §2, §3, §5, §6, §7, §9. Errors block; the

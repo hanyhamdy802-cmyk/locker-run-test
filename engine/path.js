@@ -648,6 +648,9 @@
         if (c.userData && c.userData.pool) return;
         c.visible = false;
       });
+      /* the street's static meshes are all hidden now, so hide the group itself
+         and let the renderer skip the whole subtree instead of walking it */
+      if (!worldGroup.children.some(function (c) { return c.visible; })) worldGroup.visible = false;
       /* the game's course becomes this route */
       COURSE_LEN = TOTAL;
       ROWS = rowsFor(TABLE);
