@@ -1689,22 +1689,54 @@ function buildWorld(){
       var t=i/7;
       prof.push(new THREE.Vector2(Math.max(0.04,0.72*Math.sin(t*Math.PI*0.5)),0.22*t*t-0.22));
     }
-    parts.push(new THREE.LatheGeometry(prof,16));
-    var arm=new THREE.CylinderGeometry(0.030,0.030,0.52,6);arm.translate(0,0.12,0);parts.push(arm);
-    var horn=new THREE.CylinderGeometry(0.085,0.050,0.13,8);horn.translate(0,0.44,0);parts.push(horn);
+    /* tone baked into the vertices, not left to the light rig: at the distance
+       the roofline is actually seen from, a dish is 15-25 px, and at that size
+       only value contrast reads. The bowl is dark with a bright rim ring, the
+       way a galvanised dish silhouettes against a bright sky. */
+    function tint(geo,r,g,b){
+      var n=geo.attributes.position.count,arr=new Float32Array(n*3);
+      for(var i=0;i<n;i++){arr[i*3]=r;arr[i*3+1]=g;arr[i*3+2]=b;}
+      geo.setAttribute('color',new THREE.BufferAttribute(arr,3));
+      return geo;
+    }
+    var bowl=new THREE.LatheGeometry(prof,16);
+    (function(){
+      var pos=bowl.attributes.position,n=pos.count,arr=new Float32Array(n*3);
+      for(var i=0;i<n;i++){
+        var x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        var r=Math.min(1,Math.sqrt(x*x+z*z)/0.72);
+        var base=0.07+0.10*r;            /* dark bowl, lifting toward the rim */
+        if(r>0.90)base=0.40;             /* the rim is the edge that reads */
+        /* one side of the face catches the light and the other falls away: the
+           asymmetry is what says "concave" at 20 px, a ring on its own does not */
+        var az=1+0.45*(z>0?1:-1)*r;
+        arr[i*3]  =base*az;
+        arr[i*3+1]=base*az*1.01;
+        arr[i*3+2]=base*az*1.04;
+      }
+      bowl.setAttribute('color',new THREE.BufferAttribute(arr,3));
+    })();
+    parts.push(bowl);
+    var arm=new THREE.CylinderGeometry(0.030,0.030,0.52,6);arm.translate(0,0.12,0);parts.push(tint(arm,0.10,0.11,0.13));
+    var horn=new THREE.CylinderGeometry(0.085,0.050,0.13,8);horn.translate(0,0.44,0);parts.push(tint(horn,0.08,0.09,0.11));
     /* the mount has to read as a mount: a thick pole standing on the roof slab
        and a bracket into the back of the dish. A thin post vanished at street
        distance and left the dish looking pasted on the sky. */
-    var post=new THREE.CylinderGeometry(0.085,0.105,1.55,8);post.translate(0,-0.86,0);parts.push(post);
-    var brk=new THREE.CylinderGeometry(0.055,0.055,0.38,6);brk.rotateZ(Math.PI*0.5);brk.translate(0.20,-0.22,0);parts.push(brk);
-    var stay=new THREE.CylinderGeometry(0.035,0.035,0.66,6);stay.rotateZ(Math.PI*0.34);stay.translate(0.22,-0.58,0);parts.push(stay);
+    var post=new THREE.CylinderGeometry(0.085,0.105,1.55,8);post.translate(0,-0.86,0);parts.push(tint(post,0.06,0.07,0.09));
+    var brk=new THREE.CylinderGeometry(0.055,0.055,0.38,6);brk.rotateZ(Math.PI*0.5);brk.translate(0.20,-0.22,0);parts.push(tint(brk,0.05,0.06,0.08));
+    var stay=new THREE.CylinderGeometry(0.035,0.035,0.66,6);stay.rotateZ(Math.PI*0.34);stay.translate(0.22,-0.58,0);parts.push(tint(stay,0.05,0.06,0.08));
     var merged=BGU&&BGU.mergeGeometries?BGU.mergeGeometries(parts,false):null;
-    if(!merged){merged=new THREE.CylinderGeometry(0.46,0.46,0.06,12);}
+    if(!merged){merged=tint(new THREE.CylinderGeometry(0.46,0.46,0.06,12),0.10,0.11,0.13);}
     parts.forEach(function(g){if(g!==merged)g.dispose();});
+    /* a dish is 1.9 m across on the roof: at 60-90 m, where the roofs are
+       actually inside the frame, a 1.4 m dish was 13 px and could not read as
+       anything. Scale the whole assembly, mount included. */
+    merged.scale(1.32,1.32,1.32);
     return merged;
   })();
   var dishMesh=new THREE.InstancedMesh(dishGeo,
-    new THREE.MeshStandardMaterial({color:0x8f959b,roughness:0.72,metalness:0.10,side:THREE.DoubleSide}),ROOF_N);
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.92,metalness:0.0,
+      vertexColors:true,side:THREE.DoubleSide}),ROOF_N);
   dishMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   dishMesh.frustumCulled=false;worldGroup.add(dishMesh);
   var _rm=new THREE.Matrix4(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),
@@ -1775,7 +1807,7 @@ function buildWorld(){
            smooth pale oval again. Facing the street, the concave face, its
            shaded side and the feed arm are all on screen. */
         _re.set(0.62,0,p.sgn*0.50);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
-        _rp.set(-p.sgn*0.30,p.hgt+1.78,4.6).applyQuaternion(_rq).add(p.grp.position);
+        _rp.set(-p.sgn*0.30,p.hgt+2.13,4.6).applyQuaternion(_rq).add(p.grp.position);
         _rs.set(1,1,1);
         _rm.compose(_rp,_rq2,_rs);dishMesh.setMatrixAt(i,_rm);
       }
