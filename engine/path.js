@@ -264,15 +264,22 @@
        striped mat at running speed, and depth has to come from the fittings and
        the light instead. Large-format stone with faint joints only. */
     var shopfloor = tex(512, 512, function (g, w, h) {
-      g.fillStyle = '#9d8f7c'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#6f6047'; g.fillRect(0, 0, w, h);
       for (var i = 0; i < 5200; i++) {
-        g.fillStyle = ['rgba(255,255,255,.05)', 'rgba(120,108,92,.05)', 'rgba(160,148,130,.06)'][i % 3];
+        g.fillStyle = ['rgba(255,246,225,.07)', 'rgba(96,84,66,.09)', 'rgba(150,132,106,.09)'][i % 3];
         g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       }
-      g.strokeStyle = 'rgba(120,108,92,.28)'; g.lineWidth = 1.6;
+      /* large-format joints: one grout line each way, dark enough to read as
+         tile at running speed instead of a plain sheet */
+      g.strokeStyle = 'rgba(74,63,48,.55)'; g.lineWidth = 3;
       g.beginPath();
       g.moveTo(0, h / 2); g.lineTo(w, h / 2);
       g.moveTo(w / 2, 0); g.lineTo(w / 2, h);
+      g.stroke();
+      g.strokeStyle = 'rgba(196,178,150,.35)'; g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(0, h / 2 + 2.6); g.lineTo(w, h / 2 + 2.6);
+      g.moveTo(w / 2 + 2.6, 0); g.lineTo(w / 2 + 2.6, h);
       g.stroke();
     });
     var shopwall = tex(256, 256, function (g, w, h) {
@@ -673,6 +680,33 @@
     addMesh(grp, wood, M.counterTop || M.concrete, 'fitboards', [1, 1]);
     addMesh(grp, lit, M.lamp, 'fitgoods', [1, 1]);
     addMesh(grp, goodsB, M.goods || M.dark, 'stock', [1, 1]);
+
+    /* garments on the side walls. A rail with pieces hanging from it in the
+       brand colours, in the two stretches between the fittings, so the shop
+       reads as a clothing shop and the running line stays clear. */
+    var rails = new Batch(), clothA = new Batch(), clothB = new Batch(), clothC = new Batch();
+    var wHalf = frame(seg.s0 + 10).w / 2;
+    [[4, 17], [25, 35], [43, 56]].forEach(function (run) {
+      [-1, 1].forEach(function (side) {
+        var ru = side * (wHalf - 0.42);
+        for (var s5 = run[0]; s5 < run[1]; s5 += 2.6) {
+          if (side < 0 && s5 > 23.5 && s5 < 30.5) continue;   /* clear of the counter */
+          var ra = at(s5, ru);
+          rails.box(ra.p.x, ra.f.y + 1.62, ra.p.z, 0.07, 0.07, 2.3, -ra.f.h);
+          rails.box(ra.p.x, ra.f.y + 1.9, ra.p.z, 0.05, 0.5, 0.05, -ra.f.h);
+          for (var k3 = 0; k3 < 5; k3++) {
+            var cs = s5 - 1.0 + k3 * 0.5;
+            var ca = at(cs, ru - side * 0.22);
+            var cb = [clothA, clothB, clothC][k3 % 3];
+            cb.box(ca.p.x, ca.f.y + 1.22, ca.p.z, 0.13, 0.72, 0.34, -ca.f.h);
+          }
+        }
+      });
+    });
+    addMesh(grp, rails, M.dark, 'rails', [1, 1]);
+    addMesh(grp, clothA, M.lamp, 'cloth-gold', [1, 1]);
+    addMesh(grp, clothB, M.dark, 'cloth-navy', [1, 1]);
+    addMesh(grp, clothC, M.counter || M.dark, 'cloth-deep', [1, 1]);
 
     /* the far portal, built as a door. The frame stands just inside the room so
        it does not fight the jamb geometry. */
