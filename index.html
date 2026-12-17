@@ -2268,7 +2268,12 @@ var RUN_POSES=["run0","pass","run2","passB"];
 function buildHero(){
   function addPose(name,key,height){
     var m=billboard(key,height);
-    m.material.alphaTest=0.03;m.material.depthWrite=false;
+    /* a solid body has a hard edge and takes part in the depth buffer. At
+       alphaTest 0.03 with blending on, the figure was a soft semi-transparent
+       mask that never wrote depth: it read as an image over the frame rather
+       than a body standing in it. */
+    m.material.alphaTest=0.35;m.material.transparent=false;m.material.depthWrite=true;
+    m.material.needsUpdate=true;
     m.material.userData.exempt=true;
     m.renderOrder=6;m.visible=false; /* the runner draws last */
     heroGroup.add(m);heroMeshes[name]=m;
@@ -3763,17 +3768,25 @@ function crash(o){
 }
 
 /* ============ input: swipe + tap zones + keys ============ */
-var pointerStart=null,pointerMoved=false;
+var pointerStart=null,pointerMoved=false,gestureFired=false;
 stage.addEventListener("pointerdown",function(e){
   audio();
   pointerStart={x:e.clientX,y:e.clientY,t:performance.now()};
   pointerMoved=false;
+  gestureFired=false;
 });
 stage.addEventListener("pointermove",function(e){
   if(!pointerStart||state.mode!=="play")return;
   var dx=e.clientX-pointerStart.x,dy=e.clientY-pointerStart.y;
   if(Math.abs(dx)<26&&Math.abs(dy)<26)return;
   pointerMoved=true;
+  /* ONE action per gesture. This used to fire again every 26 px of travel, so a
+     single swipe that kept moving stepped the runner through two lanes, and a
+     finger that drifted after the swipe did the same: that is the sliding he
+     felt. The gesture now has to end before it can act again. */
+  if(gestureFired)return;
+  if(e.target&&e.target.closest&&e.target.closest("button"))return;
+  gestureFired=true;
   if(Math.abs(dx)>Math.abs(dy)){dx>0?doRight():doLeft();}
   else{dy<0?doJump():doSlide();}
   pointerStart={x:e.clientX,y:e.clientY,t:performance.now()};
@@ -3791,6 +3804,8 @@ stage.addEventListener("pointerup",function(e){
 });
 window.addEventListener("keydown",function(e){
   if($("btnPlay").disabled)return; /* nothing starts until the game is ready */
+  /* a held key repeats; one press is one lane change, not ten */
+  if(e.repeat)return;
   if(state.mode==="menu"&&(e.key===" "||e.key==="Enter")){startPlay();return;}
   if(e.key==="ArrowLeft"||e.key==="a")doLeft();
   else if(e.key==="ArrowRight"||e.key==="d")doRight();
@@ -3966,6 +3981,17 @@ function updatePhase(){
     if(m.userData.exempt)return;
     m.color.copy(m.userData.baseTint).multiply(PHASE.tmp2);
   });
+  /* The runner is a painted card like everything else, and it used to be exempt
+     from the journey's light: it stayed noon-white while the street went gold
+     and then blue. A body that keeps its own light while the world changes
+     around it reads as a picture laid over the frame, which is exactly how he
+     described it. It is now lit at a little over half strength, so it darkens
+     with the street and still keeps the painted form readable. */
+  for(var hpk in heroMeshes){
+    var hpm=heroMeshes[hpk]&&heroMeshes[hpk].material;
+    if(!hpm)continue;
+    hpm.color.setRGB(1+(PHASE.tmp2.r-1)*0.55,1+(PHASE.tmp2.g-1)*0.55,1+(PHASE.tmp2.b-1)*0.55);
+  }
   lampHalos.forEach(function(m){m.opacity=0.13+0.16*mk+0.52*nt;});
   var marketVis=mk*(1-nt);
   marketMats.forEach(function(mm){mm.mat.opacity=mm.base*marketVis;});
