@@ -78,13 +78,13 @@
    "pavement": {
     "left": {
      "wIn": 2.85,
-     "wOut": 2.2,
+     "wOut": 2.85,
      "h": 0.15,
      "profile": "pav-A"
     },
     "right": {
      "wIn": 2.85,
-     "wOut": 2.2,
+     "wOut": 2.85,
      "h": 0.15,
      "profile": "pav-A"
     }
@@ -123,14 +123,14 @@
    "dress": "junction",
    "pavement": {
     "left": {
-     "wIn": 2.2,
-     "wOut": 2.2,
+     "wIn": 2.85,
+     "wOut": 2.85,
      "h": 0.15,
      "profile": "pav-A"
     },
     "right": {
-     "wIn": 2.2,
-     "wOut": 2.2,
+     "wIn": 2.85,
+     "wOut": 2.85,
      "h": 0.15,
      "profile": "pav-A"
     }

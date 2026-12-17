@@ -4783,7 +4783,7 @@ function frame(){
   var nowT=performance.now();
   var dt=Math.min((nowT-lastFrameT)/1000,0.05);
   lastFrameT=nowT;
-  if(state.mode!=="pause"){
+  if(state.mode!=="pause"&&!window.__manualStep){
     try{update(dt);}catch(err){
       var b=$("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+err.message;
     }

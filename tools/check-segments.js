@@ -91,22 +91,58 @@ function checkSegment(seg, dir) {
   const pts = positionsOf(g);
   if (!pts.length) { errors.push(`${seg.id}: no POSITION data`); return { errors, warnings }; }
 
+  /* Only the road surface counts. A raised pavement is a slab whose UNDERSIDE
+     vertices also sit at y = 0, out at the pavement's outer edge, so a bare
+     |y| <= 0.02 filter measures the pavement, not the road. A vertex at road
+     height that has a twin at the same (x, z) above y = 0.05 is the underside
+     of a raised slab: drop it. */
+  const roofed = new Set();
+  for (const p of pts) if (p[1] > 0.05) roofed.add(p[0].toFixed(3) + '|' + p[2].toFixed(3));
+  const roadPts = pts.filter(p => !(Math.abs(p[1]) <= 0.02 && roofed.has(p[0].toFixed(3) + '|' + p[2].toFixed(3))));
+  const near = (plane, tol) => roadPts.filter(p => Math.abs(p[2] - plane) <= tol && Math.abs(p[1]) <= 0.02);
+
   const bbox = { x: [1e9, -1e9], y: [1e9, -1e9], z: [1e9, -1e9] };
   for (const p of pts) for (let k = 0; k < 3; k++) {
     const c = 'xyz'[k];
     if (p[k] < bbox[c][0]) bbox[c][0] = p[k];
     if (p[k] > bbox[c][1]) bbox[c][1] = p[k];
   }
-  // length: -Z from the origin, so z runs 0 .. -len
-  if (bbox.z[1] > TOL_END) errors.push(`${seg.id}: geometry extends to z=+${bbox.z[1].toFixed(2)}; the segment runs from z=0 towards -Z`);
-  if (Math.abs(bbox.z[0] + seg.len) > TOL_END) errors.push(`${seg.id}: geometry ends at z=${bbox.z[0].toFixed(2)} but the table says len ${seg.len} (expected ${(-seg.len).toFixed(2)})`);
   if (Math.abs(bbox.y[0]) > TOL_SURF) errors.push(`${seg.id}: lowest point is y=${bbox.y[0].toFixed(3)}; the road surface must sit on local y=0`);
 
+  /* entry and exit cross sections, measured in the segment's own frame: on the
+     z axis for a straight, on the arc for an arc. An arc's z extent is the
+     radius plus a bit, never its length, so comparing the two is meaningless. */
+  let entry = [], exit = [], arcSpan = null;
+  if (seg.type === 'arc') {
+    const dir = seg.arcDir || 1, r = seg.r || 0;
+    const cx = dir * r, cz = 0;                    // centre in the segment frame
+    const ang = p => {
+      const vx = p[0] - cx, vz = p[2] - cz, ax = -dir * r, az = 0;
+      return Math.atan2(ax * vz - az * vx, ax * vx + az * vz);
+    };
+    const radial = p => Math.hypot(p[0] - cx, p[2] - cz);
+    const A = (seg.len / r) * dir;                 // total sweep
+    const tolA = TOL_END / Math.max(1, r);
+    let aMin = 1e9, aMax = -1e9;
+    for (const p of roadPts) {
+      const a = ang(p);
+      if (a < aMin) aMin = a;
+      if (a > aMax) aMax = a;
+      if (Math.abs(a) <= tolA) entry.push([dir * (radial(p) - r), p[1], 0]);
+      if (Math.abs(a - A) <= tolA) exit.push([dir * (radial(p) - r), p[1], 0]);
+    }
+    arcSpan = dir > 0 ? aMax - Math.min(0, aMin) : Math.max(0, aMax) - aMin;
+    const measured = Math.abs(arcSpan) * r;
+    if (Math.abs(measured - seg.len) > 0.30) {
+      errors.push(`${seg.id}: the geometry sweeps ${(Math.abs(arcSpan) * 180 / Math.PI).toFixed(1)} degrees = ${measured.toFixed(2)} m of arc, the table says len ${seg.len} (r ${r}, ${(seg.len / r * 180 / Math.PI).toFixed(1)} degrees)`);
+    }
+  } else {
+    if (bbox.z[1] > TOL_END) errors.push(`${seg.id}: geometry extends to z=+${bbox.z[1].toFixed(2)}; the segment runs from z=0 towards -Z`);
+    if (Math.abs(bbox.z[0] + seg.len) > TOL_END) errors.push(`${seg.id}: geometry ends at z=${bbox.z[0].toFixed(2)} but the table says len ${seg.len} (expected ${(-seg.len).toFixed(2)})`);
+    entry = near(0, TOL_END); exit = near(-seg.len, TOL_END);
+  }
+
   // entry and exit cross sections
-  /* only the road surface counts: the pavement sits above it and its outer
-     edge is not the road width. The contract puts the road on local y = 0. */
-  const near = (plane, tol) => pts.filter(p => Math.abs(p[2] - plane) <= tol && Math.abs(p[1]) <= 0.02);
-  const entry = near(0, TOL_END), exit = near(-seg.len, TOL_END);
   const halfSpan = (list) => list.reduce((m, p) => Math.max(m, Math.abs(p[0])), 0);
   if (entry.length) {
     const want = seg.wIn / 2, got = halfSpan(entry);

@@ -23,7 +23,7 @@
      "name": "kerb-gap",
      "kind": "access",
      "s": 75,
-     "u": -7,
+     "u": -7.0,
      "y": 0
     }
    ],
@@ -62,7 +62,7 @@
      "name": "shopfront-a",
      "kind": "facade",
      "s": 12.2522,
-     "u": -6.55,
+     "u": -7.2,
      "y": 0.15,
      "facing": "left"
     },
@@ -70,7 +70,7 @@
      "name": "shopfront-b",
      "kind": "facade",
      "s": 28.5885,
-     "u": 6.55,
+     "u": 7.2,
      "y": 0.15,
      "facing": "right"
     },
@@ -95,13 +95,13 @@
    ],
    "walkBand": {
     "left": {
-     "uMin": -6.7,
+     "uMin": -7.35,
      "uMax": -4.6,
      "y": 0.15
     },
     "right": {
      "uMin": 4.6,
-     "uMax": 6.7,
+     "uMax": 7.35,
      "y": 0.15
     }
    },
@@ -117,7 +117,7 @@
      "name": "shopfront-a",
      "kind": "facade",
      "s": 27,
-     "u": -6.55,
+     "u": -7.2,
      "y": 0.15,
      "facing": "left"
     },
@@ -125,7 +125,7 @@
      "name": "shopfront-b",
      "kind": "facade",
      "s": 63,
-     "u": 6.55,
+     "u": 7.2,
      "y": 0.15,
      "facing": "right"
     },
@@ -150,13 +150,13 @@
    ],
    "walkBand": {
     "left": {
-     "uMin": -6.7,
+     "uMin": -7.35,
      "uMax": -4.6,
      "y": 0.15
     },
     "right": {
      "uMin": 4.6,
-     "uMax": 6.7,
+     "uMax": 7.35,
      "y": 0.15
     }
    },

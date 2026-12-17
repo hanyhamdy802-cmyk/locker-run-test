@@ -105,6 +105,11 @@ function validate(path, anchors, profiles) {
     // §7 engine limits
     if (s.wIn < MIN_W || s.wOut < MIN_W) E(`${at}: width ${s.wIn}→${s.wOut} is below the ${MIN_W} m minimum (outer lanes sit at ±2.35)`);
     if (s.wIn <= 0 || s.wOut <= 0) E(`${at}: width must be positive`);
+    const taper = Math.abs(s.wOut - s.wIn) / Math.max(0.001, s.len);
+    const taperMax = s.kind === 'interior' ? 0.20 : 0.15;
+    if (taper > taperMax + 1e-9) {
+      E(`${at}: width changes ${taper.toFixed(3)} m per metre (${Math.abs(s.wOut - s.wIn).toFixed(2)} m over ${s.len} m); the limit is ${taperMax.toFixed(2)} on kind "${s.kind}". At the slowest speed 8.8 m/s that wall closes on the runner at ${(taper * 8.8).toFixed(2)} m/s`);
+    }
     const slope = Math.abs(s.yOut - s.yIn) / Math.max(0.001, s.len);
     const slopeMax = s.kind === 'stair' ? MAX_SLOPE_STAIR : MAX_SLOPE_STREET;
     if (slope > slopeMax + 1e-6) {
@@ -150,7 +155,15 @@ function validate(path, anchors, profiles) {
       }
     }
     if (s.type === 'arc') {
-      if (!(s.r >= 6)) E(`${at}: arc radius ${s.r} is below the 6 m minimum`);
+      const wMax = Math.max(s.wIn, s.wOut);
+      const pavMax = (s.pavement && s.pavement !== 'none')
+        ? Math.max(Math.max(s.pavement.left ? s.pavement.left.wIn : 0, s.pavement.left ? s.pavement.left.wOut : 0),
+                   Math.max(s.pavement.right ? s.pavement.right.wIn : 0, s.pavement.right ? s.pavement.right.wOut : 0))
+        : 0;
+      const rMin = wMax / 2 + pavMax + 2.0;
+      if (!(s.r >= rMin)) {
+        E(`${at}: arc radius ${s.r} is below the ${rMin.toFixed(2)} m minimum for a ${wMax} m road with ${pavMax} m pavements (widest half-width ${(wMax / 2).toFixed(2)} + pavement ${pavMax.toFixed(2)} + 2.0 m floor on the inner pavement radius). At ${s.r} m the inner ${pavMax ? 'pavement' : 'road'} edge would be at ${(s.r - wMax / 2 - pavMax).toFixed(2)} m and the road would fold through itself`);
+      }
       if (![1, -1].includes(s.arcDir)) E(`${at}: arcDir must be +1 or -1 on an arc`);
       const dh = s.dirOut - s.dirIn;
       if (Math.abs(Math.abs(dh) - s.len / s.r) > 1e-3) {

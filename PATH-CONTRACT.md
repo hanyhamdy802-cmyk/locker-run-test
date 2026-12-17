@@ -198,10 +198,15 @@ surface, profile key. `pavement: "none"` is legal for `interior`, `stair` and
 These are not negotiable, they come from the camera and the physics that are
 already signed off:
 
-- **Clearance**: the camera sits 5.4 m above the road surface, 7.6 m behind the
-  runner and 16 m ahead of it. Any `enclosed` segment needs `clearance >= 6.6`
-  (7.0 recommended), and its entry portal must be at least that tall for the
-  first 8 m.
+- **Clearance is measured above the segment's own surface, never as a world
+  height.** The camera sits 5.4 m above the surface the runner is on, 7.6 m
+  behind him and 16 m ahead. An `enclosed` segment needs `clearance >= 6.6`
+  (7.0 is what stage 1 uses). The portal top, the ceiling and the wall tops are
+  at **floor datum at the portal + clearance**: for a shop floor 0.15 m above
+  the street that is y = 7.15, which is 7.15 m of clear air at the portal where
+  the floor is still at 0 and exactly 7.0 m once he is over the threshold. A
+  builder who reads `clearance` as a world height gets a camera clipping the
+  ceiling; that is the one mistake this paragraph exists to prevent.
 - **Minimum width 6.4 m.** The outer lanes sit at ±2.35 and the kerb face is at
   `w/2`; below 6.4 the runner's shoulder is over the kerb.
 - **Slope**: `street`/`lane`/`roof` segments max 10° (0.18 rise per metre).
@@ -211,6 +216,15 @@ already signed off:
 - **Roof gap**: max 4.5 m clear. The jump covers about 7.4 m at the slowest
   speed (8.8 m/s), and the gap has to be jumpable without touching the arc.
 - **Crowd**: `enclosed` segments spawn no crowd and no pavement props.
+- **Shopfront returns**: where an enclosed interior meets a street with a wider
+  road, the interior owns two panels in the plane of the joint, each spanning
+  from the road edge out to the street's building line, 0.15 m thick into the
+  interior and rising to the interior's ceiling datum. Without them there is a
+  see-through gap either side of the opening at the threshold, and the validator
+  will not catch it because the *road* width matches at the joint.
+- **Raised entrance bay**: an interior at clearance 7.0 inside a street whose
+  buildings are 6.0 m stands 1.0 m proud of the roofline either side of it. The
+  bay is part of the interior's segment, not the street's.
 
 ### The way down — legal descents, and their limits
 
@@ -224,7 +238,7 @@ descents are legal, and every one of them is expressed in the table:
 | stairwell inside a building | the same, inside `enclosed: true` segments | flights of ≤ 8 m, landings ≥ 2 m, the turn between flights is an `arc`; `clearance` ≥ 6.6 m throughout |
 | ramp | an ordinary `street`/`lane` segment with a slope | slope ≤ 10° (the street limit); no other field needed |
 | drop | `drop: { s, height }` on a `roof`, `lane` or `street` segment | one drop ≤ 3.5 m, declared inside the segment, and `yOut` must equal `yIn - height`; after a drop the landing segment is ≥ 8 m |
-| threshold step up | `step: { s, rise }` on an `interior`, `lane` or `street` segment | rise ≤ 0.2 m, inside the first 2 m of the segment, `yOut = yIn + rise`. This is how a shop floor sits 0.15 m above the street without a joint that disagrees: the step is declared, so the mesh, the runner's ground and the seam all read the same value |
+| threshold step up | `step: { s, rise }` on an `interior`, `lane` or `street` segment | rise ≤ 0.2 m, inside the first 2 m of the segment, `yOut = yIn + rise`. **It is a riser, not a ramp**: the mesh carries a vertical riser face at `s`, and the runner's ground steps by `rise` at `s` and nowhere else. Smoothing it across the segment turns a 0.15 m step into a 90 m invisible slope, which the player feels before he sees it |
 
 Not legal: a vertical shaft (stair slope over 25°), a single drop over 3.5 m, two
 drops inside one segment, or a descent that leaves the runner above the datum at
@@ -317,3 +331,28 @@ dress changes only at joints.
 
 Nothing is pushed to the trial branch until all five pass and main has the
 frames.
+
+## 12. Review notes — a suspected defect and the test that disproved it
+
+17 Dec: a wedge of geometry at the inside of the 26 m turn in a 3D joint
+preview looked like it projected into the roadway. It did not, and the record is
+kept so nobody relitigates it.
+
+- The test: at a turn, measure the minimum |x| of the geometry at mid-segment
+  against the kerb line at that point. A wall or kerb extruded along the chord
+  instead of the arc bulges into the road by `r*(1 - cos(theta/2))`, which at
+  r = 26 is **1.98 m at a 45 degree turn and 7.6 m at 90 degrees** — on a 9 m
+  road that blocks the lane outright.
+- The measurement: bucketing the delivered vertices by angle around the turn
+  centre, the radii were constant within each 10 degree bucket and tapered
+  smoothly across the sweep (asphalt inner 19.40 to 21.60, outer 32.66 to 30.40;
+  kerb 19.06 to 33.00 then 21.26 to 30.74; pavement 16.21 to 35.85 then 18.41 to
+  33.59). A chord-built inner edge would have measured about 14.3 m at
+  mid-segment instead of about 20.25 m.
+- Verdict: a true arc. The joint plane carried road to 6.66, kerb 6.66 to 7.00,
+  pavement 7.00 to 9.85 and wall 9.85 to 10.00 on both sides, matching the
+  previous segment exactly. What the preview showed was the inside wall surface
+  turning in perspective, which is legal and which this contract wants.
+
+The lesson kept: a suspected geometry defect is settled by measuring the
+delivered vertices against the table, not by reading a render.
