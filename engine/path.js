@@ -892,14 +892,6 @@
         put(bandG, bs + 1, bu - bgn * 0.05, 3.93, 0.09, 0.07, 2.02);
       }
     }
-    /* the far end wall: the wordmark again, big, over the door line, so the
-       length of the room ends on the brand instead of a bare panel */
-    var ew = point(seg.s0 + seg.len - 0.12, 0), ewf = frame(seg.s0 + seg.len - 0.12);
-    var ewlat = { x: Math.cos(ewf.h), z: Math.sin(ewf.h) };
-    var endMark = new Batch();
-    signQuad(endMark, ew.x, ewf.y + 4.55, ew.z, 5.0, 0.92, ewlat);
-    var em = signMatTex('RUN'); em.emissiveIntensity = 0.5;
-    addMesh(grp, endMark, em, 'endwordmark', [1, 1]);
     addMesh(grp, bandB, M.counter || M.dark, 'signband', [1, 1]);
     addMesh(grp, bandG, M.gold || M.lamp, 'signbandgold', [1, 1]);
     addMesh(grp, fit, M.counter || M.dark, 'fittings', [1, 1]);
