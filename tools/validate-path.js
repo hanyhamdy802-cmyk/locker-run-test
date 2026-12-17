@@ -11,6 +11,7 @@
  */
 'use strict';
 const fs = require('fs');
+const path = require('path');
 
 const KINDS = ['street', 'lane', 'interior', 'stair', 'roof'];
 const TYPES = ['straight', 'arc'];
@@ -239,10 +240,20 @@ function validate(path, anchors, profiles) {
 }
 
 /* ---------- self test: the worked example must pass, a broken one must fail ---------- */
+function findExample(name) {
+  const tries = [
+    path.join(__dirname, '..', 'path', 'example', name),
+    path.join(__dirname, name),
+    path.join(process.cwd(), name)
+  ];
+  for (const t of tries) if (fs.existsSync(t)) return t;
+  throw new Error('--self-test needs ' + name + ' beside this script or in path/example/');
+}
+
 function selfTest() {
-  const example = JSON.parse(fs.readFileSync(__dirname + '/../path/example/path.json', 'utf8'));
-  const anchors = JSON.parse(fs.readFileSync(__dirname + '/../path/example/anchors.json', 'utf8'));
-  const profiles = JSON.parse(fs.readFileSync(__dirname + '/../path/example/profiles.json', 'utf8'));
+  const example = JSON.parse(fs.readFileSync(findExample('path.json'), 'utf8'));
+  const anchors = JSON.parse(fs.readFileSync(findExample('anchors.json'), 'utf8'));
+  const profiles = JSON.parse(fs.readFileSync(findExample('profiles.json'), 'utf8'));
   const ok = validate(example, anchors, profiles);
   const bad = JSON.parse(JSON.stringify(example));
   bad.segments[2].wIn += 0.5;                 // breaks a joint width
