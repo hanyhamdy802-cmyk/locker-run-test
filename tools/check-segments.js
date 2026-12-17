@@ -127,13 +127,20 @@ function checkSegment(seg, dir) {
      nothing else. Wrong material names fail loudly, which is the point. */
   const prims = primitivesOf(g);
   const matNames = prims.map(p => p.material || '(unnamed)');
-  const isRoad = (m) => {
-    const name = (m || '').toLowerCase();
-    return (seg.surface && name.endsWith(String(seg.surface).toLowerCase())) || name.endsWith('kerbstone');
-  };
-  const roadPrims = prims.filter(p => isRoad(p.material));
+  /* Under the settled kerb convention the kerbstone lies OUTSIDE w/2 (it is the
+     first 0.15 m of the pavement zone), so including it in the road measurement
+     would read 0.15 m over on every segment. The road is therefore the surface
+     material alone, and the kerbstone is checked on its own band: inner edge at
+     w/2, outer at w/2 + 0.15. */
+  const isSurface = (m) => !!(seg.surface && (m || '').toLowerCase().endsWith(String(seg.surface).toLowerCase()));
+  const isKerb = (m) => /kerb/i.test(m || '');
+  const roadPrims = prims.filter(p => isSurface(p.material));
+  const kerbPrims = prims.filter(p => isKerb(p.material));
   if (!roadPrims.length) {
-    errors.push(`${seg.id}: no primitive carries the road material (surface "${seg.surface}" or kerbstone). Materials found: ${matNames.join(', ') || 'none'}`);
+    errors.push(`${seg.id}: no primitive carries the road material (surface "${seg.surface}"). Materials found: ${matNames.join(', ') || 'none'}`);
+  }
+  if (seg.pavement && seg.pavement !== 'none' && !kerbPrims.length) {
+    errors.push(`${seg.id}: no kerbstone primitive; a segment with a pavement needs one (materials found: ${matNames.join(', ') || 'none'})`);
   }
   const roadPts = roadPrims.reduce((a, p) => a.concat(p.pts), []);
   const near = (plane, tol) => roadPts.filter(p => Math.abs(p[2] - plane) <= tol);
@@ -186,10 +193,75 @@ function checkSegment(seg, dir) {
 
   // entry and exit cross sections
   const halfSpan = (list) => list.reduce((m, p) => Math.max(m, Math.abs(p[0])), 0);
+
+  /* the pavement has to follow the segment's own width at both ends. A sweep
+     that reads only wIn keeps its entry width all the way down a tapering
+     segment, and nothing else in the pipeline notices. */
+  const pavPrims = prims.filter(p => /pav/i.test(p.material || '') && !/kerb/i.test(p.material || ''));
+  if (seg.pavement && seg.pavement !== 'none' && pavPrims.length) {
+    const pavPts = pavPrims.reduce((a, p) => a.concat(p.pts), []);
+    const spanAt = (which) => {
+      let list;
+      if (seg.type === 'arc') {
+        const dir = seg.arcDir || 1, r = seg.r || 0;
+        const cx = dir * r, A = (seg.len / r) * dir, tolA = TOL_END / Math.max(1, r);
+        list = [];
+        for (const p of pavPts) {
+          const vx = p[0] - cx, vz = p[2];
+          const a = Math.atan2((-dir * r) * vz, (-dir * r) * vx);
+          const radial = Math.hypot(vx, vz);
+          const hit = which === 'entry' ? Math.abs(a) <= tolA : Math.abs(a - A) <= tolA;
+          if (hit) list.push([dir * (radial - r), p[1], 0]);
+        }
+      } else {
+        list = pavPts.filter(p => Math.abs(p[2] - (which === 'entry' ? 0 : -seg.len)) <= TOL_END);
+      }
+      return list.length ? halfSpan(list) : null;
+    };
+    const pv = seg.pavement.left || seg.pavement.right;
+    const wantIn = seg.wIn / 2 + pv.wIn, wantOut = seg.wOut / 2 + pv.wOut;
+    const gotIn = spanAt('entry'), gotOut = spanAt('exit');
+    if (gotIn !== null && Math.abs(gotIn - wantIn) > 0.05) {
+      errors.push(`${seg.id}: the pavement's outer edge at the entry is |u|=${gotIn.toFixed(2)}, the table says w/2 + pavement = ${wantIn.toFixed(2)}`);
+    }
+    if (gotOut !== null && Math.abs(gotOut - wantOut) > 0.05) {
+      errors.push(`${seg.id}: the pavement's outer edge at the exit is |u|=${gotOut.toFixed(2)}, the table says w/2 + pavement = ${wantOut.toFixed(2)} (a pavement sweep that reads only wIn keeps the entry width)`);
+    }
+  }
   if (entry.length) {
     const want = seg.wIn / 2, got = halfSpan(entry);
     if (got < want - TOL_SPAN) errors.push(`${seg.id}: entry cross-section only reaches |x|=${got.toFixed(2)}; the table declares a ${seg.wIn} m road (|x|=${want.toFixed(2)})`);
   } else warnings.push(`${seg.id}: no road-surface vertices within ${TOL_END} m of the entry plane, so the entry seam is unverified`);
+  /* the kerbstone band: inner edge on the kerb face at w/2, outer 0.15 out */
+  if (kerbPrims.length) {
+    const kp = kerbPrims.reduce((a, p) => a.concat(p.pts), []);
+    const bandAt = (which) => {
+      let list;
+      if (seg.type === 'arc') {
+        const dir = seg.arcDir || 1, r = seg.r || 0, cx = dir * r;
+        const A = (seg.len / r) * dir, tolA = TOL_END / Math.max(1, r);
+        list = [];
+        for (const p of kp) {
+          const vx = p[0] - cx, vz = p[2];
+          const a = Math.atan2((-dir * r) * vz, (-dir * r) * vx);
+          const hit = which === 'entry' ? Math.abs(a) <= tolA : Math.abs(a - A) <= tolA;
+          if (hit) list.push(Math.abs(dir * (Math.hypot(vx, vz) - r)));
+        }
+      } else {
+        list = kp.filter(p => Math.abs(p[2] - (which === 'entry' ? 0 : -seg.len)) <= TOL_END).map(p => Math.abs(p[0]));
+      }
+      return list.length ? [Math.min.apply(null, list), Math.max.apply(null, list)] : null;
+    };
+    const e = bandAt('entry'), x = bandAt('exit');
+    const want = [[seg.wIn / 2, seg.wIn / 2 + 0.15], [seg.wOut / 2, seg.wOut / 2 + 0.15]];
+    [['entry', e, want[0]], ['exit', x, want[1]]].forEach(([where, got, w]) => {
+      if (!got) return;
+      if (Math.abs(got[0] - w[0]) > 0.02 || Math.abs(got[1] - w[1]) > 0.02) {
+        errors.push(`${seg.id}: the kerbstone at the ${where} spans |u| ${got[0].toFixed(2)} to ${got[1].toFixed(2)}, the convention says ${w[0].toFixed(2)} to ${w[1].toFixed(2)} (inner edge on the kerb face at w/2, 0.15 m wide)`);
+      }
+    });
+  }
+
   if (exit.length) {
     const want = seg.wOut / 2, got = halfSpan(exit);
     if (got < want - TOL_SPAN) errors.push(`${seg.id}: exit cross-section only reaches |x|=${got.toFixed(2)}; the table declares ${seg.wOut} m (|x|=${want.toFixed(2)}), which is the joint with the next segment`);

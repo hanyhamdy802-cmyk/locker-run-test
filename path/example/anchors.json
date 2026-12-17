@@ -41,12 +41,12 @@
    "walkBand": {
     "left": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     },
     "right": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     }
    },
@@ -103,12 +103,12 @@
    "walkBand": {
     "left": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     },
     "right": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     }
    },
@@ -158,12 +158,12 @@
    "walkBand": {
     "left": {
      "fromEdge": 0.1,
-     "width": 2.2,
+     "width": 2.1,
      "y": 0.15
     },
     "right": {
      "fromEdge": 0.1,
-     "width": 2.2,
+     "width": 2.1,
      "y": 0.15
     }
    },
@@ -213,12 +213,12 @@
    "walkBand": {
     "left": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     },
     "right": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     }
    },
@@ -566,12 +566,12 @@
    "walkBand": {
     "left": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     },
     "right": {
      "fromEdge": 0.1,
-     "width": 2.85,
+     "width": 2.75,
      "y": 0.15
     }
    },

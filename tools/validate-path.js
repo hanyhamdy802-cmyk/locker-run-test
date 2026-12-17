@@ -285,7 +285,9 @@ function validate(path, anchors, profiles) {
           const pw = pav ? Math.min(pav.wIn, pav.wOut) : 0;
           if (!(b.fromEdge >= 0 && b.fromEdge <= 0.5)) E(`${at}: walkBand.${side}.fromEdge ${b.fromEdge} must be 0 to 0.5 m`);
           if (!(b.width > 0)) E(`${at}: walkBand.${side}.width must be positive`);
-          if (Math.abs(b.width - pw) > 0.05) E(`${at}: walkBand.${side}.width ${b.width} does not match this segment's pavement width ${pw}`);
+          if (Math.abs((b.fromEdge + b.width) - pw) > 0.05) {
+            E(`${at}: walkBand.${side} runs from w/2 + ${b.fromEdge} to w/2 + ${(b.fromEdge + b.width).toFixed(2)}, but the pavement zone ends at w/2 + ${pw} (the building line)`);
+          }
         });
       }
     });

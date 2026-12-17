@@ -104,10 +104,23 @@ All nine hold at every joint, or the table is rejected:
 | 8 | no kink. A real corner is an `arc` with `r >= 6` | 2° between tangents |
 | 9 | `dress` may change only at a joint, and the new dress is blended in over the segment's first 15 m | exact |
 
-A material change at a joint (asphalt to interior floor, pavement to stair) is
-allowed only inside a `transition` band: the segment that starts at the joint
-declares `surface` as a blend and delivers its first 1.5 m as the blend. There
-is no other kind of joint.
+A material change at a **flat joint** (asphalt to interior floor, pavement to
+stair) is allowed only inside a `transition` band: the segment that starts at the
+joint delivers its first 1.5 m as the blend. There is no other kind of flat joint.
+
+A material change at a **declared step is not a flat joint and needs no blend at
+all**: asphalt at road height to `s`, the riser face at `s`, floor at floor
+height behind it, two materials, no fade. A riser is a hard edge by definition,
+so a hard material change there is correct.
+
+**Vertex alpha is not supported by this engine and never was.** Every surface
+material is a plain `MeshStandardMaterial` with a map, roughness and metalness,
+`vertexColors` false, `transparent` false and no four-component colour
+attribute, so a fade delivered as vertex colour renders opaque and the fade is
+silently dropped. If a cosmetic threshold strip is ever wanted, the only
+supported route is texture-driven: its own profile key, `transparent: true`,
+`depthWrite: false`, an alpha map across the strip's UVs, on a thin mesh at floor
+height.
 
 The engine samples the path itself at 0.5 m for the camera and 1 m for
 placement, and never reads the mesh for collision. So rule 6 is what keeps the
@@ -168,6 +181,31 @@ Pavement definition per side: width at entry and exit, height above the road
 surface, profile key. `pavement: "none"` is legal for `interior`, `stair` and
 `roof`; a street segment without pavement is rejected.
 
+**The kerb convention, settled 17 Dec, and it has bitten three implementations.**
+`w` is the clear carriageway between the kerb faces, so **the kerb face is at
+w/2**. The kerbstone is the first 0.15 m of the pavement zone, at pavement
+height, and it is a **material change, not a geometry offset**: the pavement zone
+runs from w/2 outward for its declared width, and its inner 0.15 m is drawn as
+kerbstone. Nothing is drawn outside w/2 that is not pavement.
+
+At w = 9.6 with a 2.85 m pavement, per side: kerb face 4.80, kerbstone 4.80 to
+4.95, pavement zone to 7.65. At w = 10.5: kerb face 5.25, kerbstone 5.25 to
+5.40, pavement zone to 8.10, and 8.10 is the building line.
+
+Two figures that follow and must not be re-derived by subtraction:
+
+- the **corridor half width is w/2 + pavement**, which is the building line; it
+  is unchanged by this convention, because the pavement zone is measured from the
+  kerb face, not from the back of the kerbstone;
+- the **walk band is w(s)/2 + 0.1 to w(s)/2 + pavement**, so at w = 9.6 that is
+  4.90 to 7.65, and at w = 7 it is 3.60 to 6.35.
+
+This supersedes the earlier reading in which `w` was measured to the pavement's
+inner edge with a 0.34 m kerb outside it. Two implementations already in front of
+the owner read the kerb as inside the declared width (the live game's kerb at
+4.72 inside a half width of 4.8, and the delivered mesh's kerbstone from 6.66 to
+7.00 inside a half width of 7.00), so inside is the convention.
+
 ## 6. What the engine needs to place props and hazards
 
 `anchors.json`, one entry per segment:
@@ -218,8 +256,11 @@ already signed off:
 - **Crowd**: `enclosed` segments spawn no crowd and no pavement props.
 - **Shopfront returns**: where an enclosed interior meets a street with a wider
   road, the interior owns two panels in the plane of the joint, each spanning
-  from the road edge out to the street's building line, 0.15 m thick into the
-  interior and rising to the interior's ceiling datum. Without them there is a
+  from the road edge at w/2 out to the street's building line at w/2 + pavement,
+  0.15 m thick into the interior and rising to the interior's ceiling datum. At
+  w = 10.5 that is 5.25 to 8.10. (The 0.15 m kerbstone is the inner part of that
+  zone, not an extra 0.15 on top of it: subtracting it twice gives 7.95, which is
+  wrong.) Without them there is a
   see-through gap either side of the opening at the threshold, and the validator
   will not catch it because the *road* width matches at the joint.
 - **Raised entrance bay**: an interior at clearance 7.0 inside a street whose

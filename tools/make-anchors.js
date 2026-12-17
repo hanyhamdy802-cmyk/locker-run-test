@@ -29,8 +29,8 @@ function anchorsFor(table) {
 
       if (pav) {
         out.walkBand = {
-          left: { fromEdge: 0.1, width: r4(pw), y: 0.15 },
-          right: { fromEdge: 0.1, width: r4(pw), y: 0.15 }
+          left: { fromEdge: 0.1, width: r4(pw - 0.1), y: 0.15 },
+          right: { fromEdge: 0.1, width: r4(pw - 0.1), y: 0.15 }
         };
         const sa = seg.len * 0.3, sb = seg.len * 0.7;
         out.anchors.push({ name: 'shopfront-a', kind: 'facade', s: r4(sa), u: r4(-(edgeAt(sa) + pw - 0.15)), y: 0.15, facing: 'left' });

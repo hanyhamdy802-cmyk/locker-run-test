@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 
 const STEP = 1.0;         // cross-section spacing, metres of arc
-const KERB_T = 0.34;      // kerb thickness: w is measured to the back of the kerb
+const KERB_W = 0.15;      // kerbstone is the first 0.15 m of the pavement zone
 const KERB_H = 0.15;
 const SLAB = 0.35;
 
@@ -78,12 +78,10 @@ function buildSegmentGLB(seg) {
   const hw = (w) => w / 2;
 
   // asphalt: the clear carriageway, w minus the kerb on each side
-  /* w is measured to the pavement's inner edge (the back of the kerb), so the
-     clear carriageway is w minus the kerb each side where there is one, and
-     exactly w where there is no pavement at all */
-  const kerbIn = (seg.pavement && seg.pavement !== 'none') ? KERB_T : 0;
+  /* w is the clear carriageway between the kerb faces, so the asphalt runs to
+     exactly w/2 and the kerbstone is the first 0.15 m of the pavement zone */
   parts.push({ name: seg.id + '-' + (seg.surface || 'asphalt-A'), prim: sweep(seg, (t, w) => {
-    const r = hw(w) - kerbIn;
+    const r = hw(w);
     return [[-r, 0], [r, 0], [r, -SLAB], [-r, -SLAB]];
   }) });
 
@@ -94,7 +92,7 @@ function buildSegmentGLB(seg) {
       const merged = { pos: [], idx: [] };
       [-1, 1].forEach(side => {
         const s = sweep(seg, (t, w) => {
-          const inner = side * (hw(w) - KERB_T), outer = side * hw(w);
+          const inner = side * hw(w), outer = side * (hw(w) + KERB_W);
           return [[inner, KERB_H], [outer, KERB_H], [outer, -SLAB], [inner, -SLAB]];
         });
         const off = merged.pos.length / 3;
@@ -108,7 +106,7 @@ function buildSegmentGLB(seg) {
       const merged = { pos: [], idx: [] };
       [-1, 1].forEach(side => {
         const s = sweep(seg, (t, w) => {
-          const inner = side * hw(w), outer = side * (hw(w) + pw);
+          const inner = side * (hw(w) + KERB_W), outer = side * (hw(w) + pw);
           return [[inner, KERB_H], [outer, KERB_H], [outer, 0], [inner, 0]];
         });
         const off = merged.pos.length / 3;
