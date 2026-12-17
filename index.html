@@ -717,6 +717,28 @@ var WINDOW_RECTS={};
       o.push([c[j][0]/W4,c[j][1]/W4,rw[i][0]/H4,rw[i][1]/H4]);
     WINDOW_RECTS[1]=o;
   })();
+  /* facade-d: four bays, seven floors over the shops. The tallest card in the
+     set and the one downtown leans on, so it was the worst card to leave plain:
+     painted windows on the block you look at most. */
+  (function(){
+    var c=[[92,172],[258,338],[425,505],[592,672]];
+    var rw=[[77,155],[230,308],[383,461],[536,614],[689,767],[842,920],[995,1073]];
+    var W7=768,H7=1375,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W7,c[j][1]/W7,rw[i][0]/H7,rw[i][1]/H7]);
+    WINDOW_RECTS[3]=o;
+  })();
+  /* facade-e: three bays, two floors of shuttered windows above the shops.
+     The mashrabiya band between them is a projecting screen, not an opening,
+     so it stays on the wall. */
+  (function(){
+    var c=[[112,190],[342,420],[568,646]];
+    var rw=[[12,132],[176,262]];
+    var W8=768,H8=716,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W8,c[j][1]/W8,rw[i][0]/H8,rw[i][1]/H8]);
+    WINDOW_RECTS[4]=o;
+  })();
   /* facade-g: two bays, five floors */
   (function(){
     var c=[[120,300],[465,645]],rw=[[30,132],[172,272],[318,418],[452,552],[572,668]];
