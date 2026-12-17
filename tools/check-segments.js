@@ -39,6 +39,33 @@ function parseGLB(buf) {
   return { json, bin };
 }
 
+function primitivesOf(g) {
+  const out = [];
+  const { json, bin } = g;
+  for (const mesh of json.meshes || []) {
+    for (const prim of mesh.primitives || []) {
+      const ai = prim.attributes && prim.attributes.POSITION;
+      if (ai === undefined) continue;
+      const acc = json.accessors[ai];
+      if (!acc || acc.componentType !== 5126 || acc.type !== 'VEC3') continue;
+      const bv = json.bufferViews[acc.bufferView];
+      if (!bv) continue;
+      const mat = (prim.material !== undefined && json.materials && json.materials[prim.material])
+        ? (json.materials[prim.material].name || '') : '';
+      const base = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+      const stride = bv.byteStride || 12;
+      const pts = [];
+      for (let i = 0; i < acc.count; i++) {
+        const o = base + i * stride;
+        if (!bin || o + 12 > bin.length) break;
+        pts.push([bin.readFloatLE(o), bin.readFloatLE(o + 4), bin.readFloatLE(o + 8)]);
+      }
+      out.push({ material: mat, pts });
+    }
+  }
+  return out;
+}
+
 function positionsOf(g) {
   const out = [];
   const { json, bin } = g;
@@ -91,15 +118,25 @@ function checkSegment(seg, dir) {
   const pts = positionsOf(g);
   if (!pts.length) { errors.push(`${seg.id}: no POSITION data`); return { errors, warnings }; }
 
-  /* Only the road surface counts. A raised pavement is a slab whose UNDERSIDE
-     vertices also sit at y = 0, out at the pavement's outer edge, so a bare
-     |y| <= 0.02 filter measures the pavement, not the road. A vertex at road
-     height that has a twin at the same (x, z) above y = 0.05 is the underside
-     of a raised slab: drop it. */
-  const roofed = new Set();
-  for (const p of pts) if (p[1] > 0.05) roofed.add(p[0].toFixed(3) + '|' + p[2].toFixed(3));
-  const roadPts = pts.filter(p => !(Math.abs(p[1]) <= 0.02 && roofed.has(p[0].toFixed(3) + '|' + p[2].toFixed(3))));
-  const near = (plane, tol) => roadPts.filter(p => Math.abs(p[2] - plane) <= tol && Math.abs(p[1]) <= 0.02);
+  /* The road cross-section is identified by MATERIAL, not by vertex height.
+     A raised pavement's underside sits at road height and a kerb's bottom sits
+     at road height, so any height filter measures the wrong thing in one
+     direction or the other. The contract requires unique material names per
+     surface type, so: the road is every primitive whose material name ends with
+     the segment's declared surface value, plus the kerbstone primitive, and
+     nothing else. Wrong material names fail loudly, which is the point. */
+  const prims = primitivesOf(g);
+  const matNames = prims.map(p => p.material || '(unnamed)');
+  const isRoad = (m) => {
+    const name = (m || '').toLowerCase();
+    return (seg.surface && name.endsWith(String(seg.surface).toLowerCase())) || name.endsWith('kerbstone');
+  };
+  const roadPrims = prims.filter(p => isRoad(p.material));
+  if (!roadPrims.length) {
+    errors.push(`${seg.id}: no primitive carries the road material (surface "${seg.surface}" or kerbstone). Materials found: ${matNames.join(', ') || 'none'}`);
+  }
+  const roadPts = roadPrims.reduce((a, p) => a.concat(p.pts), []);
+  const near = (plane, tol) => roadPts.filter(p => Math.abs(p[2] - plane) <= tol);
 
   const bbox = { x: [1e9, -1e9], y: [1e9, -1e9], z: [1e9, -1e9] };
   for (const p of pts) for (let k = 0; k < 3; k++) {
@@ -107,7 +144,12 @@ function checkSegment(seg, dir) {
     if (p[k] < bbox[c][0]) bbox[c][0] = p[k];
     if (p[k] > bbox[c][1]) bbox[c][1] = p[k];
   }
-  if (Math.abs(bbox.y[0]) > TOL_SURF) errors.push(`${seg.id}: lowest point is y=${bbox.y[0].toFixed(3)}; the road surface must sit on local y=0`);
+  /* the road surface has to sit on local y = 0; a slab may hang below it as
+     thickness, so this is measured on the road materials only */
+  const roadSurfaceY = roadPts.length ? Math.min.apply(null, roadPts.map(p => Math.abs(p[1]))) : null;
+  if (roadSurfaceY === null) errors.push(`${seg.id}: no road-material vertices to place on y=0`);
+  else if (roadSurfaceY > TOL_SURF) errors.push(`${seg.id}: the nearest road-material vertex to y=0 is at ${roadSurfaceY.toFixed(3)}; the road surface must sit on local y=0`);
+  if (bbox.y[0] < -0.6) warnings.push(`${seg.id}: geometry hangs ${Math.abs(bbox.y[0]).toFixed(2)} m below the road surface (slab thickness, worth a look)`);
 
   /* entry and exit cross sections, measured in the segment's own frame: on the
      z axis for a straight, on the arc for an arc. An arc's z extent is the
@@ -154,7 +196,7 @@ function checkSegment(seg, dir) {
   } else warnings.push(`${seg.id}: no road-surface vertices within ${TOL_END} m of the exit plane, so the exit seam is unverified`);
 
   // cost
-  const prims = (g.json.meshes || []).reduce((a, m) => a + (m.primitives || []).length, 0);
+  const primCount = (g.json.meshes || []).reduce((a, m) => a + (m.primitives || []).length, 0);
   let tris = 0;
   for (const m of g.json.meshes || []) for (const p of m.primitives || []) {
     if (p.indices !== undefined) {
@@ -167,9 +209,9 @@ function checkSegment(seg, dir) {
   }
   const textures = ((g.json.images || []).length) || 0;
   const bytes = fs.statSync(file).size;
-  if (prims > BUDGET_PRIMS) warnings.push(`${seg.id}: ${prims} primitives, over the ${BUDGET_PRIMS} per-segment budget (merge by material before delivery)`);
+  if (primCount > BUDGET_PRIMS) warnings.push(`${seg.id}: ${primCount} primitives, over the ${BUDGET_PRIMS} per-segment budget (merge by material before delivery)`);
   if (textures > 4) warnings.push(`${seg.id}: ${textures} textures, over the 4 per segment the budget allows`);
-  return { errors, warnings, cost: { id: seg.id, prims, tris: Math.round(tris), textures, bytes },
+  return { errors, warnings, cost: { id: seg.id, prims: primCount, tris: Math.round(tris), textures, bytes },
     ends: { entrySpan: entry.length ? +halfSpan(entry).toFixed(3) : null,
             exitSpan: exit.length ? +halfSpan(exit).toFixed(3) : null } };
 }
@@ -241,16 +283,20 @@ function selfTest() {
   const tmp = '/tmp/check-segments-selftest';
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(tmp, { recursive: true });
-  const table = { segments: [
-    { id: 'good', len: 40, wIn: 14, wOut: 14 },
-    { id: 'narrow', len: 40, wIn: 9, wOut: 9 }
-  ] };
-  fs.writeFileSync(path.join(tmp, 'good.glb'), makeGLB(7, 40));
-  fs.writeFileSync(path.join(tmp, 'narrow.glb'), makeGLB(5, 40));   // 10 m, table says 9... within 0.05? 5 vs 4.5: passes span, so break length instead
-  fs.writeFileSync(path.join(tmp, 'narrow.glb'), makeGLB(5, 30));
+  const { buildSegmentGLB } = require('./make-test-mesh.js');
+  const pav = { left: { wIn: 2.85, wOut: 2.85, h: 0.15, profile: 'pav-A' }, right: { wIn: 2.85, wOut: 2.85, h: 0.15, profile: 'pav-A' } };
+  const straight = (id, z, wIn, wOut, len) => ({ id, kind: 'street', type: 'straight', len, wIn, wOut, yIn: 0, yOut: 0,
+    start: { x: 0, y: 0, z }, dirIn: 0, dirOut: 0, surface: 'asphalt-A', pavement: pav });
+  const table = { segments: [straight('good', 0, 14, 14, 40), straight('narrow', -40, 14, 9, 40), straight('short', -80, 9, 9, 40)] };
+  fs.writeFileSync(path.join(tmp, 'good.glb'), buildSegmentGLB(table.segments[0]));
+  // seeded fault 1: 14 m wide where the table says 9, so the joint cannot match
+  fs.writeFileSync(path.join(tmp, 'narrow.glb'), buildSegmentGLB(straight('narrow', -40, 14, 14, 40)));
+  // seeded fault 2: 30 m of geometry against a 40 m segment
+  fs.writeFileSync(path.join(tmp, 'short.glb'), buildSegmentGLB(straight('short', -80, 9, 9, 30)));
   const res = checkAll(table, tmp);
-  const pass = res.errors.some(e => /narrow: geometry ends/.test(e)) &&
-               res.joints.length === 1 && res.joints[0].verdict === 'FAIL';
+  const pass = res.errors.some(e => /short: geometry ends/.test(e)) &&
+               res.errors.some(e => /narrow exit mesh 7 vs table 4\.5/.test(e)) &&
+               res.joints.some(j => j.verdict === 'FAIL');
   console.log(JSON.stringify({ selfTest: pass ? 'PASS' : 'FAIL', errors: res.errors, warnings: res.warnings, costs: res.costs }, null, 1));
   process.exit(pass ? 0 : 1);
 }

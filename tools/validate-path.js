@@ -235,11 +235,21 @@ function validate(path, anchors, profiles) {
         const bt = `${at} anchor[${j}] ${an.name || '(no name)'}`;
         if (!an.name) E(`${bt}: missing name`);
         if (!(an.s >= 0 && an.s <= s.len)) E(`${bt}: s=${an.s} outside 0..${s.len}`);
-        const halfRoad = Math.min(s.wIn, s.wOut) / 2;
-        const pav = s.pavement && s.pavement !== 'none';
-        const pv = pav ? Math.min(s.pavement.left ? s.pavement.left.wIn : 0, s.pavement.left ? s.pavement.left.wOut : 0) : 0;
-        const edge = halfRoad + pv + 0.5;
-        if (Math.abs(an.u) > edge) E(`${bt}: u=${an.u} is outside the segment's ${edge.toFixed(2)} m half-width`);
+        /* the width at this anchor's own s, not at the entry: on a segment that
+           widens, a u that is legal at the entry is in the middle of the road
+           by the exit */
+        const kk = s.len ? an.s / s.len : 0;
+        const wAt = s.wIn + (s.wOut - s.wIn) * kk;
+        const half = wAt / 2;
+        const pavd = s.pavement && s.pavement !== 'none' ? s.pavement.left : null;
+        const pw = pavd ? pavd.wIn + (pavd.wOut - pavd.wIn) * kk : 0;
+        if (pavd) {
+          if (Math.abs(an.u) < half - 0.05 || Math.abs(an.u) > half + pw + 0.05) {
+            E(`${bt}: u=${an.u} is not on the pavement at s=${an.s}: the road edge there is ${half.toFixed(2)} and the pavement runs to ${(half + pw).toFixed(2)}`);
+          }
+        } else if (Math.abs(an.u) > half + 0.6) {
+          E(`${bt}: u=${an.u} is outside the segment at s=${an.s} (half-width ${half.toFixed(2)})`);
+        }
         if (!isFinite(an.y)) E(`${bt}: y is not a number`);
       });
       if (a.hazardWindow) {
@@ -260,23 +270,22 @@ function validate(path, anchors, profiles) {
         }
       }
       if (a.walkBand && s.pavement && s.pavement !== 'none') {
-        /* the band belongs to this segment's own pavement at its NARROWEST
-           point, not to whatever the reference path used: a hazard at the old
-           band's edge stands inside a wall on a segment that narrowed */
-        const edge = Math.min(s.wIn, s.wOut) / 2;
+        /* The band is expressed against the road edge, not as a fixed u, so it
+           follows the width along the segment: u runs from w(s)/2 + fromEdge to
+           w(s)/2 + width. A fixed u on a segment that widens leaves a
+           pedestrian standing in the middle of the road by the exit. */
         ['left', 'right'].forEach(side => {
           const b = a.walkBand[side];
           if (!b) { W(`${at}: no walkBand.${side}`); return; }
-          const sign = side === 'left' ? -1 : 1;
+          if (b.uMin !== undefined || b.uMax !== undefined) {
+            E(`${at}: walkBand.${side} uses fixed u bounds; express it as {fromEdge, width} so it follows the segment's width`);
+            return;
+          }
           const pav = s.pavement[side];
           const pw = pav ? Math.min(pav.wIn, pav.wOut) : 0;
-          const wantMin = sign * (edge + 0.1), wantMax = sign * (edge + pw);
-          if (Math.sign(b.uMin) !== sign || Math.sign(b.uMax) !== sign) E(`${at}: walkBand.${side} crosses the centreline`);
-          if (!(b.uMin < b.uMax)) E(`${at}: walkBand.${side} is inside out (uMin is the nearer bound on the left, uMax on the right)`);
-          const near = Math.min(Math.abs(b.uMin), Math.abs(b.uMax));
-          const far = Math.max(Math.abs(b.uMin), Math.abs(b.uMax));
-          if (Math.abs(near - Math.abs(wantMin)) > 0.05) E(`${at}: walkBand.${side} kerb edge is at |u|=${near.toFixed(2)} but this segment's kerb is at |u|=${Math.abs(wantMin).toFixed(2)} (half-width ${edge.toFixed(2)} at its narrowest)`);
-          if (Math.abs(far - Math.abs(wantMax)) > 0.05) E(`${at}: walkBand.${side} outer edge is at |u|=${far.toFixed(2)} but this segment's pavement ends at |u|=${Math.abs(wantMax).toFixed(2)}`);
+          if (!(b.fromEdge >= 0 && b.fromEdge <= 0.5)) E(`${at}: walkBand.${side}.fromEdge ${b.fromEdge} must be 0 to 0.5 m`);
+          if (!(b.width > 0)) E(`${at}: walkBand.${side}.width must be positive`);
+          if (Math.abs(b.width - pw) > 0.05) E(`${at}: walkBand.${side}.width ${b.width} does not match this segment's pavement width ${pw}`);
         });
       }
     });

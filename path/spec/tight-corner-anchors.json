@@ -1,0 +1,176 @@
+{
+ "segments": [
+  {
+   "seg": "t01",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 12,
+     "u": -6.2,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 28,
+     "u": 6.2,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 20,
+     "u": -3.5,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "fromEdge": 0.1,
+     "width": 2.85,
+     "y": 0.15
+    },
+    "right": {
+     "fromEdge": 0.1,
+     "width": 2.85,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    38
+   ]
+  },
+  {
+   "seg": "t02",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 4.7124,
+     "u": -6.2,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 10.9956,
+     "u": 6.2,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 7.854,
+     "u": -3.5,
+     "y": 0
+    },
+    {
+     "name": "corner-inner",
+     "kind": "edge",
+     "s": 7.854,
+     "u": 3.5,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "fromEdge": 0.1,
+     "width": 2.85,
+     "y": 0.15
+    },
+    "right": {
+     "fromEdge": 0.1,
+     "width": 2.85,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    13.708
+   ]
+  },
+  {
+   "seg": "t03",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 12,
+     "u": -6.2,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 28,
+     "u": 6.2,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 20,
+     "u": -3.5,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "fromEdge": 0.1,
+     "width": 2.85,
+     "y": 0.15
+    },
+    "right": {
+     "fromEdge": 0.1,
+     "width": 2.85,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    38
+   ]
+  }
+ ]
+}

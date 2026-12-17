@@ -1,5 +1,5 @@
 {
- "contract": "PATH-CONTRACT v2",
+ "contract": "PATH-CONTRACT v3",
  "role": "fragment",
  "origin": {
   "x": 0,
@@ -7,7 +7,7 @@
   "z": 0
  },
  "units": "metres",
- "totalLen": 340.8407,
+ "totalLen": 318.8496,
  "segments": [
   {
    "id": "s01",
@@ -23,8 +23,8 @@
    "dirOut": 0,
    "r": 0,
    "arcDir": 0,
-   "wIn": 14,
-   "wOut": 14,
+   "wIn": 9.6,
+   "wOut": 9.6,
    "yIn": 0,
    "yOut": 0,
    "surface": "asphalt-A",
@@ -59,7 +59,7 @@
    "id": "s02",
    "kind": "lane",
    "type": "arc",
-   "len": 40.8407,
+   "len": 18.8496,
    "start": {
     "x": 0,
     "y": 0,
@@ -67,10 +67,10 @@
    },
    "dirIn": 0,
    "dirOut": 1.5708,
-   "r": 26,
+   "r": 12,
    "arcDir": 1,
-   "wIn": 14,
-   "wOut": 9,
+   "wIn": 9.6,
+   "wOut": 7,
    "yIn": 0,
    "yOut": 0,
    "surface": "asphalt-A",
@@ -96,9 +96,9 @@
    "step": null,
    "stairs": null,
    "end": {
-    "x": 26,
+    "x": 12,
     "y": 0,
-    "z": -176
+    "z": -162
    }
   },
   {
@@ -107,16 +107,16 @@
    "type": "straight",
    "len": 90,
    "start": {
-    "x": 26,
+    "x": 12,
     "y": 0,
-    "z": -176
+    "z": -162
    },
    "dirIn": 1.5708,
    "dirOut": 1.5708,
    "r": 0,
    "arcDir": 0,
-   "wIn": 9,
-   "wOut": 13,
+   "wIn": 7,
+   "wOut": 10.5,
    "yIn": 0,
    "yOut": 0,
    "surface": "asphalt-A",
@@ -141,11 +141,11 @@
    "drop": null,
    "step": null,
    "stairs": null,
-   "note": "widens progressively 9.0 to 13.0 along the whole 90 m; same dress as the exit of the turn",
+   "note": "widens progressively 7.0 to 10.5 along the whole 90 m",
    "end": {
-    "x": 116,
+    "x": 102,
     "y": 0,
-    "z": -175.9997
+    "z": -161.9997
    }
   },
   {
@@ -154,16 +154,16 @@
    "type": "straight",
    "len": 60,
    "start": {
-    "x": 116,
+    "x": 102,
     "y": 0,
-    "z": -175.9997
+    "z": -161.9997
    },
    "dirIn": 1.5708,
    "dirOut": 1.5708,
    "r": 0,
    "arcDir": 0,
-   "wIn": 13,
-   "wOut": 7,
+   "wIn": 10.5,
+   "wOut": 6.4,
    "yIn": 0,
    "yOut": 0.15,
    "surface": "floor-A",
@@ -178,13 +178,12 @@
     "rise": 0.15
    },
    "stairs": null,
-   "note": "the opening is the FULL 13 m road width at the entry: no jambs, no door frame inside the lane band (lanes at -2.35, 0, +2.35). Open shopfront, not a doorway. Floor 0.15 m above the street datum, the step declared inside the first 1.5 m. Clearance 7.0 m and a portal that tall for the first 8 m.",
+   "note": "opening is the FULL 10.5 m road width at the entry: no jambs inside the lane band. Floor 0.15 m above datum, riser face at s=1.5, ceiling and portal top at y=7.15. Shopfront returns either side, entrance bay 1.15 m proud of the 6.0 m street buildings.",
    "end": {
-    "x": 176,
+    "x": 162,
     "y": 0.15,
-    "z": -175.9995
+    "z": -161.9995
    }
   }
- ],
- "note": "s01-s04 of the next delivery: the turn exit, the widening, and the shop entry and interior"
+ ]
 }

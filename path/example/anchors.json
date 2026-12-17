@@ -40,13 +40,13 @@
    ],
    "walkBand": {
     "left": {
-     "uMin": -9.85,
-     "uMax": -7.1,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     },
     "right": {
-     "uMin": 7.1,
-     "uMax": 9.85,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     }
    },
@@ -62,7 +62,7 @@
      "name": "shopfront-a",
      "kind": "facade",
      "s": 12.2522,
-     "u": -7.2,
+     "u": -8.95,
      "y": 0.15,
      "facing": "left"
     },
@@ -70,7 +70,7 @@
      "name": "shopfront-b",
      "kind": "facade",
      "s": 28.5885,
-     "u": 7.2,
+     "u": 7.95,
      "y": 0.15,
      "facing": "right"
     },
@@ -78,7 +78,14 @@
      "name": "kerb-gap",
      "kind": "access",
      "s": 20.4204,
-     "u": -4.5,
+     "u": -5.75,
+     "y": 0
+    },
+    {
+     "name": "corner-inner",
+     "kind": "edge",
+     "s": 20.4204,
+     "u": 5.75,
      "y": 0
     }
    ],
@@ -95,13 +102,13 @@
    ],
    "walkBand": {
     "left": {
-     "uMin": -7.35,
-     "uMax": -4.6,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     },
     "right": {
-     "uMin": 4.6,
-     "uMax": 7.35,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     }
    },
@@ -117,7 +124,7 @@
      "name": "shopfront-a",
      "kind": "facade",
      "s": 39,
-     "u": -5.55,
+     "u": -6.25,
      "y": 0.15,
      "facing": "left"
     },
@@ -125,7 +132,7 @@
      "name": "shopfront-b",
      "kind": "facade",
      "s": 91,
-     "u": 5.55,
+     "u": 5.85,
      "y": 0.15,
      "facing": "right"
     },
@@ -133,7 +140,7 @@
      "name": "kerb-gap",
      "kind": "access",
      "s": 65,
-     "u": -3.5,
+     "u": -4,
      "y": 0
     }
    ],
@@ -150,13 +157,13 @@
    ],
    "walkBand": {
     "left": {
-     "uMin": -5.7,
-     "uMax": -3.6,
+     "fromEdge": 0.1,
+     "width": 2.2,
      "y": 0.15
     },
     "right": {
-     "uMin": 3.6,
-     "uMax": 5.7,
+     "fromEdge": 0.1,
+     "width": 2.2,
      "y": 0.15
     }
    },
@@ -172,7 +179,7 @@
      "name": "shopfront-a",
      "kind": "facade",
      "s": 12,
-     "u": -6.2,
+     "u": -7.1,
      "y": 0.15,
      "facing": "left"
     },
@@ -180,7 +187,7 @@
      "name": "shopfront-b",
      "kind": "facade",
      "s": 28,
-     "u": 6.2,
+     "u": 8.3,
      "y": 0.15,
      "facing": "right"
     },
@@ -188,7 +195,7 @@
      "name": "kerb-gap",
      "kind": "access",
      "s": 20,
-     "u": -3.5,
+     "u": -5,
      "y": 0
     }
    ],
@@ -205,13 +212,13 @@
    ],
    "walkBand": {
     "left": {
-     "uMin": -6.35,
-     "uMax": -3.6,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     },
     "right": {
-     "uMin": 3.6,
-     "uMax": 6.35,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     }
    },
@@ -227,7 +234,7 @@
      "name": "counter",
      "kind": "prop",
      "s": 25.2,
-     "u": -2.6,
+     "u": -4.5,
      "y": 0.15,
      "facing": "left"
     },
@@ -235,7 +242,7 @@
      "name": "shelves",
      "kind": "prop",
      "s": 36.4,
-     "u": 2.6,
+     "u": 4.5,
      "y": 0.15,
      "facing": "right"
     },
@@ -345,7 +352,7 @@
      "name": "landing",
      "kind": "edge",
      "s": 8,
-     "u": 4.5,
+     "u": 5,
      "y": 2
     }
    ],
@@ -461,7 +468,7 @@
      "name": "stair-lip",
      "kind": "edge",
      "s": 0,
-     "u": -4.5,
+     "u": -5,
      "y": 0
     },
     {
@@ -525,7 +532,7 @@
      "name": "shopfront-a",
      "kind": "facade",
      "s": 18,
-     "u": -7.2,
+     "u": -7.8,
      "y": 0.15,
      "facing": "left"
     },
@@ -533,7 +540,7 @@
      "name": "shopfront-b",
      "kind": "facade",
      "s": 42,
-     "u": 7.2,
+     "u": 8.6,
      "y": 0.15,
      "facing": "right"
     },
@@ -541,7 +548,7 @@
      "name": "kerb-gap",
      "kind": "access",
      "s": 30,
-     "u": -4.5,
+     "u": -5.5,
      "y": 0
     }
    ],
@@ -558,13 +565,13 @@
    ],
    "walkBand": {
     "left": {
-     "uMin": -7.35,
-     "uMax": -4.6,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     },
     "right": {
-     "uMin": 4.6,
-     "uMax": 7.35,
+     "fromEdge": 0.1,
+     "width": 2.85,
      "y": 0.15
     }
    },
