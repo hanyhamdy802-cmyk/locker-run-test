@@ -1770,7 +1770,11 @@ function buildWorld(){
       if(p.hgt<13.5){
         _rm.makeScale(0,0,0);dishMesh.setMatrixAt(i,_rm);
       }else{
-        _re.set(-0.78,0,p.sgn*0.42);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
+        /* tilt the face toward the street, not away from it: pointed the other
+           way the chase camera only ever saw the back of the dish, which is a
+           smooth pale oval again. Facing the street, the concave face, its
+           shaded side and the feed arm are all on screen. */
+        _re.set(0.62,0,p.sgn*0.50);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
         _rp.set(-p.sgn*0.30,p.hgt+1.78,4.6).applyQuaternion(_rq).add(p.grp.position);
         _rs.set(1,1,1);
         _rm.compose(_rp,_rq2,_rs);dishMesh.setMatrixAt(i,_rm);
