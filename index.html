@@ -2185,30 +2185,12 @@ function buildWorld(){
     }
   }
 
-  /* --- segmented curb stones, some tilted or missing (broken sidewalk) --- */
-  var curbTopTex=curbTex.clone();curbTopTex.needsUpdate=true;
-  curbTopTex.wrapS=curbTopTex.wrapT=THREE.RepeatWrapping;
-  var curbTopMat=new THREE.MeshStandardMaterial({map:curbTopTex,roughness:0.6,metalness:0.05,envMapIntensity:0.6});
-  var curbGeo=new THREE.BoxGeometry(0.32,0.27,8.85);
-  for(var cs=-1;cs<=1;cs+=2){
-    for(var ci=0;ci<15;ci++){
-      var curb=new THREE.Mesh(curbGeo,curbTopMat);
-      curb.position.set(cs*5.32,0.135,14-ci*9);
-      worldGroup.add(curb);
-      (function(mesh,sd){
-        var entry={obj:mesh,total:135,reset:function(){
-          var r=rng();
-          entry.broken=r<=0.07;
-          mesh.rotation.z=r<0.2?(rng()-0.5)*0.16:0;
-          mesh.rotation.x=r<0.2?(rng()-0.5)*0.08:0;
-          mesh.position.x=sd*5.32+(r<0.2?(rng()-0.5)*0.14:0);
-          entry.baseX=mesh.position.x;
-          mesh.position.y=0.135-(r<0.2?rng()*0.05:0);
-        }};
-        entry.reset();scrollers.push(entry);
-      })(curb,cs);
-    }
-  }
+  /* The kerb is the one the road pass stands at the road edge (buildKerb):
+   0.36 m of stone, 0.15 m proud, with a gutter channel at its foot. The
+   segmented curb stones that used to run here sat 0.4 m further in on the
+   pavement, so the street carried two stone lines side by side and read as a
+   kerb drawn twice. Removed rather than moved: a second stone line at any
+   offset is still a second kerb. */
 
   /* --- ornate street lamps with wet reflections --- */
   for(var li=0;li<10;li++){
@@ -4707,25 +4689,41 @@ function update(dt){
     pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
   cullEdgePeople(pfCam);
 }
-/* A painted figure cut by the frame edge reads as a card, and a faded one
-   reads as a broken render, so a pedestrian is drawn whole or not at all. This
-   runs after the camera is placed, in the street's own frame, and drops the
-   whole holder - figure, fake shadow and reflection together - on the frame
-   where the body it would paint would reach the edge of the picture. Its path,
-   its size and its opacity are never touched, so it is either solid or absent.
-   The limit is the camera's real horizontal half angle, so a wide desktop
-   window keeps them in shot longer than a phone does. */
+/* A pedestrian is drawn for as long as any part of its painted quad is inside
+   the picture, and dropped only on the frame where the whole quad has left it.
+   The test projects the quad's own two side edges through the live camera and
+   compares them with the frame, so it follows the real silhouette - including
+   the quad's yaw on a bend - instead of a fraction of the field of view. Nothing
+   is taken away while the player can see it: a figure slides out of shot and is
+   dropped when there is nothing left to see. The whole holder goes - figure,
+   fake shadow and reflection together - and its path, its size and its opacity
+   are never touched. */
+var _cvEdge=new THREE.Vector3(), _camFwd=new THREE.Vector3();
 function cullEdgePeople(pfCam){
-  var limit=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect)*0.94;
+  camera.updateMatrixWorld();
+  _camFwd.set(0,0,-1).applyQuaternion(camera.quaternion);
   var ch2=Math.cos(pfCam.h), sh3=Math.sin(pfCam.h);
-  var ax=camera.position.x-pfCam.x, az=camera.position.z-pfCam.z;
-  var cx=ch2*ax-sh3*az, cz=sh3*ax+ch2*az;
   scrollers.forEach(function(s){
     if(!s.isPerson||!s.prop)return;
     var hw=(s.prop.userData.w*Math.abs(s.prop.scale.x))*0.5;
-    var dep=Math.max(0.25,cz-s.obj.position.z);
-    var ang=Math.atan2(Math.abs(s.obj.position.x-cx),dep)+Math.atan2(hw,dep);
-    if(ang>=limit)s.obj.visible=false;
+    var r=s.obj.rotation.y||0, cr=Math.cos(r), sr=Math.sin(r);
+    var lx=s.obj.position.x, lz=s.obj.position.z;
+    /* the quad's two side edges, in the street's own frame, then in the world */
+    var a1x=lx+hw*cr, a1z=lz-hw*sr, a2x=lx-hw*cr, a2z=lz+hw*sr;
+    var w1x=pfCam.x+a1x*ch2-a1z*sh3, w1z=pfCam.z+a1x*sh3+a1z*ch2;
+    var w2x=pfCam.x+a2x*ch2-a2z*sh3, w2z=pfCam.z+a2x*sh3+a2z*ch2;
+    var d1=(w1x-camera.position.x)*_camFwd.x+(w1z-camera.position.z)*_camFwd.z;
+    var d2=(w2x-camera.position.x)*_camFwd.x+(w2z-camera.position.z)*_camFwd.z;
+    if(d1<=0.3&&d2<=0.3){s.obj.visible=false;return;}   /* behind the lens */
+    /* all four corners of the quad: with the lens pitched, a tall figure's
+       head and feet do not sit at the same screen x */
+    var hgt=s.prop.userData.h*s.prop.scale.y;
+    var lo=1e9, hi=-1e9, nx;
+    nx=_cvEdge.set(w1x,0.02,w1z).project(camera).x; if(nx<lo)lo=nx; if(nx>hi)hi=nx;
+    nx=_cvEdge.set(w1x,hgt,w1z).project(camera).x;  if(nx<lo)lo=nx; if(nx>hi)hi=nx;
+    nx=_cvEdge.set(w2x,0.02,w2z).project(camera).x; if(nx<lo)lo=nx; if(nx>hi)hi=nx;
+    nx=_cvEdge.set(w2x,hgt,w2z).project(camera).x;  if(nx<lo)lo=nx; if(nx>hi)hi=nx;
+    if(hi<=-1||lo>=1)s.obj.visible=false;               /* whole quad outside */
   });
 }
 function frame(){
