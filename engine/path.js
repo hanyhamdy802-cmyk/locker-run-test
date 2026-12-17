@@ -290,7 +290,15 @@
       metal: new THREE.MeshStandardMaterial({ color: 0x8f9298, roughness: 0.5, metalness: 0.5 }),
       lamp: new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffc76a, emissiveIntensity: 0.9, roughness: 0.6 }),
       below: new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide }),
-      line: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide })
+      line: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide }),
+      /* the shop's own language, so the stairs, the room and the roof are the
+         same building as the street below: cream plaster, warm floor, and the
+         navy and gold the brand already uses on the runner and the HUD */
+      cream: new THREE.MeshStandardMaterial({ color: 0xe4d8bf, roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide }),
+      navy: new THREE.MeshStandardMaterial({ color: 0x1b2a4a, roughness: 0.66, metalness: 0.12, side: THREE.DoubleSide }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.34, metalness: 0.72, envMapIntensity: 1.1, side: THREE.DoubleSide }),
+      pit: new THREE.MeshStandardMaterial({ color: 0x11131a, roughness: 0.99, metalness: 0.0, side: THREE.DoubleSide }),
+      plant: new THREE.MeshStandardMaterial({ color: 0x565c63, roughness: 0.82, metalness: 0.22, side: THREE.DoubleSide })
     };
     return MATS;
   }
@@ -415,7 +423,7 @@
       var cdx = cp1.x - cp0.x, cdz = cp1.z - cp0.z;
       walls.box(cmx, f0.y + cl + 0.2, cmz, f0.w + 0.8, 0.4, Math.hypot(cdx, cdz) + 0.05, Math.atan2(-cdz, cdx) + Math.PI / 2);
     }
-    addMesh(grp, walls, M.concrete, 'walls', [1, 1]);
+    addMesh(grp, walls, M.cream, 'walls', [1, 1]);
     // portals: jambs and a lintel tall enough for the camera to pass under
     var port = new Batch();
     [0, seg.len].forEach(function (t) {
@@ -432,7 +440,7 @@
     port.box(cp.x, pf.y + 0.55, cp.z, 1.6, 1.1, 3.2, -pf.h);
     var sp = point(seg.s0 + seg.len * 0.68, pf.w / 2 - 0.7);
     port.box(sp.x, pf.y + 1.3, sp.z, 0.5, 2.6, 3.4, -pf.h);
-    addMesh(grp, port, M.dark, 'portal', [1, 1]);
+    addMesh(grp, port, M.navy, 'portal', [1, 1]);
   }
 
   /* stairs: real steps, side walls, a ceiling. The runner's ground is the
@@ -450,7 +458,16 @@
       var yBot = yTop - (down ? rise : rise) - SLAB;
       steps.box(p.x, (yTop + yBot) / 2, p.z, f.w, yTop - yBot, seg.len / n + 0.02, -f.h);
     }
-    addMesh(grp, steps, M.concrete, 'steps', [1, 1]);
+    addMesh(grp, steps, M.floor, 'steps', [1, 1]);
+    /* a navy nosing on every tread: at speed the step edges are what make a
+       staircase read as steps instead of a slope */
+    var nose = new Batch();
+    for (var q = 0; q < n; q++) {
+      var tq = q * (seg.len / n) + 0.04;
+      var fq = frame(seg.s0 + tq), pq = point(seg.s0 + tq, 0);
+      nose.box(pq.x, elevAt(seg, tq) + 0.006, pq.z, fq.w - 0.12, 0.03, 0.12, -fq.h);
+    }
+    addMesh(grp, nose, M.navy, 'nosing', [1, 1]);
     var cl = seg.clearance || CLEAR;
     var n2 = Math.max(2, Math.ceil(seg.len / 2));
     for (var j = 0; j < n2; j++) {
@@ -466,13 +483,13 @@
       walls.box((c0.x + c1.x) / 2, f0.y + cl + 0.2, (c0.z + c1.z) / 2, f0.w + 0.8, 0.4,
         Math.hypot(c1.x - c0.x, c1.z - c0.z) + 0.05, Math.atan2(-(c1.z - c0.z), c1.x - c0.x) + Math.PI / 2);
     }
-    addMesh(grp, walls, M.concrete, 'stairwell', [1, 1]);
+    addMesh(grp, walls, M.cream, 'stairwell', [1, 1]);
   }
 
   /* roof: the deck with a real thickness, split around the gap, a step down at
      the drop, parapets with a top face, and clutter that shows the height */
   function buildRoof(grp, seg, M) {
-    var slabs = new Batch(), trim = new Batch();
+    var slabs = new Batch(), trim = new Batch(), caps = new Batch(), gold = new Batch(), pit = new Batch();
     var ranges = [];
     if (seg.gap) ranges.push([0, seg.gap.sStart], [seg.gap.sEnd, seg.len]);
     else ranges.push([0, seg.len]);
@@ -485,33 +502,76 @@
       slabs.idx = slabs.idx.concat(b.idx.map(function (v) { return v + slabs.n; }));
       slabs.n += b.n;
     });
-    // the drop: a vertical face where the deck steps down
+    /* A hole has to read as a hole at the chase angle, not only in a raycast.
+       Three things make it read: the shaft itself is near black, both edges
+       carry a face looking into it so the far wall of the hole is visible from
+       the approach, and the near edge has a gold lip standing proud of the deck
+       with a dark shadow line under it. A hazard band three metres before it
+       says edge before the runner gets there. The drop gets the same lip and
+       band for the same reason. */
+    var DEPTH = 2.6;
+    function edgeFace(t) {
+      var f = frame(seg.s0 + t), p = point(seg.s0 + t, 0);
+      pit.box(p.x, f.y - DEPTH / 2, p.z, f.w + 0.02, DEPTH, 0.14, -f.h);
+      return { f: f, p: p };
+    }
+    if (seg.gap) {
+      var a = edgeFace(seg.gap.sStart), b2 = edgeFace(seg.gap.sEnd);
+      pit.box((a.p.x + b2.p.x) / 2, a.f.y - DEPTH, (a.p.z + b2.p.z) / 2, a.f.w,
+        0.14, seg.gap.sEnd - seg.gap.sStart, -a.f.h);
+      var lipA = point(seg.s0 + Math.max(0, seg.gap.sStart - 0.4), 0);
+      gold.box(lipA.x, lipA.y + 0.07, lipA.z, a.f.w, 0.14, 0.8, -a.f.h);
+      var lipB = point(seg.s0 + Math.min(seg.len, seg.gap.sEnd + 0.4), 0);
+      gold.box(lipB.x, lipB.y + 0.07, lipB.z, b2.f.w, 0.14, 0.8, -b2.f.h);
+      var hb = point(seg.s0 + Math.max(0, seg.gap.sStart - 3.2), 0);
+      gold.box(hb.x, hb.y + 0.035, hb.z, a.f.w, 0.07, 0.5, -a.f.h);
+      var hb2 = point(seg.s0 + Math.max(0, seg.gap.sStart - 3.9), 0);
+      caps.box(hb2.x, hb2.y + 0.03, hb2.z, a.f.w, 0.06, 0.18, -a.f.h);
+    }
     if (seg.drop) {
       var fd = frame(seg.s0 + seg.drop.s), pd = point(seg.s0 + seg.drop.s, 0);
-      trim.box(pd.x, fd.y - seg.drop.height / 2, pd.z, fd.w, seg.drop.height, 0.35, -fd.h);
+      pit.box(pd.x, fd.y - seg.drop.height / 2, pd.z, fd.w + 0.02, seg.drop.height, 0.16, -fd.h);
+      var dl = point(seg.s0 + Math.max(0, seg.drop.s - 0.4), 0);
+      gold.box(dl.x, dl.y + 0.07, dl.z, fd.w, 0.14, 0.8, -fd.h);
+      var dh = point(seg.s0 + Math.max(0, seg.drop.s - 3.2), 0);
+      gold.box(dh.x, dh.y + 0.035, dh.z, fd.w, 0.07, 0.5, -fd.h);
     }
     addMesh(grp, slabs, M.roof, 'deck', [0.18, 0.18]);
-    // parapets: two walls with a top face, so the drop beside the runner reads
+    /* parapets: a cream body with a navy cap, so the roof edge is a line the
+       eye can follow at speed instead of a grey wall against a grey deck */
     var n = Math.max(2, Math.ceil(seg.len / 3));
     for (var i = 0; i < n; i++) {
       var t0 = i * seg.len / n, t1 = (i + 1) * seg.len / n;
       var f0 = frame(seg.s0 + t0), f1 = frame(seg.s0 + t1);
       for (var s2 = -1; s2 <= 1; s2 += 2) {
         var p0 = point(seg.s0 + t0, s2 * (f0.w / 2 - 0.15)), p1 = point(seg.s0 + t1, s2 * (f1.w / 2 - 0.15));
-        trim.box((p0.x + p1.x) / 2, f0.y + 0.45, (p0.z + p1.z) / 2, 0.3, 0.9,
-          Math.hypot(p1.x - p0.x, p1.z - p0.z) + 0.05, Math.atan2(-(p1.z - p0.z), p1.x - p0.x) + Math.PI / 2);
+        var mx = (p0.x + p1.x) / 2, mz = (p0.z + p1.z) / 2;
+        var dl2 = Math.hypot(p1.x - p0.x, p1.z - p0.z) + 0.05;
+        var rot = Math.atan2(-(p1.z - p0.z), p1.x - p0.x) + Math.PI / 2;
+        trim.box(mx, f0.y + 0.45, mz, 0.3, 0.9, dl2, rot);
+        caps.box(mx, f0.y + 0.94, mz, 0.38, 0.12, dl2, rot);
       }
     }
-    // clutter: water tanks and a stair head, spaced so the roof has landmarks
+    /* rooftop plant rather than white cubes: a body, a navy cap and a duct, in
+       a cluster, so the roof has something that reads as equipment */
     for (var k = 1; k <= 4; k++) {
       var tk = seg.len * (k / 5), fk = frame(seg.s0 + tk);
       if (seg.gap && tk > seg.gap.sStart - 3 && tk < seg.gap.sEnd + 3) continue;
+      if (seg.drop && tk > seg.drop.s - 4) continue;
       var side = k % 2 ? 1 : -1;
-      var pk = point(seg.s0 + tk, side * (fk.w / 2 - 1.4));
-      if (k === 2) trim.box(pk.x, fk.y + 1.5, pk.z, 3.2, 3.0, 3.2, -fk.h);       // stair head
-      else trim.box(pk.x, fk.y + 1.0, pk.z, 1.8, 2.0, 1.8, -fk.h);               // tank
+      var pk = point(seg.s0 + tk, side * (fk.w / 2 - 1.5));
+      var w = k === 2 ? 2.6 : 1.5, h = k === 2 ? 2.4 : 1.4;
+      trim.box(pk.x, fk.y + h / 2, pk.z, w, h, w, -fk.h);
+      caps.box(pk.x, fk.y + h + 0.05, pk.z, w * 0.94, 0.1, w * 0.94, -fk.h);
+      if (k !== 2) {
+        var dq = point(seg.s0 + tk + 1.1, side * (fk.w / 2 - 1.1));
+        caps.box(dq.x, fk.y + 0.55, dq.z, 0.34, 1.1, 0.34, -fk.h);
+      }
     }
-    addMesh(grp, trim, M.concrete, 'rooftrim', [1, 1]);
+    addMesh(grp, trim, M.plant, 'roofplant', [1, 1]);
+    addMesh(grp, caps, M.navy, 'roofcaps', [1, 1]);
+    addMesh(grp, gold, M.gold, 'roofedge', [1, 1]);
+    addMesh(grp, pit, M.pit, 'roofshaft', [1, 1]);
   }
 
   function buildSegment(seg) {
