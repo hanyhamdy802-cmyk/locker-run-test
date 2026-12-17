@@ -317,6 +317,13 @@
       below: new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide }),
       line: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide })
     };
+    /* The interior is lit by the same street light, which blows the stone out to
+       near-white and makes a 7 m room read like a hospital passage. Take the
+       shop's own surfaces down a notch so the floor reads as warm stone. The
+       door, the lit back wall and the wordmark keep their level, so they stay
+       the brightest things in there. */
+    MATS.floor.color.setScalar(0.72);
+    MATS.shopwall.color.setScalar(0.78);
     return MATS;
   }
 
@@ -584,14 +591,17 @@
       skirt.box(mx, sk0.y + 0.09, mz, 0.12, 0.18, Math.hypot(dx, dz), Math.atan2(-dz, dx) + Math.PI / 2);
     });
     addMesh(grp, skirt, M.dark, 'skirting', [1, 1]);
-    var lamps = new Batch();
+    var lamps = new Batch(), lampHous = new Batch();
     var ln = Math.max(2, Math.round(seg.len / 9));
     for (var li = 0; li < ln; li++) {
       var ls = (li + 0.5) * (seg.len / ln), lf = frame(seg.s0 + ls), lpp = point(seg.s0 + ls, 0);
-      lamps.box(lpp.x, lf.y + cl - 0.42, lpp.z, 0.9, 0.14, 0.9, -lf.h);
-      lamps.box(lpp.x, lf.y + cl - 0.72, lpp.z, 0.34, 0.44, 0.34, -lf.h);
+      /* a panel inside a housing, on a stem: without the housing the panel is
+         a white rectangle stuck to the ceiling with no fitting around it */
+      lampHous.box(lpp.x, lf.y + cl - 0.36, lpp.z, 1.06, 0.18, 1.06, -lf.h);
+      lamps.box(lpp.x, lf.y + cl - 0.62, lpp.z, 0.34, 0.36, 0.34, -lf.h);
     }
     addMesh(grp, lamps, M.lamp, 'shoplamps', [1, 1]);
+    addMesh(grp, lampHous, M.dark, 'lamphousings', [1, 1]);
     dressInterior(grp, seg, M);
   }
 
