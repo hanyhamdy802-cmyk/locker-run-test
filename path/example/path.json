@@ -1,12 +1,13 @@
 {
- "contract": "PATH-CONTRACT v1",
+ "contract": "PATH-CONTRACT v2",
+ "role": "reference",
  "origin": {
   "x": 0,
   "y": 0,
   "z": 0
  },
  "units": "metres",
- "totalLen": 570.8407,
+ "totalLen": 662.8407,
  "segments": [
   {
    "id": "s01",
@@ -27,6 +28,7 @@
    "yIn": 0,
    "yOut": 0,
    "surface": "asphalt-A",
+   "dress": "old-quarter",
    "pavement": {
     "left": {
      "wIn": 2.85,
@@ -44,6 +46,7 @@
    "clearance": 0,
    "enclosed": false,
    "gap": null,
+   "drop": null,
    "stairs": null,
    "end": {
     "x": 0,
@@ -70,6 +73,7 @@
    "yIn": 0,
    "yOut": 0,
    "surface": "asphalt-A",
+   "dress": "junction",
    "pavement": {
     "left": {
      "wIn": 2.85,
@@ -87,6 +91,7 @@
    "clearance": 0,
    "enclosed": false,
    "gap": null,
+   "drop": null,
    "stairs": null,
    "end": {
     "x": 26,
@@ -113,6 +118,7 @@
    "yIn": 0,
    "yOut": 0,
    "surface": "asphalt-A",
+   "dress": "side-street",
    "pavement": {
     "left": {
      "wIn": 2.2,
@@ -130,6 +136,7 @@
    "clearance": 0,
    "enclosed": false,
    "gap": null,
+   "drop": null,
    "stairs": null,
    "end": {
     "x": 156,
@@ -156,6 +163,7 @@
    "yIn": 0,
    "yOut": 0,
    "surface": "asphalt-A",
+   "dress": "cafe-kiosk",
    "pavement": {
     "left": {
      "wIn": 2.85,
@@ -173,6 +181,7 @@
    "clearance": 0,
    "enclosed": false,
    "gap": null,
+   "drop": null,
    "stairs": null,
    "end": {
     "x": 196,
@@ -199,10 +208,12 @@
    "yIn": 0,
    "yOut": 0,
    "surface": "floor-A",
+   "dress": "interior-shop",
    "pavement": "none",
    "clearance": 7.2,
    "enclosed": true,
    "gap": null,
+   "drop": null,
    "stairs": null,
    "end": {
     "x": 252,
@@ -229,10 +240,12 @@
    "yIn": 0,
    "yOut": 2,
    "surface": "concrete-A",
+   "dress": "stairwell",
    "pavement": "none",
    "clearance": 0,
    "enclosed": false,
    "gap": null,
+   "drop": null,
    "stairs": {
     "riser": 0.18,
     "tread": 0.72
@@ -262,10 +275,12 @@
    "yIn": 2,
    "yOut": 4,
    "surface": "concrete-A",
+   "dress": "stairwell",
    "pavement": "none",
    "clearance": 0,
    "enclosed": false,
    "gap": null,
+   "drop": null,
    "stairs": {
     "riser": 0.18,
     "tread": 0.72
@@ -295,10 +310,12 @@
    "yIn": 4,
    "yOut": 6,
    "surface": "concrete-A",
+   "dress": "stairwell",
    "pavement": "none",
    "clearance": 0,
    "enclosed": false,
    "gap": null,
+   "drop": null,
    "stairs": {
     "riser": 0.18,
     "tread": 0.72
@@ -328,6 +345,7 @@
    "yIn": 6,
    "yOut": 6,
    "surface": "roofdeck-A",
+   "dress": "rooftops",
    "pavement": "none",
    "clearance": 0,
    "enclosed": false,
@@ -335,11 +353,162 @@
     "sStart": 40,
     "sEnd": 44.5
    },
+   "drop": null,
    "stairs": null,
    "end": {
     "x": 406,
     "y": 6,
     "z": -175.9987
+   }
+  },
+  {
+   "id": "s10",
+   "kind": "roof",
+   "type": "straight",
+   "len": 20,
+   "start": {
+    "x": 406,
+    "y": 6,
+    "z": -175.9987
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 10,
+   "wOut": 10,
+   "yIn": 6,
+   "yOut": 3,
+   "surface": "roofdeck-A",
+   "dress": "rooftops",
+   "pavement": "none",
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": {
+    "s": 10,
+    "height": 3
+   },
+   "stairs": null,
+   "end": {
+    "x": 426,
+    "y": 3,
+    "z": -175.9986
+   }
+  },
+  {
+   "id": "s11",
+   "kind": "stair",
+   "type": "straight",
+   "len": 8,
+   "start": {
+    "x": 426,
+    "y": 3,
+    "z": -175.9986
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 10,
+   "wOut": 9,
+   "yIn": 3,
+   "yOut": 1,
+   "surface": "concrete-A",
+   "dress": "stairwell",
+   "pavement": "none",
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "stairs": {
+    "riser": 0.18,
+    "tread": 0.72
+   },
+   "end": {
+    "x": 434,
+    "y": 1,
+    "z": -175.9986
+   }
+  },
+  {
+   "id": "s12",
+   "kind": "stair",
+   "type": "straight",
+   "len": 4,
+   "start": {
+    "x": 434,
+    "y": 1,
+    "z": -175.9986
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 9,
+   "wOut": 9,
+   "yIn": 1,
+   "yOut": 0,
+   "surface": "concrete-A",
+   "dress": "stairwell",
+   "pavement": "none",
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "stairs": {
+    "riser": 0.18,
+    "tread": 0.72
+   },
+   "end": {
+    "x": 438,
+    "y": 0,
+    "z": -175.9986
+   }
+  },
+  {
+   "id": "s13",
+   "kind": "street",
+   "type": "straight",
+   "len": 60,
+   "start": {
+    "x": 438,
+    "y": 0,
+    "z": -175.9986
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 9,
+   "wOut": 13,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "dress": "station",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "stairs": null,
+   "end": {
+    "x": 498,
+    "y": 0,
+    "z": -175.9984
    }
   }
  ]

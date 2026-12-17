@@ -66,6 +66,7 @@ function validate(path, anchors, profiles) {
     if (!KINDS.includes(s.kind)) E(`${at}: kind "${s.kind}" is not one of ${KINDS.join(', ')}`);
     if (!TYPES.includes(s.type)) E(`${at}: type "${s.type}" is not one of ${TYPES.join(', ')}`);
     if (!(s.len >= 4)) E(`${at}: len ${s.len} is below the 4 m minimum`);
+    if (s.len > 200) E(`${at}: len ${s.len} exceeds the 200 m maximum; split the stretch even if nothing about it changes`);
     ['start', 'end'].forEach(k => {
       const p = s[k];
       if (!p || !isFinite(p.x) || !isFinite(p.y) || !isFinite(p.z)) E(`${at}: ${k} is not a finite {x,y,z}`);
@@ -74,6 +75,7 @@ function validate(path, anchors, profiles) {
       if (!isFinite(s[k])) E(`${at}: ${k} is not a finite number`);
     });
     if (!s.surface) E(`${at}: missing surface key`);
+    if (!s.dress) E(`${at}: missing dress key (the look has to travel with the segment, §5)`);
 
     // §7 engine limits
     if (s.wIn < MIN_W || s.wOut < MIN_W) E(`${at}: width ${s.wIn}→${s.wOut} is below the ${MIN_W} m minimum (outer lanes sit at ±2.35)`);
@@ -103,6 +105,15 @@ function validate(path, anchors, profiles) {
       if (g.sEnd > s.len || g.sStart < 0) E(`${at}: gap lies outside the segment`);
       if (g.sEnd - g.sStart > MAX_GAP + 1e-9) E(`${at}: gap ${(g.sEnd - g.sStart).toFixed(2)} m exceeds the ${MAX_GAP} m jumpable maximum`);
       if (s.kind !== 'roof') E(`${at}: gap is declared on kind "${s.kind}"; gaps belong to roof segments`);
+    }
+    if (s.drop) {
+      const dr = s.drop;
+      if (!['roof', 'lane', 'street'].includes(s.kind)) E(`${at}: a drop is not legal on kind "${s.kind}"`);
+      if (!(dr.s > 0 && dr.s < s.len)) E(`${at}: drop s=${dr.s} is outside the segment`);
+      if (!(dr.height > 0 && dr.height <= 3.5 + 1e-9)) E(`${at}: drop height ${dr.height} m is over the 3.5 m limit`);
+      if (Math.abs(s.yOut - (s.yIn - dr.height)) > TOL_LEN) {
+        E(`${at}: a drop of ${dr.height} m needs yOut = yIn - height = ${(s.yIn - dr.height).toFixed(2)}, the table says ${s.yOut}`);
+      }
     }
     if (s.type === 'arc') {
       if (!(s.r >= 6)) E(`${at}: arc radius ${s.r} is below the 6 m minimum`);
@@ -142,6 +153,29 @@ function validate(path, anchors, profiles) {
     prev = s;
   });
 
+  // §7 / §9: the run as a whole
+  const total = path.segments.reduce((a, s) => a + (s.len || 0), 0);
+  const last = path.segments[path.segments.length - 1];
+  if (last) {
+    if (!['street', 'lane'].includes(last.kind)) E(`last segment ${last.id} is "${last.kind}"; the run has to end on a street or lane at the datum (§7)`);
+    if (Math.abs(last.yOut) > 0.05) E(`last segment ${last.id} ends at y=${last.yOut}; the runner has to arrive back at the datum (§7)`);
+  }
+  if (path.role === 'stage') {
+    if (total < 2000) E(`stage length ${total.toFixed(0)} m is under 2,000 m: that is a slice, not a stage`);
+    else if (total < 2600) E(`stage length ${total.toFixed(0)} m is under the 2,600 m floor (${(0.0937 * total / 60).toFixed(2)} min of play)`);
+    else if (total < 3000 || total > 3400) W(`stage length ${total.toFixed(0)} m is outside the 3,000-3,400 m band that makes the 5:00 cap`);
+    if (path.segments.length < 30) E(`stage has ${path.segments.length} segments; the budget is 45-65, minimum 30`);
+    if (path.segments.length > 90) E(`stage has ${path.segments.length} segments; the budget is 45-65, maximum 90`);
+    let run = 0;
+    path.segments.forEach((s, i) => {
+      const prev = path.segments[i - 1];
+      const changes = !prev || prev.kind !== s.kind || Math.abs(s.dirOut - s.dirIn) >= 20 * Math.PI / 180;
+      run = changes ? s.len : run + s.len;
+      if (run > 180) { E(`${s.id}: ${run.toFixed(0)} m without a change of place; the cadence limit is 180 m (§9)`); run = s.len; }
+    });
+    if (!path.segments.some(s => s.yOut < s.yIn - 1e-6)) W('no descending segment: the route climbs and never comes down (§7)');
+  }
+
   // §6 anchors
   if (anchors && Array.isArray(anchors.segments)) {
     const byId = {};
@@ -161,7 +195,7 @@ function validate(path, anchors, profiles) {
       });
       if (a.hazardWindow) {
         const [h0, h1] = a.hazardWindow;
-        if (!(h1 > h0)) E(`${at}: hazardWindow is empty`);
+        if (!(h1 > h0)) { if (s.len >= 8) E(`${at}: hazardWindow is empty`); }
         if (h0 < 4 - 1e-9) E(`${at}: hazardWindow starts at ${h0}; the first 4 m are reserved for the entry read`);
         if (h1 > s.len + 1e-9) E(`${at}: hazardWindow ends past the segment (${h1} > ${s.len})`);
         if (s.gap) {
@@ -192,6 +226,7 @@ function validate(path, anchors, profiles) {
     const keys = new Set(Object.keys(profiles));
     path.segments.forEach(s => {
       if (s.surface && !keys.has(s.surface)) E(`${s.id}: surface "${s.surface}" is not in profiles.json`);
+      if (s.dress && !keys.has(s.dress)) E(`${s.id}: dress "${s.dress}" is not in profiles.json`);
       if (s.pavement && s.pavement !== 'none') {
         ['left', 'right'].forEach(k => {
           const pr = s.pavement[k] && s.pavement[k].profile;

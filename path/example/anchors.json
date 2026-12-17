@@ -405,6 +405,173 @@
     4,
     34
    ]
+  },
+  {
+   "seg": "s10",
+   "anchors": [
+    {
+     "name": "parapet-l",
+     "kind": "edge",
+     "s": 0,
+     "u": -5,
+     "y": 0
+    },
+    {
+     "name": "parapet-r",
+     "kind": "edge",
+     "s": 0,
+     "u": 5,
+     "y": 0
+    },
+    {
+     "name": "drop-lip",
+     "kind": "edge",
+     "s": 10,
+     "u": 0,
+     "y": 0
+    },
+    {
+     "name": "drop-foot",
+     "kind": "edge",
+     "s": 10,
+     "u": 0,
+     "y": -3
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "hazardWindow": [
+    4,
+    18
+   ]
+  },
+  {
+   "seg": "s11",
+   "anchors": [
+    {
+     "name": "stair-lip",
+     "kind": "edge",
+     "s": 0,
+     "u": -5,
+     "y": 0
+    },
+    {
+     "name": "landing",
+     "kind": "edge",
+     "s": 8,
+     "u": 5,
+     "y": -2
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "hazardWindow": [
+    4,
+    6
+   ]
+  },
+  {
+   "seg": "s12",
+   "anchors": [
+    {
+     "name": "stair-lip",
+     "kind": "edge",
+     "s": 0,
+     "u": -4.5,
+     "y": 0
+    },
+    {
+     "name": "landing",
+     "kind": "edge",
+     "s": 4,
+     "u": 4.5,
+     "y": -1
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ]
+  },
+  {
+   "seg": "s13",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 15,
+     "u": -7.2,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 39,
+     "u": 7.2,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 30,
+     "u": -4.5,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "uMin": -7.35,
+     "uMax": -4.6,
+     "y": 0.15
+    },
+    "right": {
+     "uMin": 4.6,
+     "uMax": 7.35,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
+    58
+   ]
   }
  ]
 }

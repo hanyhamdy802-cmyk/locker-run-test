@@ -1,8 +1,8 @@
 # PATH-CONTRACT — what Omar's team delivers, what the engine consumes
 
-Status: v1, 17 Dec 2026. Written against the engine as it stands on
-`stage1-redesign` @ `ce26a2d`. Nothing in this document requires the existing
-street to change: a straight street is the degenerate case (see §8).
+Status: v2, 17 Dec 2026. Written against the engine as it stands on
+`stage1-redesign` @ `ce26a2d`. Nothing here requires the existing street to
+change: a straight street is the degenerate case (§8).
 
 Units: **metres**, 1 engine unit = 1 m. Y up. Right-handed. Heading 0 = forward
 along **-Z**; forward = `(sin h, 0, -cos h)`, right = `(cos h, 0, sin h)`.
@@ -14,7 +14,7 @@ Positive heading turns right.
 
 ```
 path/path.json            the segment table (§2), contiguous, ordered by arc length
-path/profiles.json        named cross-section profiles (§5)
+path/profiles.json        surfaces, pavements and dress (§5)
 path/anchors.json         per-segment prop/hazard anchors (§6)
 segments/<segId>.glb      one mesh per segment, built in that segment's own frame (§4)
 segments/<segId>.report.json  verts, tris, draw calls by material, texture list
@@ -25,34 +25,46 @@ truth for where the path is; the meshes are checked against it, never the
 reverse.
 
 A complete, passing set of all four files ships with this contract in
-`path/example/` (§9 is that path). Copy its shape and change the numbers.
+`path/example/` (§10 is that path). Copy its shape and change the numbers.
+
+**The route is joined segments — straights and arcs — not a spline.** Every
+joint is a declared point with a declared heading, width and elevation, so a
+seam can be checked against the table: position, heading, width and elevation
+are compared at the joint and the mesh's end cross-section is measured against
+the same frame (§3). A spline gives smooth curvature but no checkable seam: the
+curvature is continuous, the *join* is not a value anyone can assert, and a mesh
+built from a different sampling of the same spline lands a few centimetres off
+with nothing to compare it to. Two segment types are enough for every shape in
+§10, and an arc of a large radius is a gentle bend.
 
 ## 2. Segment schema, field by field
 
 ```json
 {
   "id": "s03",
-  "kind": "street",              // street | lane | interior | stair | roof
+  "kind": "lane",                // street | lane | interior | stair | roof
   "type": "straight",            // straight | arc
-  "len": 96.0,                   // arc length along the centreline, >= 4 m
+  "len": 96.0,                   // arc length along the centreline, 4..200 m
   "start": { "x": 0.0, "y": 0.0, "z": -160.0 },   // centreline, road surface
   "end":   { "x": 0.0, "y": 0.0, "z": -256.0 },   // must match the computed end
   "dirIn": 1.5708,               // heading at entry, radians
   "dirOut": 1.5708,              // heading at exit, radians
   "r": 0.0,                      // arc radius, straight = 0
   "arcDir": 0,                   // +1 right, -1 left, 0 straight
-  "wIn": 14.0,                   // road width, kerb face to kerb face
+  "wIn": 9.0,                    // road width, kerb face to kerb face
   "wOut": 9.0,                   // interpolated linearly over the segment
   "yIn": 0.0,                    // road surface elevation at entry
   "yOut": 0.0,                   // linear slope over the segment
   "surface": "asphalt-A",        // key in profiles.json
-  "pavement": {                  // "none" for interior / roof
+  "dress": "side-street",        // key in profiles.json: what this stretch looks like
+  "pavement": {                  // "none" for interior / roof / stair
     "left":  { "wIn": 2.85, "wOut": 2.85, "h": 0.15, "profile": "pav-A" },
     "right": { "wIn": 2.85, "wOut": 2.85, "h": 0.15, "profile": "pav-A" }
   },
   "clearance": 0.0,              // minimum clear height above the road surface
   "enclosed": false,             // true = walls + ceiling: crowd off, camera inside
   "gap": null,                   // roof only: { "sStart": 40.0, "sEnd": 44.5 }
+  "drop": null,                  // descent: { "s": 10.0, "height": 3.0 }
   "stairs": null                 // stair only: { "riser": 0.18, "tread": 0.72 }
 }
 ```
@@ -61,19 +73,23 @@ Rules the table itself must satisfy:
 
 - `start` of the first segment is the stage origin. Every later `start` equals
   the previous `end` exactly (§3).
-- `len` is arc length, not chord. For an arc, `len = r * |dirOut - dirIn|`, and
-  `arcDir` must match the sign of `dirOut - dirIn`.
+- `len` is arc length, not chord, and is 4–200 m. A stretch longer than 200 m is
+  split even if nothing about it changes.
+- For an arc, `len = r * |dirOut - dirIn|`, and `arcDir` must match the sign of
+  `dirOut - dirIn`.
 - `end` is supplied **and** checked: the engine recomputes the end by integrating
   the heading and rejects a mismatch over 1 mm. This catches a radius or heading
   that was typed wrong.
 - `wIn`/`wOut` ≥ **6.4** (see §7). `yIn`/`yOut` are the road surface, not the
   pavement top; the pavement sits at `+h` above it.
+- `dress` is required on every segment. It is what keeps a place looking like
+  itself when the street turns (§5).
 - `kind` is a declaration of content rules only. It never changes how the engine
   samples the path.
 
 ## 3. How two segments meet, with no seam
 
-All eight hold at every joint, or the table is rejected:
+All nine hold at every joint, or the table is rejected:
 
 | # | rule | tolerance |
 | --- | --- | --- |
@@ -85,6 +101,7 @@ All eight hold at every joint, or the table is rejected:
 | 6 | end cross-section of mesh *i* == sampled cross-section at its exit frame | 0.02 m lateral, 0.005 m vertical |
 | 7 | segments do not overlap; the table is monotone in arc length | exact |
 | 8 | no kink. A real corner is an `arc` with `r >= 6` | 2° between tangents |
+| 9 | `dress` may change only at a joint, and the new dress is blended in over the segment's first 15 m | exact |
 
 A material change at a joint (asphalt to interior floor, pavement to stair) is
 allowed only inside a `transition` band: the segment that starts at the joint
@@ -94,6 +111,12 @@ is no other kind of joint.
 The engine samples the path itself at 0.5 m for the camera and 1 m for
 placement, and never reads the mesh for collision. So rule 6 is what keeps the
 picture and the mechanics on the same line.
+
+**Cost, at the seam:** one segment is at most **12 static draw calls after
+per-material merge** on a phone at 390×844. At most four segments are inside the
+122 m the camera draws, so the path adds at most 48 calls to a frame that must
+stay inside 350. A segment that cannot fit 12 calls is split by material or cut
+back, never waved through.
 
 ## 4. Per-segment geometry rules
 
@@ -107,8 +130,8 @@ picture and the mechanics on the same line.
   length steps, so width and elevation interpolate the same way the engine
   samples them.
 - Anchors, scale and units: metres, no baked scale, no mirrored transforms.
-- No geometry below the road surface except inside a declared `gap` or a
-  declared kerb/gutter channel.
+- No geometry below the road surface except inside a declared `gap`, a declared
+  `drop`, or a declared kerb/gutter channel.
 - Anything the player can reach must be solid geometry with volume: walls have
   thickness (≥ 0.15 m), doorways have jambs and a reveal (≥ 0.25 m), stair
   treads have a riser face, roof parapets have a top face and an inner face.
@@ -116,23 +139,33 @@ picture and the mechanics on the same line.
 - No baked lighting, no vertex-baked AO. Materials: `MeshStandardMaterial`
   equivalents, one material per surface type per segment, unique names.
 
-## 5. Surfaces and pavements
+## 5. Surfaces, pavements and dress
 
-`profiles.json` holds the named cross-sections, once, so the same road reads the
-same in every segment:
+`profiles.json` holds every named profile, once, so the same road and the same
+place read the same through every segment: **surfaces** (`asphalt-A`), 
+**pavements** (`pav-A`) and **dress**. Dress is the street's look — the eight
+facade cards a block may wear, the prop set, the crowd density, the accent tint
+and the pavement tint — so on a path that turns, the market still looks like the
+market. It is the same vocabulary the engine already uses per scene
+(`old-quarter`, `market`, `works`, `junction`, `cafe-kiosk`, `side-street`,
+`flyover`, `station`, `laundry`, `night`, `locker-door`), plus whatever a new
+kind needs (`interior-shop`, `stairwell`, `rooftops`).
 
 ```json
 {
   "asphalt-A": { "kind": "surface", "texture": "asphalt.webp", "repeat": 0.25,
                  "roughness": 0.92, "tint": "#ffffff" },
   "pav-A":     { "kind": "pavement", "texture": "pavement.webp", "repeat": 0.4,
-                 "kerb": { "h": 0.15, "face": "kerbstone.webp", "gutter": 0.34 } }
+                 "kerb": { "h": 0.15, "face": "kerbstone.webp", "gutter": 0.34 } },
+  "market":    { "kind": "dress", "name": "السوق", "tint": "#ffdcb4",
+                 "props": "market", "crowd": 0.62, "facades": [7, 0, 2, 1],
+                 "pavementTint": "#d8cdbd" }
 }
 ```
 
 Pavement definition per side: width at entry and exit, height above the road
-surface, profile key. `pavement: "none"` is legal for `interior` and `roof`; a
-street segment without pavement is rejected.
+surface, profile key. `pavement: "none"` is legal for `interior`, `stair` and
+`roof`; a street segment without pavement is rejected.
 
 ## 6. What the engine needs to place props and hazards
 
@@ -178,6 +211,25 @@ already signed off:
   speed (8.8 m/s), and the gap has to be jumpable without touching the arc.
 - **Crowd**: `enclosed` segments spawn no crowd and no pavement props.
 
+### The way down — legal descents, and their limits
+
+A route that climbs and never comes down is not the stage Hany asked for: he
+wants the player back at street level, arriving somewhere else. Exactly four
+descents are legal, and every one of them is expressed in the table:
+
+| descent | how it is declared | limits |
+| --- | --- | --- |
+| descending stairs | `kind: "stair"` with `yIn > yOut` | riser ≤ 0.18 m, slope ≤ 25°, `stairs` must average to the segment slope; a flight is ≤ 8 m and two flights are separated by a landing of ≥ 2 m |
+| stairwell inside a building | the same, inside `enclosed: true` segments | flights of ≤ 8 m, landings ≥ 2 m, the turn between flights is an `arc`; `clearance` ≥ 6.6 m throughout |
+| ramp | an ordinary `street`/`lane` segment with a slope | slope ≤ 10° (the street limit); no other field needed |
+| drop | `drop: { s, height }` on a `roof`, `lane` or `street` segment | one drop ≤ 3.5 m, declared inside the segment, and `yOut` must equal `yIn - height`; after a drop the landing segment is ≥ 8 m |
+
+Not legal: a vertical shaft (stair slope over 25°), a single drop over 3.5 m, two
+drops inside one segment, or a descent that leaves the runner above the datum at
+the finish. **The last segment must be `street` or `lane` and must end at
+`y = 0` ± 0.05**, so he arrives back on the ground, in a different place, which
+the final segment's `dress` names.
+
 ## 8. Straight street = degenerate case
 
 The existing stage 1 maps onto the schema with no change in look:
@@ -187,10 +239,10 @@ The existing stage 1 maps onto the schema with no change in look:
   "start": {"x":0,"y":0,"z":0}, "end": {"x":0,"y":0,"z":-1180},
   "dirIn": 0, "dirOut": 0, "r": 0, "arcDir": 0,
   "wIn": 9.6, "wOut": 9.6, "yIn": 0, "yOut": 0,
-  "surface": "asphalt-A",
+  "surface": "asphalt-A", "dress": "market",
   "pavement": { "left":  {"wIn":2.85,"wOut":2.85,"h":0.15,"profile":"pav-A"},
                 "right": {"wIn":2.85,"wOut":2.85,"h":0.15,"profile":"pav-A"} },
-  "clearance": 0, "enclosed": false, "gap": null, "stairs": null }
+  "clearance": 0, "enclosed": false, "gap": null, "drop": null, "stairs": null }
 ```
 
 That is today's road width (9.6), kerb height (0.15), pavement (2.85 to the
@@ -198,38 +250,64 @@ block face at 7.75), lanes (±2.35), lane lines (±1.6) and block rhythm (13.2).
 The engine keeps a hardcoded fast path for this case, so nothing that exists
 today can regress while the new path is being wired.
 
-## 9. Worked example — the five-feature path Hany asked for
+## 9. Length and segment budget — what a stage is, not a slice
 
-One continuous run, 571 m, about 60 s at stage-1 speed. This is the template;
-the numbers are the engine's, the geometry is Omar's.
+- **Target 3,200 m for the whole stage, one continuous run.** The signed-off
+  speed curve runs 8.8 m/s at the start to 12.8 m/s at the finish, linear in
+  distance, so time = 0.0937 × length: 3,200 m is 5:00. Today's 1,180 m is 1:50.
+  The speed curve is not the lever for the five-minute cap, so length is.
+- **Acceptable band 3,000–3,400 m** (4:45–5:15). **Floor 2,600 m** (4:10).
+  Under 2,000 m it is a slice, not a stage, and it is rejected.
+- **45–65 segments**, average about 60 m, each 4–200 m. A stage below 30
+  segments is rejected; above 90 it is over-fragmented.
+- **Feature cadence: never more than 180 m (about 18 s) without a change of
+  place** — a `kind` change, or a turn of at least 20°. A stage therefore
+  carries at least 18 features, and 570 m of geometry is roughly one fifth of
+  what the stage needs.
+- **Cost**: at most 4 segments sit inside the 122 m the camera draws, so at 12
+  primitives each the path adds at most 48 draw calls, inside the 350 target.
+  Length is an authoring budget, not a draw-call budget.
 
-| id | kind | type | len | width in→out | y in→out | note |
-| --- | --- | --- | --- | --- | --- | --- |
-| s01 | street | straight | 150 | 14.0 → 14.0 | 0 → 0 | wide street, the current look |
-| s02 | lane | arc | 40.84 | 14.0 → 9.0 | 0 → 0 | r 26, arcDir +1, turns right |
-| s03 | lane | straight | 130 | 9.0 → 7.0 | 0 → 0 | narrower street, walls close |
-| s04 | lane | straight | 40 | 7.0 → 13.0 | 0 → 0 | widens out again |
-| s05 | interior | straight | 56 | 13.0 → 9.0 | 0 → 0 | shop/passage, narrows inside, clearance 7.2, enclosed |
-| s06 | stair | straight | 8 | 9.0 → 9.0 | 0 → 2.0 | riser 0.18, tread 0.72 |
-| s07 | stair | straight | 8 | 9.0 → 9.0 | 2.0 → 4.0 | |
-| s08 | stair | straight | 8 | 9.0 → 10.0 | 4.0 → 6.0 | arrives at roof level |
-| s09 | roof | straight | 130 | 10.0 → 10.0 | 6 → 6 | gap `{sStart:40, sEnd:44.5}` |
+## 10. Worked example — every feature, and back down to the ground
 
-Every joint in that table satisfies §3 by construction: heading continuous
-through the arc (0 → π/2), width and elevation carried across as the next
-segment's entry value.
+663 m, about 1:02 at stage-1 speed. This is the **reference delivery**: one of
+each thing Hany asked for, in the order he asked for them, plus the way down.
+It is not a stage — §9 says how long the stage has to be. Each row names its
+`dress`, which is how the look survives the turn.
 
-## 10. Acceptance: what the engine runs before anything is wired
+| id | kind | type | len | width in→out | y in→out | dress | note |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| s01 | street | straight | 150 | 14.0 → 14.0 | 0 → 0 | old-quarter | wide street, the current look |
+| s02 | lane | arc | 40.84 | 14.0 → 9.0 | 0 → 0 | junction | r 26, arcDir +1, turns right |
+| s03 | lane | straight | 130 | 9.0 → 7.0 | 0 → 0 | side-street | narrower street, walls close |
+| s04 | lane | straight | 40 | 7.0 → 13.0 | 0 → 0 | cafe-kiosk | widens out again |
+| s05 | interior | straight | 56 | 13.0 → 9.0 | 0 → 0 | interior-shop | clearance 7.2, enclosed, narrows inside |
+| s06 | stair | straight | 8 | 9.0 → 9.0 | 0 → 2.0 | stairwell | riser 0.18, tread 0.72 |
+| s07 | stair | straight | 8 | 9.0 → 9.0 | 2.0 → 4.0 | stairwell | |
+| s08 | stair | straight | 8 | 9.0 → 10.0 | 4.0 → 6.0 | stairwell | arrives at roof level |
+| s09 | roof | straight | 130 | 10.0 → 10.0 | 6 → 6 | rooftops | gap `{sStart:40, sEnd:44.5}` |
+| s10 | roof | straight | 20 | 10.0 → 10.0 | 6 → 3 | rooftops | drop `{s:10, height:3}` onto the next roof |
+| s11 | stair | straight | 8 | 10.0 → 9.0 | 3 → 1 | stairwell | descending flight |
+| s12 | stair | straight | 4 | 9.0 → 9.0 | 1 → 0 | stairwell | lands at the datum |
+| s13 | street | straight | 60 | 13.0 → 13.0 | 0 → 0 | station | the other location he arrives in |
+
+Every joint satisfies §3 by construction: heading continuous through the arc
+(0 → π/2), width and elevation carried across as the next segment's entry value,
+dress changes only at joints.
+
+## 11. Acceptance: what the engine runs before anything is wired
 
 1. `node tools/validate-path.js path/path.json path/anchors.json
-   path/profiles.json` — every rule in §2, §3, §5, §6, §7. Errors block; the
+   path/profiles.json` — every rule in §2, §3, §5, §6, §7, §9. Errors block; the
    only warnings allowed are declared surface/pavement changes at a joint.
    `--self-test` proves the checker itself still bites.
-2. Per segment: mesh bounding box against the sampled cross-section corners at
-   entry and exit (§3 rule 6), plus the joint gap measured between neighbouring
-   end cross-sections.
+2. `node tools/check-segments.js path/path.json segments/` — a GLB per segment,
+   no baked transform, road surface on local y=0, entry and exit cross-sections
+   matching `wIn`/`wOut` within 0.02 m, length matching `len`, and the per-segment
+   cost against the budget.
 3. Rendered frames at 390 wide at every joint, from the chase camera, plus one
-   inside each `interior`, one on the stair, one on the roof before the gap.
+   inside each `interior`, one on the stair up, one on the stair down, one on the
+   roof before the gap and one on the landing after the drop.
 4. Draw calls per segment at 390×844 and the frame total against the 350 target.
 5. Autopilot finishes the whole path; console clean; no visible pop at any
    joint; the runner's ground never departs from the segment slope by more than
