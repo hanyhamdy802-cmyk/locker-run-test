@@ -587,8 +587,14 @@
   }
 
   /* interior: floor, walls with thickness, ceiling, and a portal at each end */
+  /* A five-metre shop ceiling was the right idea and cannot be built: the
+     chase camera rides 5.4 m above the shop floor, so a slab at 5.0 puts the
+     camera above the roof and the frame becomes the top of the ceiling. The
+     room keeps its seven metres and the fittings do the work instead. */
+  function shopClear(seg) { return seg.clearance || CLEAR; }
+
   function buildInterior(grp, seg, M) {
-    var cl = seg.clearance || CLEAR;
+    var cl = shopClear(seg);
     var floor = sweep(seg, function (t, w) {
       var hw = w / 2;
       return [[-hw, 0], [hw, 0], [hw, -SLAB], [-hw, -SLAB]];
@@ -623,7 +629,7 @@
       g.fillStyle = grd; g.fillRect(0, 0, w, h);
     });
     var poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true,
-      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.30 });
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.42 });
     var lnP = Math.max(2, Math.round(seg.len / 9));
     for (var pi = 0; pi < lnP; pi++) {
       var ps = (pi + 0.5) * (seg.len / lnP);
@@ -631,7 +637,7 @@
       var pool = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), poolMat);
       pool.rotation.x = -Math.PI / 2;
       pool.rotation.z = -pp.h;
-      pool.position.set(pp.x, pp.y + 0.03, pp.z);
+      pool.position.set(pp.x, pp.y + 0.055, pp.z);
       pool.name = 'lightpool';
       grp.add(pool);
     }
@@ -640,6 +646,7 @@
        so the eye cannot find the repeat down the length of the room */
     var walls = [new Batch(), new Batch(), new Batch()];
     var ceil = [new Batch(), new Batch(), new Batch()];
+
     var n = Math.max(2, Math.ceil(seg.len / 2));
     for (var i = 0; i < n; i++) {
       var t0 = i * seg.len / n, t1 = (i + 1) * seg.len / n;
@@ -661,6 +668,7 @@
     for (var wv = 0; wv < 3; wv++) {
       addMesh(grp, walls[wv], plasterVariant(M.shopwall || M.concrete, wv), 'walls' + wv, [1, 1]);
       addMesh(grp, ceil[wv], shopCeilMat(M, wv), 'ceiling' + wv, [1, 1]);
+
     }
     // portals: jambs and a lintel tall enough for the camera to pass under
     var port = new Batch();
@@ -721,8 +729,19 @@
       var ls = (li + 0.5) * (seg.len / ln), lf = frame(seg.s0 + ls), lpp = point(seg.s0 + ls, 0);
       /* a panel inside a housing, on a stem: without the housing the panel is
          a white rectangle stuck to the ceiling with no fitting around it */
-      lampHous.box(lpp.x, lf.y + cl - 0.36, lpp.z, 1.06, 0.18, 1.06, -lf.h);
-      lamps.box(lpp.x, lf.y + cl - 0.62, lpp.z, 0.34, 0.36, 0.34, -lf.h);
+      /* recessed, not hung: the camera passes 1.2 m under this slab, so a
+         fitting that stands down into the room looms in the frame. A slim trim
+         and a flat panel in the plane of the ceiling reads as a light without
+         ever getting between the camera and the room. */
+      lampHous.box(lpp.x, lf.y + cl - 0.07, lpp.z, 2.6, 0.14, 2.6, -lf.h);
+      lamps.box(lpp.x, lf.y + cl - 0.12, lpp.z, 2.2, 0.08, 2.2, -lf.h);
+      /* and a strip under each soffit, so the light comes from where a shop
+         puts it - over the rails - instead of only down the running line */
+      for (var sl = -1; sl <= 1; sl += 2) {
+        var lp2 = point(seg.s0 + ls, sl * Math.min(2.7, lf.w * 0.32));
+        lampHous.box(lp2.x, lf.y + cl - 0.07, lp2.z, 1.7, 0.14, 1.7, -lf.h);
+        lamps.box(lp2.x, lf.y + cl - 0.12, lp2.z, 1.35, 0.08, 1.35, -lf.h);
+      }
     }
     addMesh(grp, lamps, M.lamp, 'shoplamps', [1, 1]);
     addMesh(grp, lampHous, M.dark, 'lamphousings', [1, 1]);
@@ -770,7 +789,7 @@
   }
 
   function dressInterior(grp, seg, M) {
-    var cl = seg.clearance || CLEAR;
+    var cl = shopClear(seg);
     var A = (typeof SLICE !== 'undefined' && SLICE.anchorsFor) ? SLICE.anchorsFor(seg) : null;
     var fit = new Batch(), wood = new Batch(), lit = new Batch(), goodsB = new Batch(),
         cards = new Batch(), trimB = new Batch();
@@ -808,7 +827,7 @@
     }
     shelfList.forEach(function (an, si) {
       var su = an.u + (an.u < 0 ? an.halfWidth : -an.halfWidth);
-      var sy = an.y || 0, hgt = si === 0 ? 2.3 : 1.85, ln = si === 0 ? 3.2 : 2.2, sw = an.halfWidth * 2;
+      var sy = an.y || 0, hgt = si === 0 ? 2.75 : 2.25, ln = si === 0 ? 3.4 : 2.4, sw = an.halfWidth * 2;
       /* two end panels and a back, not a solid block: it reads as shelving */
       put(fit, an.s - ln / 2 + 0.06, su, sy, sw, hgt, 0.12);
       put(fit, an.s + ln / 2 - 0.06, su, sy, sw, hgt, 0.12);
@@ -877,12 +896,12 @@
         for (var bp = sA; bp < sB - 0.01; bp += 1.0) {
           var bl = Math.min(1.0, sB - bp);
           var bm = at(bp + bl / 2, wallU(bp + bl / 2));
-          rails.box(bm.p.x, bm.f.y + 1.70, bm.p.z, 0.05, 0.05, bl + 0.02, -bm.f.h);
-          rails.box(bm.p.x, bm.f.y + 2.36, bm.p.z, 0.04, 0.04, bl + 0.02, -bm.f.h);
+          rails.box(bm.p.x, bm.f.y + 1.92, bm.p.z, 0.05, 0.05, bl + 0.02, -bm.f.h);
+          rails.box(bm.p.x, bm.f.y + 2.72, bm.p.z, 0.04, 0.04, bl + 0.02, -bm.f.h);
         }
         for (var up = sA; up <= sB + 0.01; up += 2.4) {
           var ua = at(up, wallU(up));
-          rails.box(ua.p.x, ua.f.y + 1.94, ua.p.z, 0.04, 0.50, 0.04, -ua.f.h);
+          rails.box(ua.p.x, ua.f.y + 2.20, ua.p.z, 0.04, 0.58, 0.04, -ua.f.h);
         }
         /* Pieces that overlap a little, each with a shoulder, a taper, a sleeve
            and a hem that is not a straight cut. A board of colour reads as a
@@ -893,9 +912,9 @@
           var ga = at(gs2, wallU(gs2) - side * (0.22 + row * 0.17));
           var ci = Math.floor(gs2 * 7.3) % 6;
           var seed = Math.floor(gs2 * 37.1);
-          var gh = 0.96 + ((seed % 4) * 0.08) - row * 0.10;
+          var gh = 1.06 + ((seed % 4) * 0.09) - row * 0.10;
           var gw = 0.36 + ((seed % 3) * 0.035);
-          var gy = ga.f.y + 1.66 - row * 0.06 - gh;
+          var gy = ga.f.y + 1.88 - row * 0.06 - gh;
           var cb = cloth[ci];
           /* shoulder: the widest part, right under the hanger */
           cb.box(ga.p.x, gy + gh - 0.06, ga.p.z, 0.12, 0.13, gw * 1.06, -ga.f.h);
@@ -911,17 +930,17 @@
           /* hem: a fold, set slightly off square */
           cb.box(ga.p.x + side * 0.02, gy + 0.035, ga.p.z + sl * 0.02, 0.14, 0.07, gw * 0.94, -ga.f.h);
           /* hanger: a hook and a bar, visible above the shoulders */
-          hangers.box(ga.p.x, ga.f.y + 1.69, ga.p.z, 0.03, 0.10, 0.03, -ga.f.h);
+          hangers.box(ga.p.x, ga.f.y + 1.91, ga.p.z, 0.03, 0.10, 0.03, -ga.f.h);
           hangers.box(ga.p.x, gy + gh + 0.01, ga.p.z, 0.03, 0.04, gw * 0.8, -ga.f.h);
           /* the second, shorter run above: the eye at running height is level
              with the upper wall */
           if ((Math.floor(gs2 * 2.3) % 2) === 0) {
             var ci2 = (ci + 3) % 6;
-            var gh2 = 0.54 + ((seed % 3) * 0.06);
-            var gy2 = ga.f.y + 2.32 - gh2;
+            var gh2 = 0.58 + ((seed % 3) * 0.06);
+            var gy2 = ga.f.y + 2.68 - gh2;
             cloth[ci2].box(ga.p.x, gy2 + gh2 * 0.55, ga.p.z, 0.11, gh2 * 0.9, gw * 0.86, -ga.f.h);
             cloth[ci2].box(ga.p.x, gy2 + 0.04, ga.p.z, 0.13, 0.06, gw * 0.78, -ga.f.h);
-            hangers.box(ga.p.x, ga.f.y + 2.34, ga.p.z, 0.03, 0.07, 0.03, -ga.f.h);
+            hangers.box(ga.p.x, ga.f.y + 2.70, ga.p.z, 0.03, 0.07, 0.03, -ga.f.h);
           }
         }
       });
@@ -1136,7 +1155,7 @@
      All three take the wordmark's own palette - navy #0a1e4a, gold #ffc93c,
      orange #ff7a1a - so the frontage is the same brand as the sign inside. */
   function dressShopfront(grp, seg, M) {
-    var cl = seg.clearance || CLEAR;
+    var cl = shopClear(seg);
     var f0 = frame(seg.s0), p0 = point(seg.s0, 0);
     var lat = { x: Math.cos(f0.h), z: Math.sin(f0.h) };
     var s0 = seg.s0;
@@ -1184,11 +1203,8 @@
     }
     var fk = point(s0 - 13.2, 0);
     kerbF.box(fk.x, fk.y + 0.06, fk.z, f0.w + 0.9, 0.16, 0.34, -fk.h);
-    var mm = point(s0 - 1.35, 0);
-    matB.box(mm.x, mm.y + 0.07, mm.z, 2.5, 0.04, 1.7, -mm.h);
     addMesh(grp, fore, M.pave || M.concrete, 'shopforecourt', [2.2, 2.2]);
     addMesh(grp, kerbF, M.concrete, 'shopforekerb', [1, 1]);
-    addMesh(grp, matB, clothMat(0x1f2a44), 'doormat', [1, 1]);
 
     /* the frontage beside the door. The room is as wide as the road, so on its
        own the opening is the whole width of the segment and there is no wall
@@ -1246,7 +1262,7 @@
        repeating down it. Drawn across the rug's width and along its length, so
        it tiles down the room and the border stays a border. */
     var t = tex(256, 256, function (g, w, h) {
-      g.fillStyle = '#52302a'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#4a3029'; g.fillRect(0, 0, w, h);
       for (var y2 = 0; y2 < h; y2 += 3) {
         g.fillStyle = (y2 % 6 === 0) ? 'rgba(255,232,200,.10)' : 'rgba(0,0,0,.11)';
         g.fillRect(0, y2, w, 1.6);
@@ -1258,8 +1274,8 @@
         g.fillStyle = ['rgba(255,220,180,.08)', 'rgba(40,20,14,.11)'][i % 2];
         g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       }
-      g.fillStyle = '#33231e'; g.fillRect(0, 0, 26, h); g.fillRect(w - 26, 0, 26, h);
-      g.fillStyle = '#a8853c'; g.fillRect(18, 0, 4, h); g.fillRect(w - 22, 0, 4, h);
+      g.fillStyle = '#2e2622'; g.fillRect(0, 0, 26, h); g.fillRect(w - 26, 0, 26, h);
+      g.fillStyle = '#93743a'; g.fillRect(18, 0, 4, h); g.fillRect(w - 22, 0, 4, h);
       g.fillStyle = 'rgba(201,162,74,.6)';
       for (var my = 8; my < h; my += 32) {
         [9, w - 9].forEach(function (mx) {
