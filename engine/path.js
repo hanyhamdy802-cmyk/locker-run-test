@@ -272,8 +272,18 @@
       for (var i = 0; i < 2200; i++) { g.fillStyle = 'rgba(70,70,70,.14)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
     });
     var roofdeck = tex(256, 256, function (g, w, h) {
-      g.fillStyle = '#6d6a63'; g.fillRect(0, 0, w, h);
-      for (var i = 0; i < 2400; i++) { g.fillStyle = ['#767369', '#615f58', '#807d72'][i % 3]; g.fillRect(Math.random() * w, Math.random() * h, 2.4, 2.4); }
+      /* roof membrane, not tarmac: a warm grey sheet with seams, patches and
+         gravel. No long straight markings anywhere on it. */
+      g.fillStyle = '#7c7466'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 3200; i++) { g.fillStyle = ['#857c6d', '#726a5d', '#8d8475', '#6b6458'][i % 4]; g.fillRect(Math.random() * w, Math.random() * h, 2.2, 2.2); }
+      g.strokeStyle = 'rgba(58,53,46,.55)'; g.lineWidth = 2;
+      for (var sy = 0; sy < h; sy += 64) { g.beginPath(); g.moveTo(0, sy); g.lineTo(w, sy); g.stroke(); }
+      g.strokeStyle = 'rgba(58,53,46,.32)';
+      g.beginPath(); g.moveTo(w * 0.5, 0); g.lineTo(w * 0.5, h); g.stroke();
+      for (var p2 = 0; p2 < 5; p2++) {
+        g.fillStyle = p2 % 2 ? 'rgba(122,110,94,.5)' : 'rgba(94,86,74,.45)';
+        g.fillRect((p2 * 71) % w, (p2 * 103) % h, 34 + (p2 % 3) * 12, 22 + (p2 % 2) * 10);
+      }
     });
     function std(map, rough, rep) {
       if (map) { map = map.clone(); map.needsUpdate = true; map.repeat.set(rep[0], rep[1]); }
@@ -297,7 +307,7 @@
       cream: new THREE.MeshStandardMaterial({ color: 0xe4d8bf, roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide }),
       navy: new THREE.MeshStandardMaterial({ color: 0x1b2a4a, roughness: 0.66, metalness: 0.12, side: THREE.DoubleSide }),
       gold: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.34, metalness: 0.72, envMapIntensity: 1.1, side: THREE.DoubleSide }),
-      pit: new THREE.MeshStandardMaterial({ color: 0x11131a, roughness: 0.99, metalness: 0.0, side: THREE.DoubleSide }),
+      pit: new THREE.MeshStandardMaterial({ color: 0x5d4433, roughness: 0.98, metalness: 0.0, side: THREE.DoubleSide }),
       plant: new THREE.MeshStandardMaterial({ color: 0x565c63, roughness: 0.82, metalness: 0.22, side: THREE.DoubleSide })
     };
     return MATS;
@@ -489,7 +499,7 @@
   /* roof: the deck with a real thickness, split around the gap, a step down at
      the drop, parapets with a top face, and clutter that shows the height */
   function buildRoof(grp, seg, M) {
-    var slabs = new Batch(), trim = new Batch(), caps = new Batch(), gold = new Batch(), pit = new Batch();
+    var slabs = new Batch(), trim = new Batch(), caps = new Batch(), gold = new Batch(), pit = new Batch(), rimB = new Batch(), metalB = new Batch();
     var ranges = [];
     if (seg.gap) ranges.push([0, seg.gap.sStart], [seg.gap.sEnd, seg.len]);
     else ranges.push([0, seg.len]);
@@ -517,12 +527,25 @@
     }
     if (seg.gap) {
       var a = edgeFace(seg.gap.sStart), b2 = edgeFace(seg.gap.sEnd);
-      pit.box((a.p.x + b2.p.x) / 2, a.f.y - DEPTH, (a.p.z + b2.p.z) / 2, a.f.w,
+      /* the bottom of the hole is a lower roof, not a black void: a different
+         surface at the bottom is what gives the eye a depth to read */
+      rimB.box((a.p.x + b2.p.x) / 2, a.f.y - DEPTH + 0.08, (a.p.z + b2.p.z) / 2, a.f.w - 0.4,
         0.14, seg.gap.sEnd - seg.gap.sStart, -a.f.h);
+      /* a steel beam across the hole, below deck level */
+      metalB.box((a.p.x + b2.p.x) / 2, a.f.y - 1.15, (a.p.z + b2.p.z) / 2, a.f.w - 0.2, 0.26, 0.26, -a.f.h);
+      /* the last half metre of deck before the lip in a lighter tone, so the
+         deck's own surface stops being uniform at the edge */
+      var bandP = point(seg.s0 + Math.max(0, seg.gap.sStart - 0.9), 0);
+      rimB.box(bandP.x, bandP.y + 0.012, bandP.z, a.f.w, 0.05, 1.0, -a.f.h);
+      /* the near lip, proud of the deck, with its shadow hanging under it */
       var lipA = point(seg.s0 + Math.max(0, seg.gap.sStart - 0.4), 0);
       gold.box(lipA.x, lipA.y + 0.07, lipA.z, a.f.w, 0.14, 0.8, -a.f.h);
-      var lipB = point(seg.s0 + Math.min(seg.len, seg.gap.sEnd + 0.4), 0);
-      gold.box(lipB.x, lipB.y + 0.07, lipB.z, b2.f.w, 0.14, 0.8, -b2.f.h);
+      pit.box(lipA.x, lipA.y - 0.22, lipA.z - 0.32, a.f.w, 0.44, 0.5, -a.f.h);
+      /* the far rim catches the light: a raised bright lip on the far edge, so
+         the deck visibly ends, a dark line follows, and a second deck starts */
+      var lipB = point(seg.s0 + Math.min(seg.len, seg.gap.sEnd + 0.45), 0);
+      rimB.box(lipB.x, lipB.y + 0.11, lipB.z, b2.f.w, 0.22, 0.55, -b2.f.h);
+      pit.box(lipB.x, lipB.y - 0.05, lipB.z - 0.34, b2.f.w, 0.10, 0.30, -b2.f.h);
       var hb = point(seg.s0 + Math.max(0, seg.gap.sStart - 3.2), 0);
       gold.box(hb.x, hb.y + 0.035, hb.z, a.f.w, 0.07, 0.5, -a.f.h);
       var hb2 = point(seg.s0 + Math.max(0, seg.gap.sStart - 3.9), 0);
@@ -542,6 +565,9 @@
     var n = Math.max(2, Math.ceil(seg.len / 3));
     for (var i = 0; i < n; i++) {
       var t0 = i * seg.len / n, t1 = (i + 1) * seg.len / n;
+      /* the edge line has to break at the hole: a cap rail running straight
+         across it is the biggest reason the gap read as continuous deck */
+      if (seg.gap && t1 > seg.gap.sStart - 0.5 && t0 < seg.gap.sEnd + 0.5) continue;
       var f0 = frame(seg.s0 + t0), f1 = frame(seg.s0 + t1);
       for (var s2 = -1; s2 <= 1; s2 += 2) {
         var p0 = point(seg.s0 + t0, s2 * (f0.w / 2 - 0.15)), p1 = point(seg.s0 + t1, s2 * (f1.w / 2 - 0.15));
@@ -562,15 +588,22 @@
       var pk = point(seg.s0 + tk, side * (fk.w / 2 - 1.5));
       var w = k === 2 ? 2.6 : 1.5, h = k === 2 ? 2.4 : 1.4;
       trim.box(pk.x, fk.y + h / 2, pk.z, w, h, w, -fk.h);
-      caps.box(pk.x, fk.y + h + 0.05, pk.z, w * 0.94, 0.1, w * 0.94, -fk.h);
+      /* three cues instead of one flat face: a shadow line under the cap, a
+         light top on it, and a service band across the body */
+      pit.box(pk.x, fk.y + h - 0.02, pk.z, w * 0.99, 0.06, w * 0.99, -fk.h);
+      rimB.box(pk.x, fk.y + h + 0.06, pk.z, w * 0.96, 0.12, w * 0.96, -fk.h);
+      rimB.box(pk.x, fk.y + h * 0.62, pk.z, w * 0.34, h * 0.42, w + 0.04, -fk.h);
       if (k !== 2) {
         var dq = point(seg.s0 + tk + 1.1, side * (fk.w / 2 - 1.1));
-        caps.box(dq.x, fk.y + 0.55, dq.z, 0.34, 1.1, 0.34, -fk.h);
+        metalB.box(dq.x, fk.y + 0.55, dq.z, 0.34, 1.1, 0.34, -fk.h);
+        rimB.box(dq.x, fk.y + 1.12, dq.z, 0.44, 0.08, 0.44, -fk.h);
       }
     }
     addMesh(grp, trim, M.plant, 'roofplant', [1, 1]);
     addMesh(grp, caps, M.navy, 'roofcaps', [1, 1]);
     addMesh(grp, gold, M.gold, 'roofedge', [1, 1]);
+    addMesh(grp, rimB, M.line, 'roofrim', [1, 1]);
+    addMesh(grp, metalB, M.metal, 'roofbeam', [1, 1]);
     addMesh(grp, pit, M.pit, 'roofshaft', [1, 1]);
   }
 
