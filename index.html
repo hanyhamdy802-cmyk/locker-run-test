@@ -38,7 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 @media (max-width:400px){.pill{padding:3px 6px 4px;gap:3px}.pill b{font-size:16px}.pill small{font-size:8px}#hearts{padding:8px 5px}#hearts svg{width:15px;height:15px}.iconBtn{width:35px}#hud{gap:4px;padding-left:5px;padding-right:5px}.pill>svg{width:17px!important;height:17px!important}}
 #progFill{height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#ff7a1a,#ffc93c)}
 #progDoor{position:absolute;right:-4px;top:50%;transform:translateY(-50%);width:17px;height:22px}
-#toast{position:absolute;top:17%;left:50%;transform:translateX(-50%);width:max-content;max-width:88%;text-align:center;font-size:30px;font-weight:900;color:#ffc93c;background:rgba(6,14,40,.76);border:2px solid rgba(255,201,60,.45);border-radius:20px;padding:7px 22px;text-shadow:0 2px 0 #8f4200,0 5px 16px rgba(0,0,0,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
+#toast{position:absolute;top:12.6%;right:10px;left:auto;transform:none;width:max-content;max-width:58%;text-align:right;font-size:22px;font-weight:900;color:#ffc93c;background:rgba(6,14,40,.72);border:2px solid rgba(255,201,60,.42);border-radius:16px;padding:5px 14px;text-shadow:0 2px 0 #8f4200,0 5px 16px rgba(0,0,0,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
 .overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);text-align:center}
 #startScr{background:linear-gradient(180deg,rgba(4,12,40,.42),transparent 30%,transparent 58%,rgba(4,10,36,.72))}
 .logo{font-size:min(14.5vw,64px);font-weight:900;letter-spacing:1px;line-height:.92;color:#ffc93c;text-shadow:0 3px 0 #ff7a1a,0 7px 0 #8a3c00,0 15px 32px rgba(0,0,0,.65);direction:ltr;margin-top:1.5vh}
@@ -2053,12 +2053,20 @@ function buildWorld(){
      Built once, faded in only for the market stretch. --- */
   var flagCols=[[0.78,0.18,0.14],[0.95,0.65,0.16],[0.08,0.45,0.48],
     [0.92,0.42,0.10],[0.96,0.88,0.70]];
+  /* The strings hung at 6.35 m with 0.62 m triangles on them. The camera runs at
+     4.6 m, so every string passed about a metre and a half over the lens and its
+     centre flag filled the middle of the frame at eye level, as a flat coloured
+     triangle against the sky: the flattest thing on screen. They are now strung
+     at 7.6 m so they clear the frame as they pass, the cloth is smaller, and
+     each pennant is a folded, billowing leaf with a lit and a shadowed side
+     instead of one flat colour. */
+  var FLAG_Y=7.6,FLAG_SAG=0.70;
   for(var mi=0;mi<6;mi++){
     var mg=new THREE.Group();
     var mPts=[];
     for(var mp=0;mp<=16;mp++){
       var mx=-7.4+mp*0.925;
-      mPts.push(new THREE.Vector3(mx,6.35-0.55*Math.cos(mx/7.4*Math.PI/2),0));
+      mPts.push(new THREE.Vector3(mx,FLAG_Y-FLAG_SAG*Math.cos(mx/7.4*Math.PI/2),0));
     }
     var mWireMat=new THREE.LineBasicMaterial({color:0x3a2818,transparent:true,opacity:0});
     mg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts),mWireMat));
@@ -2066,10 +2074,20 @@ function buildWorld(){
     var fPos=[],fCol=[];
     for(var mf=0;mf<11;mf++){
       var fx=-6.8+mf*1.36;
-      var fy=6.35-0.55*Math.cos(fx/7.4*Math.PI/2);
-      fPos.push(fx-0.31,fy,0,fx+0.31,fy,0,fx,fy-0.78,0);
+      var fy=FLAG_Y-FLAG_SAG*Math.cos(fx/7.4*Math.PI/2);
+      var hw=0.26,hh=0.50;
+      var twist=0.10*Math.sin(mf*1.7);           /* each cloth hangs differently */
+      var tipx=fx+twist,tipz=0.20+0.07*Math.cos(mf*2.1);
       var fc=flagCols[mf%flagCols.length];
-      for(var fv=0;fv<3;fv++)fCol.push(fc[0],fc[1],fc[2]);
+      /* the front leaf: shadowed along the string, lit at the swinging tip */
+      fPos.push(fx-hw,fy,0, fx+hw,fy,0, tipx,fy-hh,tipz);
+      fCol.push(fc[0]*0.56,fc[1]*0.56,fc[2]*0.56, fc[0]*0.56,fc[1]*0.56,fc[2]*0.56,
+                fc[0]*1.10,fc[1]*1.10,fc[2]*1.10);
+      /* the back leaf, a shade darker and pulled the other way: the cloth has a
+         second surface, so it reads as a body of cloth and not as a sticker */
+      fPos.push(fx-hw*0.62,fy+0.03,-0.06, fx+hw*0.62,fy+0.03,-0.06, tipx,fy-hh*0.80,tipz-0.13);
+      fCol.push(fc[0]*0.38,fc[1]*0.38,fc[2]*0.38, fc[0]*0.38,fc[1]*0.38,fc[2]*0.38,
+                fc[0]*0.66,fc[1]*0.66,fc[2]*0.66);
     }
     var fGeo=new THREE.BufferGeometry();
     fGeo.setAttribute("position",new THREE.Float32BufferAttribute(fPos,3));
@@ -2081,7 +2099,7 @@ function buildWorld(){
     var lPos=new Float32Array(4*3);
     [-5.4,-1.8,1.8,5.4].forEach(function(lx,li2){
       lPos[li2*3]=lx;
-      lPos[li2*3+1]=5.72-0.55*Math.cos(lx/7.4*Math.PI/2);
+      lPos[li2*3+1]=FLAG_Y-0.9-FLAG_SAG*Math.cos(lx/7.4*Math.PI/2);
       lPos[li2*3+2]=0;
     });
     var lGeo=new THREE.BufferGeometry();
