@@ -205,19 +205,35 @@ function checkSegment(seg, dir, nextSeg) {
      families are the contract's, so this list is the contract's too. */
   const STRUCTURAL = /kerb|pav|wall|jamb|portal|ceiling/i;
   const surfPrims = prims.filter(p => !STRUCTURAL.test(p.material || ''));
+  /* A surface primitive is one whose vertices AT THAT PLANE sit in a single
+     thin band. This is the part that has to be geometric rather than named: on
+     s04 the material called concrete-A is the walls, the portal and the
+     ceiling, and it touches the entry plane at y 0, y 0.15 and y 7.15. Naming
+     it is Omar's business, not ours, so a primitive that spans the height of
+     the segment at the end plane is structure whatever it is called, and one
+     that lies in a 0.25 m band there is a surface. */
+  const segH = Math.max(bbox.y[1] - bbox.y[0], 0.5);
+  const bandTol = Math.max(0.6, 0.2 * segH);   // a slab's thickness, not a wall's height
   const endGroups = (which) => {
     const by = new Map();
     for (const p of surfPrims) for (const v of p.pts) {
       if (!atEnd(v, which)) continue;
-      const g = by.get(p.material) || { material: p.material, span: 0, n: 0, pts: [] };
+      const g = by.get(p.material) || { material: p.material, span: 0, n: 0, pts: [], yMin: Infinity, yMax: -Infinity };
       const u = Math.abs(uOf(v));
       if (u > g.span) g.span = u;
+      if (v[1] < g.yMin) g.yMin = v[1];
+      if (v[1] > g.yMax) g.yMax = v[1];
       g.pts.push([uOf(v), v[1], 0]); g.n++;
       by.set(p.material, g);
     }
-    return [...by.values()];
+    const groups = [...by.values()];
+    for (const g of groups) g.isBand = (g.yMax - g.yMin) <= bandTol;
+    return groups.filter(g => g.isBand);
   };
-  const pickSurf = (gs) => gs.find(g => isSurface(g.material)) || gs.slice().sort((a, b) => b.n - a.n)[0] || null;
+  /* the declared surface wins if it is there; otherwise the LOWEST band at the
+     plane wins, because a ceiling slab touching the same plane is not the road */
+  const pickSurf = (gs) => gs.find(g => isSurface(g.material))
+    || gs.slice().sort((a, b) => (a.yMin - b.yMin) || (b.n - a.n))[0] || null;
   const eGroups = endGroups('entry'), xGroups = endGroups('exit');
   const eSurf = pickSurf(eGroups), xSurf = pickSurf(xGroups);
   const entry = eSurf ? eSurf.pts : [], exit = xSurf ? xSurf.pts : [];
@@ -372,8 +388,12 @@ function checkAll(pathJson, dir) {
        is an error, not a warning: the joint cannot be signed off if half of it
        was never measured. A legitimately different material at the entry (a
        declared step's apron) is neither, and is handled per segment above. */
-    if (ea && ea.exitSpan === null && eb && eb.entrySpan !== null) {
-      ok = false; notes.push(`${a.id} exit seam unverified (no surface vertices at the exit plane) while ${b.id} entry verifies: the joint cannot be signed off half-measured`);
+    if (ea && eb && (ea.exitSpan === null || eb.entrySpan === null)) {
+      ok = false;
+      const which = ea.exitSpan === null && eb.entrySpan === null ? 'neither side of the joint could be measured'
+        : ea.exitSpan === null ? `${a.id} exit seam unverified (no surface vertices at the exit plane) while ${b.id} entry verifies`
+        : `${b.id} entry seam unverified while ${a.id} exit verifies`;
+      notes.push(`${which}: the joint cannot be signed off half-measured`);
     }
     if (ea && eb && ea.exitSpan !== null && eb.entrySpan !== null && Math.abs(ea.exitSpan - eb.entrySpan) > 0.02) {
       ok = false; notes.push(`mesh gap across the joint ${(ea.exitSpan - eb.entrySpan).toFixed(3)} m`);
