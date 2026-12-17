@@ -792,7 +792,7 @@
     q = bp(RL * 0.62, -RW * 0.76, 0.95); bfit.box(q.x, q.y, q.z, 0.7, 1.9, 1.6, -h);
     /* the sales floor: rails of real pieces down both sides, so the room behind
        the door is the shop carrying on and not a lit box */
-    var brails = new Batch(), bclothA = new Batch(), bclothB = new Batch();
+    var brails = new Batch(), bclothA = new Batch(), bclothB = new Batch(), bfurn = new Batch();
     [-1, 1].forEach(function (sd) {
       var ru2 = sd * (RW - 0.55);
       for (var bs = 1.5; bs < RL - 1.3; bs += 2.1) {
@@ -833,8 +833,12 @@
     addMesh(grp, signWall, signMatTex('RUN', true), 'wallsign', [1, 1]);
     /* furniture is kept to the side walls: the old counter stood across the
        sight line and read as a beam crossing the opening at waist height */
-    q = bp(RL * 0.35, RW * 0.72, 0.5); blit.box(q.x, q.y, q.z, 0.6, 0.9, 1.6, -h);
-    q = bp(RL * 0.62, -RW * 0.74, 0.45); blit.box(q.x, q.y, q.z, 0.6, 0.8, 1.3, -h);
+    /* the two counters were going into the lit batch, so two floor-level boxes
+       were emissive: through the doorway that is a bright white band lying
+       across the floor of the room. Furniture is furniture, not a light. */
+    q = bp(RL * 0.35, RW * 0.72, 0.5); bfurn.box(q.x, q.y, q.z, 0.6, 0.9, 1.6, -h);
+    q = bp(RL * 0.62, -RW * 0.74, 0.45); bfurn.box(q.x, q.y, q.z, 0.6, 0.8, 1.3, -h);
+    addMesh(grp, bfurn, M.shelf || M.counter || M.dark, 'backfurniture', [1, 1]);
     addMesh(grp, bfit, M.dark, 'backfittings', [1, 1]);
     addMesh(grp, blit, M.lamp, 'backlamp', [1, 1]);
   }
