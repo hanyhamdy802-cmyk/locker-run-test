@@ -4811,8 +4811,13 @@ onAllLoaded=function(){
   /* a route instead of the straight street, when the page asks for it */
   if(window.SLICE&&SLICE.requested){
     try{
-      SLICE.load('path/example/path.json');
-      SLICE.loadProfiles('path/example/profiles.json');
+      /* ?slice=1 alone drives the reference path; ?slice=1&path=<table> drives
+         any other table, which is how the tight corner is exercised */
+      var m=/[#?&]path=([^&]+)/.exec(location.search+location.hash);
+      var tablePath=m?decodeURIComponent(m[1]):'path/example/path.json';
+      var profPath=tablePath.replace(/[^/]+$/,'profiles.json');
+      SLICE.load(tablePath);
+      try{SLICE.loadProfiles(profPath);}catch(e){SLICE.loadProfiles('path/example/profiles.json');}
       SLICE.setup();
     }catch(err){
       var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
