@@ -1631,7 +1631,7 @@ function buildWorld(){
     new THREE.MeshBasicMaterial({map:featherTex("backdrop",0.34,0.52,true),fog:false,transparent:true,depthWrite:false}));
   backdropMesh.position.set(0,28,-172);worldGroup.add(backdropMesh);
   backdropNightMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
-    new THREE.MeshBasicMaterial({map:tex("backdropNight"),fog:false,transparent:true,opacity:0}));
+    new THREE.MeshBasicMaterial({map:featherTex("backdropNight",0.34,0.52,true),fog:false,transparent:true,opacity:0}));
   backdropNightMesh.position.set(0,28,-171);worldGroup.add(backdropNightMesh);
 
   var base=new THREE.Mesh(new THREE.PlaneGeometry(24,200),
