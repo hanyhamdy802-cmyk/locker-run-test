@@ -364,6 +364,65 @@
     });
   }
 
+  /* ---- per-dress street skins -------------------------------------------
+     The slice drew every stretch of street with one wall material and one
+     block cadence, which is why the straight, the turn and the shop read as
+     the same street bent. Each dress from profiles.json now gets its own
+     plaster, its own window grid, its own storey count and its own block
+     rhythm, so two stretches of the same route do not dress alike. */
+  var SKINS = {
+    'old-quarter':   [{base:'#dcbd8e',win:'#2a2a30',glass:'#6f93a8',rows:3,cols:6,band:0,   cad:11.6,h0:11.4,hStep:1.5,balc:1}],
+    'junction':      [{base:'#cdc3b2',win:'#24262c',glass:'#55788f',rows:4,cols:4,band:1,   cad:15.8,h0:14.2,hStep:1.7,balc:0},
+                      {base:'#c4b9a2',win:'#20222a',glass:'#4c6f86',rows:5,cols:5,band:1,   cad:13.2,h0:16.0,hStep:1.9,balc:1}],
+    'interior-shop': [{base:'#d8b98e',win:'#2b2b31',glass:'#6b8fa6',rows:3,cols:5,band:1,   cad:12.4,h0:12.0,hStep:1.4,balc:0}],
+    'market':        [{base:'#d2a878',win:'#2a2a30',glass:'#5f849c',rows:3,cols:6,band:1,   cad:10.8,h0:10.6,hStep:1.6,balc:1}],
+    'works':         [{base:'#bfb3a0',win:'#23242a',glass:'#4f7288',rows:2,cols:7,band:1,   cad:14.6,h0:9.4, hStep:2.2,balc:0}]
+  };
+  var SKIN_MATS = {};
+  function skinFor(seg) {
+    var list = SKINS[seg.dress] || SKINS['junction'];
+    /* two stretches that share a dress still do not dress identically: the
+       variant steps with the segment's own id, so the turn is not a copy of
+       the narrowing. */
+    var ord = 0, m = String(seg.id || '').match(/(\d+)/);
+    if (m) ord = parseInt(m[1], 10);
+    return list[ord % list.length];
+  }
+  function skinKey(s) { return [s.base, s.win, s.glass, s.rows, s.cols, s.band].join('|'); }
+  function wallMatFor(seg) {
+    var sk = skinFor(seg), k = skinKey(sk);
+    if (SKIN_MATS[k]) return SKIN_MATS[k];
+    var t = tex(256, 512, function (g, w, h) {
+      g.fillStyle = sk.base; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 1800; i++) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      var stepY = h / sk.rows, stepX = w / sk.cols;
+      for (var r = 0; r < sk.rows; r++) {
+        for (var c = 0; c < sk.cols; c++) {
+          var wx = c * stepX + stepX * 0.20, wy = r * stepY + stepY * 0.22;
+          var ww = stepX * 0.60, wh = stepY * 0.52;
+          g.fillStyle = sk.win; g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+          g.fillStyle = sk.glass; g.fillRect(wx, wy, ww, wh);
+          g.fillStyle = 'rgba(255,255,255,.26)'; g.fillRect(wx, wy, ww, wh * 0.26);
+          g.fillStyle = sk.win; g.fillRect(wx + ww / 2 - 1, wy, 2, wh);
+          g.fillStyle = sk.base; g.fillRect(wx - 5, wy + wh, ww + 10, 4);
+        }
+      }
+      if (sk.band) {
+        /* a shopfront band along the ground floor: a different street at eye
+           level, which is where the player actually looks */
+        g.fillStyle = 'rgba(40,42,50,.86)'; g.fillRect(0, h - 92, w, 76);
+        for (var bx = 8; bx < w - 20; bx += 62) {
+          g.fillStyle = 'rgba(120,150,168,.55)'; g.fillRect(bx, h - 84, 46, 60);
+          g.fillStyle = 'rgba(255,220,170,.30)'; g.fillRect(bx + 4, h - 80, 38, 18);
+        }
+        g.fillStyle = 'rgba(250,240,220,.55)'; g.fillRect(0, h - 96, w, 5);
+      }
+    });
+    var mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0.03, side: THREE.DoubleSide });
+    SKIN_MATS[k] = mat;
+    return mat;
+  }
+
   /* the buildings either side: solid blocks, 13.2 m apart, so the street reads
      as a street and the turn is a turn. One draw call for the whole side. */
   function buildBlocks(grp, seg, M, seed) {
@@ -381,12 +440,13 @@
     var side = 0;
     var pw = seg.pavement.left.wIn;
     var span = seg.len;
-    var count = Math.max(1, Math.round(span / 13.2));
+    var skin = skinFor(seg);
+    var count = Math.max(1, Math.round(span / skin.cad));
     for (var i = 0; i < count; i++) {
       var t = (i + 0.5) * (span / count);
       var f = frame(seg.s0 + t);
       var rnd = ((seed + i * 37) % 11) / 11;
-      var depth = 9 + rnd * 3, height = 13 + ((seed + i * 7) % 5) * 1.6;
+      var depth = 9 + rnd * 3, height = skin.h0 + ((seed + i * 7) % 5) * skin.hStep;
       for (var s2 = -1; s2 <= 1; s2 += 2) {
         var u = s2 * (f.w / 2 + pw + depth / 2);
         var p = point(seg.s0 + t, u);
@@ -396,14 +456,16 @@
            as a building with a top and a front, not as a slab */
         var up = point(seg.s0 + t, s2 * (f.w / 2 + pw + depth / 2 - 0.2));
         b.box(up.x, f.y + height + 0.35, up.z, depth, 0.7, wide, -f.h);
-        var bal = point(seg.s0 + t, s2 * (f.w / 2 + pw - 0.45));
-        b.box(bal.x, f.y + 3.6, bal.z, 1.1, 0.18, wide * 0.8, -f.h);
-        b.box(bal.x, f.y + 4.0, bal.z, 1.1, 0.9, 0.12, -f.h);
+        if (skin.balc) {
+          var bal = point(seg.s0 + t, s2 * (f.w / 2 + pw - 0.45));
+          b.box(bal.x, f.y + 3.6, bal.z, 1.1, 0.18, wide * 0.8, -f.h);
+          b.box(bal.x, f.y + 4.0, bal.z, 1.1, 0.9, 0.12, -f.h);
+        }
         var win = point(seg.s0 + t, s2 * (f.w / 2 + pw + 0.02));
         b.box(win.x, f.y + 1.6, win.z, 0.5, 2.2, wide * 0.55, -f.h);
       }
     }
-    addMesh(grp, b, M.wall, 'blocks', [0.085, 0.062]);
+    addMesh(grp, b, wallMatFor(seg), 'blocks', [0.085, 0.062]);
   }
 
   /* interior: floor, walls with thickness, ceiling, and a portal at each end */

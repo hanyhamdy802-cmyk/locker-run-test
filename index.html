@@ -4885,6 +4885,39 @@ onAllLoaded=function(){
         });
         ROWS.length=0;
         _rows.forEach(function(r){ROWS.push(r);});
+        /* Pavement props come from the file's own prop slots, and each slot in a
+           segment draws a DIFFERENT object: the deck is shuffled once per segment
+           with a fixed seed, so a stretch of street does not repeat one prop down
+           its length, and two runs of the same route place the same props. The
+           set a segment draws from is its dress from profiles.json. */
+        if(SLICE.anchors){
+          var _propGrp=new THREE.Group(); _propGrp.name='anchorProps'; scene.add(_propGrp);
+          SLICE.anchors.segments.forEach(function(A,_si){
+            var _seg=null;
+            SLICE.segments.forEach(function(g2){if(g2.id===A.seg)_seg=g2;});
+            if(!_seg)return;
+            var _dress=(SLICE.profiles&&SLICE.profiles[_seg.dress])||null;
+            var _set=_dress&&_dress.props?_dress.props:'objects';
+            if(_set==='none')return;
+            var _deck=(_set==='market'?MARKET_OBJECT_DEFS:OBJECT_DEFS).slice();
+            /* deterministic shuffle: same route, same props, every run */
+            var _sd=(_si*2654435761)>>>0;
+            for(var _i=_deck.length-1;_i>0;_i--){
+              _sd=(_sd*1664525+1013904223)>>>0;
+              var _j=_sd%(_i+1), _tmp=_deck[_i]; _deck[_i]=_deck[_j]; _deck[_j]=_tmp;
+            }
+            var _slot=0;
+            (A.anchors||[]).forEach(function(an){
+              if(an.kind!=='prop')return;
+              var def=_deck[_slot%_deck.length]; _slot++;
+              var spr=billboard(def.k,def.h,def.w||3.7);
+              var pt=SLICE.point(_seg.s0+an.s, an.u);
+              spr.position.set(pt.x,pt.y,pt.z);
+              spr.rotation.y=-pt.h;
+              _propGrp.add(spr);
+            });
+          });
+        }
       }
     }catch(err){
       var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
