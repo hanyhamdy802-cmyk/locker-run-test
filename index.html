@@ -4747,32 +4747,35 @@ function update(dt){
    dropped when there is nothing left to see. The whole holder goes - figure,
    fake shadow and reflection together - and its path, its size and its opacity
    are never touched. */
-var _cvEdge=new THREE.Vector3(), _camFwd=new THREE.Vector3();
+var _cv4=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()], _camFwd=new THREE.Vector3();
 function cullEdgePeople(pfCam){
   camera.updateMatrixWorld();
   _camFwd.set(0,0,-1).applyQuaternion(camera.quaternion);
-  var ch2=Math.cos(pfCam.h), sh3=Math.sin(pfCam.h);
+  var cx=camera.position.x, cy=camera.position.y, cz=camera.position.z;
+  var fx=_camFwd.x, fy=_camFwd.y, fz=_camFwd.z;
   scrollers.forEach(function(s){
     if(!s.isPerson||!s.prop)return;
     var hw=(s.prop.userData.w*Math.abs(s.prop.scale.x))*0.5;
-    var r=s.obj.rotation.y||0, cr=Math.cos(r), sr=Math.sin(r);
-    var lx=s.obj.position.x, lz=s.obj.position.z;
-    /* the quad's two side edges, in the street's own frame, then in the world */
-    var a1x=lx+hw*cr, a1z=lz-hw*sr, a2x=lx-hw*cr, a2z=lz+hw*sr;
-    var w1x=pfCam.x+a1x*ch2-a1z*sh3, w1z=pfCam.z+a1x*sh3+a1z*ch2;
-    var w2x=pfCam.x+a2x*ch2-a2z*sh3, w2z=pfCam.z+a2x*sh3+a2z*ch2;
-    var d1=(w1x-camera.position.x)*_camFwd.x+(w1z-camera.position.z)*_camFwd.z;
-    var d2=(w2x-camera.position.x)*_camFwd.x+(w2z-camera.position.z)*_camFwd.z;
-    if(d1<=0.3&&d2<=0.3){s.obj.visible=false;return;}   /* behind the lens */
-    /* all four corners of the quad: with the lens pitched, a tall figure's
-       head and feet do not sit at the same screen x */
     var hgt=s.prop.userData.h*s.prop.scale.y;
-    var lo=1e9, hi=-1e9, nx;
-    nx=_cvEdge.set(w1x,0.02,w1z).project(camera).x; if(nx<lo)lo=nx; if(nx>hi)hi=nx;
-    nx=_cvEdge.set(w1x,hgt,w1z).project(camera).x;  if(nx<lo)lo=nx; if(nx>hi)hi=nx;
-    nx=_cvEdge.set(w2x,0.02,w2z).project(camera).x; if(nx<lo)lo=nx; if(nx>hi)hi=nx;
-    nx=_cvEdge.set(w2x,hgt,w2z).project(camera).x;  if(nx<lo)lo=nx; if(nx>hi)hi=nx;
-    if(hi<=-1||lo>=1)s.obj.visible=false;               /* whole quad outside */
+    /* the quad's own four corners, taken from the holder's world matrix, so the
+       test follows the pose the figure is actually drawn in: its yaw on a bend,
+       its size, and the pitch of the lens that puts head and feet at different
+       screen x. Nothing is estimated from the field of view. */
+    s.obj.updateMatrixWorld(true);
+    var lo=1e9, hi=-1e9, front=0, k, p, dep, nx;
+    for(k=0;k<4;k++){
+      p=_cv4[k].set((k&1)?hw:-hw,(k<2)?0.02:hgt,0);
+      s.obj.localToWorld(p);
+      dep=(p.x-cx)*fx+(p.y-cy)*fy+(p.z-cz)*fz;
+      if(dep<=0.05)continue;                 /* this corner is behind the lens */
+      front++;
+      nx=p.project(camera).x;
+      if(nx<lo)lo=nx;
+      if(nx>hi)hi=nx;
+    }
+    if(front===0){s.obj.visible=false;return;}   /* wholly behind the lens */
+    if(front<4)return;                           /* straddles the lens: still beside him */
+    if(hi<=-1||lo>=1)s.obj.visible=false;        /* whole quad outside the picture */
   });
 }
 function frame(){
