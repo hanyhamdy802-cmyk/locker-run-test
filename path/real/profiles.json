@@ -1,0 +1,70 @@
+{
+ "asphalt-A": {
+  "kind": "surface",
+  "texture": "asphalt.webp",
+  "repeat": 0.25,
+  "roughness": 0.92,
+  "tint": "#ffffff"
+ },
+ "floor-A": {
+  "kind": "surface",
+  "texture": "shopfloor.webp",
+  "repeat": 0.4,
+  "roughness": 0.7,
+  "tint": "#ffffff"
+ },
+ "concrete-A": {
+  "kind": "surface",
+  "texture": "concrete.webp",
+  "repeat": 0.5,
+  "roughness": 0.95,
+  "tint": "#ffffff"
+ },
+ "pav-A": {
+  "kind": "pavement",
+  "texture": "pavement.webp",
+  "repeat": 0.4,
+  "kerb": {
+   "h": 0.15,
+   "face": "kerbstone.webp",
+   "gutter": 0.34
+  }
+ },
+ "old-quarter": {
+  "kind": "dress",
+  "name": "الشارع القديم",
+  "tint": "#ffdcb4",
+  "props": "market",
+  "crowd": 0.62,
+  "facades": [
+   7,
+   0,
+   2,
+   1
+  ],
+  "pavementTint": "#d8cdbd"
+ },
+ "junction": {
+  "kind": "dress",
+  "name": "تقاطع وزحمة",
+  "tint": "#ffd0a8",
+  "props": "objects",
+  "crowd": 0.5,
+  "facades": [
+   3,
+   2,
+   7,
+   6
+  ],
+  "pavementTint": "#d2c7b6"
+ },
+ "interior-shop": {
+  "kind": "dress",
+  "name": "جوه المحل",
+  "tint": "#e8c89a",
+  "props": "none",
+  "crowd": 0,
+  "facades": [],
+  "pavementTint": "#8a7a66"
+ }
+}
