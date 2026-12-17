@@ -265,9 +265,25 @@
        the light instead. Large-format stone with faint joints only. */
     var shopfloor = tex(512, 512, function (g, w, h) {
       g.fillStyle = '#6f6047'; g.fillRect(0, 0, w, h);
-      for (var i = 0; i < 5200; i++) {
+      /* each slab a slightly different tone, so the floor has stone in it and
+         not one colour with joints drawn on */
+      for (var q = 0; q < 4; q++) {
+        var qx = (q % 2) * w / 2, qy = Math.floor(q / 2) * h / 2;
+        g.fillStyle = ['rgba(255,244,220,.045)', 'rgba(70,60,46,.06)', 'rgba(150,132,106,.05)', 'rgba(255,246,225,.03)'][q];
+        g.fillRect(qx, qy, w / 2, h / 2);
+      }
+      for (var i = 0; i < 9000; i++) {
         g.fillStyle = ['rgba(255,246,225,.07)', 'rgba(96,84,66,.09)', 'rgba(150,132,106,.09)'][i % 3];
-        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        g.fillRect(Math.random() * w, Math.random() * h, 1.6, 1.6);
+      }
+      /* veining: fine irregular lines through the stone */
+      for (var vn = 0; vn < 26; vn++) {
+        g.strokeStyle = 'rgba(58,49,38,' + (0.05 + Math.random() * 0.1) + ')';
+        g.lineWidth = 0.8 + Math.random() * 1.2;
+        var vx = Math.random() * w, vy = Math.random() * h;
+        g.beginPath(); g.moveTo(vx, vy);
+        for (var vs = 0; vs < 6; vs++) { vx += (Math.random() - 0.4) * 42; vy += (Math.random() - 0.5) * 42; g.lineTo(vx, vy); }
+        g.stroke();
       }
       /* large-format joints: one grout line each way, dark enough to read as
          tile at running speed instead of a plain sheet */
@@ -282,10 +298,36 @@
       g.moveTo(w / 2 + 2.6, 0); g.lineTo(w / 2 + 2.6, h);
       g.stroke();
     });
-    var shopwall = tex(256, 256, function (g, w, h) {
+    /* plaster, not a flat fill: broad patches where the skim has been patched
+       over, a fine tooth across the whole face, damp streaks running down from
+       the top, and scuffs at the height a hand or a crate reaches */
+    var shopwall = tex(512, 512, function (g, w, h) {
       g.fillStyle = '#d8c7a6'; g.fillRect(0, 0, w, h);
-      for (var i = 0; i < 1600; i++) { g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-      for (var j = 0; j < 400; j++) { g.fillStyle = 'rgba(120,98,74,.05)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+      for (var b = 0; b < 26; b++) {
+        var bx = Math.random() * w, by = Math.random() * h, br = 40 + Math.random() * 90;
+        var grd = g.createRadialGradient(bx, by, 0, bx, by, br);
+        var light = Math.random() > 0.5;
+        grd.addColorStop(0, light ? 'rgba(240,229,206,.30)' : 'rgba(150,128,98,.22)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(bx, by, br, 0, 6.2832); g.fill();
+      }
+      for (var i = 0; i < 5200; i++) {
+        g.fillStyle = ['rgba(255,255,255,.05)', 'rgba(120,100,74,.06)', 'rgba(160,142,112,.05)'][i % 3];
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      for (var d = 0; d < 16; d++) {
+        var dx = Math.random() * w, dw = 3 + Math.random() * 9, dl = 60 + Math.random() * 190;
+        var lg = g.createLinearGradient(0, 0, 0, dl);
+        lg.addColorStop(0, 'rgba(122,102,78,.20)');
+        lg.addColorStop(1, 'rgba(122,102,78,0)');
+        g.fillStyle = lg; g.fillRect(dx, 0, dw, dl);
+      }
+      for (var sc = 0; sc < 90; sc++) {
+        g.strokeStyle = 'rgba(112,94,70,' + (0.05 + Math.random() * 0.1) + ')';
+        g.lineWidth = 1 + Math.random() * 2;
+        var sx0 = Math.random() * w, sy0 = h * (0.35 + Math.random() * 0.6);
+        g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx0 + (Math.random() - 0.5) * 40, sy0 + 6 + Math.random() * 20); g.stroke();
+      }
     });
     var concrete = tex(256, 256, function (g, w, h) {
       g.fillStyle = '#9c9a95'; g.fillRect(0, 0, w, h);
@@ -591,6 +633,39 @@
       skirt.box(mx, sk0.y + 0.09, mz, 0.12, 0.18, Math.hypot(dx, dz), Math.atan2(-dz, dx) + Math.PI / 2);
     });
     addMesh(grp, skirt, M.dark, 'skirting', [1, 1]);
+    /* Light does not stop dead at a corner: it gathers dark where the wall
+       meets the floor and where it meets the ceiling, and without that the room
+       reads as flat panels of colour with no depth. Thin graded strips, not a
+       drawn-on band, so they follow the wall's own line. */
+    var gather = new Batch();
+    for (var gt = 0; gt < n; gt++) {
+      var g0 = gt * seg.len / n, g1 = (gt + 1) * seg.len / n;
+      for (var gs = -1; gs <= 1; gs += 2) {
+        var q0 = point(seg.s0 + g0, gs * (frame(seg.s0 + g0).w / 2 + 0.02));
+        var q1 = point(seg.s0 + g1, gs * (frame(seg.s0 + g1).w / 2 + 0.02));
+        var gm = frame(seg.s0 + (g0 + g1) / 2);
+        var mx2 = (q0.x + q1.x) / 2, mz2 = (q0.z + q1.z) / 2;
+        var dx2 = q1.x - q0.x, dz2 = q1.z - q0.z;
+        var ln2 = Math.hypot(dx2, dz2) + 0.02;
+        var ry2 = Math.atan2(-dz2, dx2) + Math.PI / 2;
+        gather.box(mx2, gm.y + 0.34, mz2, 0.05, 0.66, ln2, ry2);         /* foot of the wall */
+        gather.box(mx2, gm.y + cl - 0.28, mz2, 0.05, 0.56, ln2, ry2);     /* head of the wall */
+      }
+    }
+    addMesh(grp, gather, shadowMat(0.20), 'wallgather', [1, 1]);
+    var footShadow = new Batch();
+    for (var fs2 = 0; fs2 < n; fs2++) {
+      var h0 = fs2 * seg.len / n, h1 = (fs2 + 1) * seg.len / n;
+      for (var hs = -1; hs <= 1; hs += 2) {
+        var r0 = point(seg.s0 + h0, hs * (frame(seg.s0 + h0).w / 2 - 0.45));
+        var r1 = point(seg.s0 + h1, hs * (frame(seg.s0 + h1).w / 2 - 0.45));
+        var hm = frame(seg.s0 + (h0 + h1) / 2);
+        var hx = (r0.x + r1.x) / 2, hz = (r0.z + r1.z) / 2;
+        var hdx = r1.x - r0.x, hdz = r1.z - r0.z;
+        footShadow.box(hx, hm.y + 0.012, hz, 0.9, 0.012, Math.hypot(hdx, hdz) + 0.02, Math.atan2(-hdz, hdx) + Math.PI / 2);
+      }
+    }
+    addMesh(grp, footShadow, shadowMat(0.16), 'footshadow', [1, 1]);
     var lamps = new Batch(), lampHous = new Batch();
     var ln = Math.max(2, Math.round(seg.len / 9));
     for (var li = 0; li < ln; li++) {
@@ -945,7 +1020,7 @@
        shop door and carry the display window: lit inside, stock standing in it,
        glass in front, so from the street there is something to see. */
     var pan = new Batch(), winLit = new Batch(), winFrame = new Batch(),
-        winStock = new Batch(), winGlass = new Batch(), winSill = new Batch();
+        winStock = new Batch(), winStock2 = new Batch(), winGlass = new Batch(), winSill = new Batch();
     var halfOpen = f0.w / 2 - 0.3, panelW = 1.9, winW = 1.42, winH = 1.9;
     [-1, 1].forEach(function (sd) {
       var uOut = sd * halfOpen, uIn = sd * (halfOpen - panelW), mid = (uIn + uOut) / 2;
@@ -961,18 +1036,38 @@
       var sill = point(s0 - 0.34, mid);
       winSill.box(sill.x, wb - 0.16, sill.z, winW + 0.42, 0.14, 0.5, -f0.h);
       for (var k = 0; k < 3; k++) {
-        var kp = point(s0 - 0.06, mid - winW * 0.3 + k * (winW * 0.3));
-        winStock.box(kp.x, wb + 0.42 + (k % 2) * 0.06, kp.z, 0.34, 0.84, 0.5, -f0.h);
+        var kp = point(s0 - 0.13, mid - winW * 0.3 + k * (winW * 0.3));
+        winStock.box(kp.x, wb + 0.30, kp.z, 0.40, 0.60, 0.46, -f0.h);
+        winStock2.box(kp.x, wb + 0.78, kp.z, 0.34, 0.36, 0.40, -f0.h);
       }
       var gl = point(s0 - 0.36, mid);
       winGlass.box(gl.x, wm, gl.z, winW - 0.08, winH - 0.06, 0.05, -f0.h);
     });
     addMesh(grp, pan, M.shopwall || M.concrete, 'shopfrontage', [1, 1]);
-    addMesh(grp, winLit, M.lamp, 'windowlit', [1, 1]);
+    addMesh(grp, winLit, windowBackMat(), 'windowlit', [1, 1]);
     addMesh(grp, winFrame, M.dark, 'windowframe', [1, 1]);
     addMesh(grp, winSill, M.concrete, 'windowsill', [1, 1]);
-    addMesh(grp, winStock, M.goods, 'windowstock', [1, 1]);
+    addMesh(grp, winStock, M.counter || M.goods, 'windowstock', [1, 1]);
+    addMesh(grp, winStock2, M.goods, 'windowstock2', [1, 1]);
     addMesh(grp, winGlass, glassMat(), 'windowglass', [1, 1]);
+  }
+  /* the window's back wall: lit, but not so bright that the goods in front of
+     it are only a silhouette. Warm, mid-tone, with a little emission so the
+     shop reads as open at night as well as in the day. */
+  var WINDOW_BACK = null;
+  function windowBackMat() {
+    if (WINDOW_BACK) return WINDOW_BACK;
+    WINDOW_BACK = new THREE.MeshStandardMaterial({ color: 0x8a7350, emissive: 0xffb347,
+      emissiveIntensity: 0.30, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
+    return WINDOW_BACK;
+  }
+  var SHADOW_MATS = {};
+  function shadowMat(op) {
+    var k = op.toFixed(2);
+    if (SHADOW_MATS[k]) return SHADOW_MATS[k];
+    SHADOW_MATS[k] = new THREE.MeshBasicMaterial({ color: 0x2a2118, transparent: true,
+      opacity: op, depthWrite: false, side: THREE.DoubleSide });
+    return SHADOW_MATS[k];
   }
   var GLASS_MAT = null;
   function glassMat() {

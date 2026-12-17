@@ -221,6 +221,24 @@
      "y": 0.15,
      "halfWidth": 0.85,
      "facing": "right"
+    },
+    {
+     "name": "prop-slot-x0",
+     "kind": "prop",
+     "s": 4,
+     "u": 4.9,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
+    },
+    {
+     "name": "prop-slot-x1",
+     "kind": "prop",
+     "s": 14,
+     "u": -4.9,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "left"
     }
    ],
    "hazardLanes": [
@@ -360,6 +378,123 @@
      "y": 0.15,
      "halfWidth": 0.85,
      "facing": "left"
+    },
+    {
+     "name": "prop-slot-6",
+     "kind": "prop",
+     "s": 81,
+     "u": 5.2,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
+    },
+    {
+     "name": "prop-slot-7",
+     "kind": "prop",
+     "s": 87,
+     "u": -5.4,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "left"
+    },
+    {
+     "name": "prop-slot-x0",
+     "kind": "prop",
+     "s": 6,
+     "u": 5.05,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
+    },
+    {
+     "name": "prop-slot-x1",
+     "kind": "prop",
+     "s": 14,
+     "u": -5.3,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "left"
+    },
+    {
+     "name": "prop-slot-x2",
+     "kind": "prop",
+     "s": 22,
+     "u": 5.55,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
+    },
+    {
+     "name": "prop-slot-x3",
+     "kind": "prop",
+     "s": 30,
+     "u": -5.05,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "left"
+    },
+    {
+     "name": "prop-slot-x4",
+     "kind": "prop",
+     "s": 38,
+     "u": 5.3,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
+    },
+    {
+     "name": "prop-slot-x5",
+     "kind": "prop",
+     "s": 46,
+     "u": -5.55,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "left"
+    },
+    {
+     "name": "prop-slot-x6",
+     "kind": "prop",
+     "s": 54,
+     "u": 5.05,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
+    },
+    {
+     "name": "prop-slot-x7",
+     "kind": "prop",
+     "s": 62,
+     "u": -5.3,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "left"
+    },
+    {
+     "name": "prop-slot-x8",
+     "kind": "prop",
+     "s": 70,
+     "u": 5.55,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
+    },
+    {
+     "name": "prop-slot-x9",
+     "kind": "prop",
+     "s": 78,
+     "u": -5.05,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "left"
+    },
+    {
+     "name": "prop-slot-x10",
+     "kind": "prop",
+     "s": 86,
+     "u": 5.3,
+     "y": 0.15,
+     "halfWidth": 0.85,
+     "facing": "right"
     }
    ],
    "hazardLanes": [
