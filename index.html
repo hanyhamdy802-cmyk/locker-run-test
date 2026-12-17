@@ -213,7 +213,7 @@ var SPR="assets/sprites/";
 /* Omar's painted props are full-resolution cards in assets/, not sheet sprites */
 ["cart","stall","sacks","scooter","barberpole","awning"].forEach(function(k){loadImg(k,"assets/"+k+".webp");});
 /* The same art with its edges faded out, so a sky card has no visible border. */
-function featherTex(key,keepH,keepW){
+function featherTex(key,keepH,keepW,cloudOnly){
   var im=IMGS[key];if(!im)return tex(key);
   var w=im.naturalWidth,h=im.naturalHeight;
   var c=document.createElement("canvas");c.width=w;c.height=h;
@@ -224,6 +224,21 @@ function featherTex(key,keepH,keepW){
      skyline in it, stretched over the card. */
   var kh=keepH||1,kw=keepW||1;
   g.drawImage(im,0,0,Math.round(w*kw),Math.round(h*kh),0,0,w,h);
+  /* The card's own blue is a darker sky than the one behind it (art ~#4e8cbd
+     against a #69b7ef background), so wherever the card's blue showed it read as
+     a soft blue mass lying across the real sky. Keep the clouds and throw the
+     card's blue away: alpha comes from how bright the pixel is, so only the
+     painted cumulus survives and it can never fight the scene's sky colour. */
+  if(cloudOnly){
+    var id=g.getImageData(0,0,w,h),px=id.data,i2;
+    for(i2=0;i2<px.length;i2+=4){
+      var lum=(0.2126*px[i2]+0.7152*px[i2+1]+0.0722*px[i2+2])/255;
+      var a=(lum-0.62)/0.20;if(a<0)a=0;if(a>1)a=1;
+      a=a*a*(3-2*a);
+      px[i2+3]=Math.round(px[i2+3]*a);
+    }
+    g.putImageData(id,0,0);
+  }
   g.globalCompositeOperation="destination-in";
   var hz=g.createLinearGradient(0,0,w,0);
   hz.addColorStop(0,"rgba(0,0,0,0)");hz.addColorStop(0.17,"rgba(0,0,0,1)");
@@ -1591,7 +1606,7 @@ function buildWorld(){
      on a canvas with its edges feathered to zero alpha, so it melts into the
      gradient instead of ending on a straight line. */
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
-    new THREE.MeshBasicMaterial({map:featherTex("backdrop",0.34,0.52),fog:false,transparent:true,depthWrite:false}));
+    new THREE.MeshBasicMaterial({map:featherTex("backdrop",0.34,0.52,true),fog:false,transparent:true,depthWrite:false}));
   backdropMesh.position.set(0,28,-172);worldGroup.add(backdropMesh);
   backdropNightMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
     new THREE.MeshBasicMaterial({map:tex("backdropNight"),fog:false,transparent:true,opacity:0}));
@@ -1654,12 +1669,42 @@ function buildWorld(){
      instanced meshes for the whole street, so the skyline gets its clutter for
      two draw calls instead of sixty. */
   var ROOF_N=30;
+  /* the roof props test against the block walls to know whether their own roof
+     is really in the frame */
+  var _roofOccl=[];
   var stairMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2.3,1.5,2.5),
     new THREE.MeshStandardMaterial({map:plasterMap,color:0xa89c86,roughness:0.98}),ROOF_N);
   stairMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   stairMesh.frustumCulled=false;worldGroup.add(stairMesh);
-  var dishMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46,0.46,0.06,12),
-    new THREE.MeshStandardMaterial({color:0xcfd3d8,roughness:0.55,metalness:0.35}),ROOF_N);
+  /* A dish has to read as a dish: a concave face that catches the key light on
+     one side and falls into shadow on the other, a feed arm and horn, and a post
+     and bracket standing on the roof. A flat pale cylinder read as a white
+     sticker pasted on the sky, which is exactly the flat-shape failure the
+     roofline was meant to fix. One merged geometry, so it is still one draw
+     call for every dish in the street. */
+  var dishGeo=(function(){
+    var BGU=THREE.BufferGeometryUtils,parts=[];
+    var prof=[];
+    for(var i=0;i<=7;i++){
+      var t=i/7;
+      prof.push(new THREE.Vector2(Math.max(0.04,0.72*Math.sin(t*Math.PI*0.5)),0.22*t*t-0.22));
+    }
+    parts.push(new THREE.LatheGeometry(prof,16));
+    var arm=new THREE.CylinderGeometry(0.030,0.030,0.52,6);arm.translate(0,0.12,0);parts.push(arm);
+    var horn=new THREE.CylinderGeometry(0.085,0.050,0.13,8);horn.translate(0,0.44,0);parts.push(horn);
+    /* the mount has to read as a mount: a thick pole standing on the roof slab
+       and a bracket into the back of the dish. A thin post vanished at street
+       distance and left the dish looking pasted on the sky. */
+    var post=new THREE.CylinderGeometry(0.085,0.105,1.55,8);post.translate(0,-0.86,0);parts.push(post);
+    var brk=new THREE.CylinderGeometry(0.055,0.055,0.38,6);brk.rotateZ(Math.PI*0.5);brk.translate(0.20,-0.22,0);parts.push(brk);
+    var stay=new THREE.CylinderGeometry(0.035,0.035,0.66,6);stay.rotateZ(Math.PI*0.34);stay.translate(0.22,-0.58,0);parts.push(stay);
+    var merged=BGU&&BGU.mergeGeometries?BGU.mergeGeometries(parts,false):null;
+    if(!merged){merged=new THREE.CylinderGeometry(0.46,0.46,0.06,12);}
+    parts.forEach(function(g){if(g!==merged)g.dispose();});
+    return merged;
+  })();
+  var dishMesh=new THREE.InstancedMesh(dishGeo,
+    new THREE.MeshStandardMaterial({color:0x8f959b,roughness:0.72,metalness:0.10,side:THREE.DoubleSide}),ROOF_N);
   dishMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   dishMesh.frustumCulled=false;worldGroup.add(dishMesh);
   var _rm=new THREE.Matrix4(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),
@@ -1670,6 +1715,7 @@ function buildWorld(){
      and bending after it is skinned, so the baked prop stayed where the block had
      been and the stair heads hung in the sky over the roofline. */
   var _roofProps=[];
+  var _roofRay=new THREE.Raycaster(),_roofV=new THREE.Vector3(),_roofDir=new THREE.Vector3();
   function syncRoofProps(){
     var n=0;
     for(var i=0;i<_roofProps.length;i++){
@@ -1685,13 +1731,50 @@ function buildWorld(){
         continue;
       }
       _rq.setFromEuler(_re.set(0,p.grp.rotation.y,0)); /* the block's own yaw */
+      /* A prop may only draw where its own roof is actually in the frame. If a
+         nearer building hides that roof, the prop would be a pale speck hanging
+         in the sky gap over the street, which is what the dishes were doing.
+         The point tested is the prop's foot on the roof slab, not the prop
+         itself: a dish 1 m above a roof that a nearer building hides still pokes
+         into the sky gap, and that is the speck the rule is meant to kill.
+         Anything past 90 m is a speck that cannot read as an object, so it goes
+         too. */
+      _rp.set(p.sgn*0.15,p.hgt+0.15,3.6).applyQuaternion(_rq).add(p.grp.position);
+      _roofV.copy(_rp);worldGroup.localToWorld(_roofV);
+      var rdist=_roofV.distanceTo(camera.position);
+      var hidden=(rdist>90);
+      if(!hidden){
+        _roofDir.copy(_roofV).sub(camera.position).normalize();
+        _roofRay.set(camera.position,_roofDir);
+        _roofRay.far=rdist-0.9;
+        var rh=_roofRay.intersectObjects(_roofOccl,false);
+        for(var k2=0;k2<rh.length;k2++){
+          if(rh[k2].object.parent!==p.grp){hidden=true;break;}
+        }
+      }
+      if(hidden){
+        _rm.makeScale(0,0,0);
+        stairMesh.setMatrixAt(i,_rm);dishMesh.setMatrixAt(i,_rm);
+        continue;
+      }
       _rp.set(p.sgn*0.15,p.hgt+0.7,3.6).applyQuaternion(_rq).add(p.grp.position);
       _rs.set(1,0.82+((i*7)%5)*0.10,1);
       _rm.compose(_rp,_rq,_rs);stairMesh.setMatrixAt(i,_rm);
-      _re.set(-0.92,0,p.sgn*0.38);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
-      _rp.set(-p.sgn*0.45,p.hgt+1.42,-4.4).applyQuaternion(_rq).add(p.grp.position);
-      _rs.set(1,1,1);
-      _rm.compose(_rp,_rq2,_rs);dishMesh.setMatrixAt(i,_rm);
+      /* A dish goes on the near edge of the roof, on the buildings tall enough
+         to stand above their neighbours: set back on a short block it was always
+         behind the block in front of it, and a dish nobody can see is not a
+         dish. */
+      /* and only inside 45 m, where the dish is big enough on screen to read as
+         a dish: past that it is a speck on the skyline, which is the failure
+         this whole pass is meant to remove */
+      if(p.hgt<13.5||rdist>45){
+        _rm.makeScale(0,0,0);dishMesh.setMatrixAt(i,_rm);
+      }else{
+        _re.set(-0.78,0,p.sgn*0.42);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
+        _rp.set(-p.sgn*0.30,p.hgt+1.78,4.6).applyQuaternion(_rq).add(p.grp.position);
+        _rs.set(1,1,1);
+        _rm.compose(_rp,_rq2,_rs);dishMesh.setMatrixAt(i,_rm);
+      }
     }
     stairMesh.count=n;dishMesh.count=n;
     stairMesh.instanceMatrix.needsUpdate=true;
@@ -1737,6 +1820,7 @@ function buildWorld(){
       var par=new THREE.Mesh(new THREE.BoxGeometry(1.62,0.8,13.4),
         new THREE.MeshStandardMaterial({map:plasterMap,color:0xa99d88,roughness:1.0}));
       par.position.set(0,hi+0.4,0);bGrp.add(par);
+      _roofOccl.push(wall,par);
       /* the roofline above the facades: a stair head and a dish on every block,
          drawn as two instanced meshes for the whole street rather than two
          meshes a block, so the skyline gets its clutter for two draw calls. */
