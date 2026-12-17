@@ -322,8 +322,8 @@
        shop's own surfaces down a notch so the floor reads as warm stone. The
        door, the lit back wall and the wordmark keep their level, so they stay
        the brightest things in there. */
-    MATS.floor.color.setScalar(0.72);
-    MATS.shopwall.color.setScalar(0.78);
+    MATS.floor.color.setRGB(0.56, 0.48, 0.38);
+    MATS.shopwall.color.setRGB(0.46, 0.41, 0.34);
     return MATS;
   }
 
@@ -702,13 +702,17 @@
         for (var s5 = run[0]; s5 < run[1]; s5 += 2.6) {
           if (side < 0 && s5 > 23.5 && s5 < 30.5) continue;   /* clear of the counter */
           var ra = at(s5, ru);
-          rails.box(ra.p.x, ra.f.y + 1.62, ra.p.z, 0.07, 0.07, 2.3, -ra.f.h);
-          rails.box(ra.p.x, ra.f.y + 1.9, ra.p.z, 0.05, 0.5, 0.05, -ra.f.h);
-          for (var k3 = 0; k3 < 5; k3++) {
-            var cs = s5 - 1.0 + k3 * 0.5;
-            var ca = at(cs, ru - side * 0.22);
+          /* one thin bar, and below it pieces that are thin and tall, hanging at
+             slightly different heights with a gap between them and a gap under
+             the hem, so they read as clothes and not as boxes on a shelf */
+          rails.box(ra.p.x, ra.f.y + 1.66, ra.p.z, 0.05, 0.05, 2.3, -ra.f.h);
+          rails.box(ra.p.x, ra.f.y + 1.92, ra.p.z, 0.04, 0.46, 0.04, -ra.f.h);
+          for (var k3 = 0; k3 < 4; k3++) {
+            var cs = s5 - 0.96 + k3 * 0.46;
+            var ca = at(cs, ru - side * 0.20);
             var cb = [clothA, clothB, clothC][k3 % 3];
-            cb.box(ca.p.x, ca.f.y + 1.22, ca.p.z, 0.13, 0.72, 0.34, -ca.f.h);
+            var hgt2 = 0.80 + (k3 % 3) * 0.07;
+            cb.box(ca.p.x, ca.f.y + 1.02 + (k3 % 2) * 0.05, ca.p.z, 0.05, hgt2, 0.26, -ca.f.h);
           }
         }
       });
@@ -793,11 +797,11 @@
       var ru2 = sd * (RW - 0.55);
       for (var bs = 1.5; bs < RL - 1.3; bs += 2.1) {
         var rp = bp(bs, ru2, 1.55);
-        brails.box(rp.x, rp.y, rp.z, 0.06, 0.06, 2.0, -h);
-        brails.box(rp.x, rp.y + 0.3, rp.z, 0.05, 0.5, 0.05, -h);
+        brails.box(rp.x, rp.y + 0.10, rp.z, 0.05, 0.05, 2.0, -h);
+        brails.box(rp.x, rp.y + 0.36, rp.z, 0.04, 0.44, 0.04, -h);
         for (var k4 = 0; k4 < 4; k4++) {
-          var cp = bp(bs - 0.75 + k4 * 0.5, ru2 - sd * 0.22, 1.18);
-          (k4 % 2 ? bclothA : bclothB).box(cp.x, cp.y, cp.z, 0.12, 0.68, 0.32, -h);
+          var cp = bp(bs - 0.72 + k4 * 0.46, ru2 - sd * 0.20, 0.96 + (k4 % 2) * 0.05);
+          (k4 % 2 ? bclothA : bclothB).box(cp.x, cp.y, cp.z, 0.05, 0.80 + (k4 % 3) * 0.07, 0.26, -h);
         }
       }
     });
