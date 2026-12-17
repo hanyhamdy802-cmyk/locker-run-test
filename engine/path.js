@@ -753,7 +753,13 @@
     addMesh(grp, dt, M.lamp, 'threshold', [1, 1]);
     /* a lamp over the door, so the opening is warm rather than a hole */
     var gp = point(seg.s0 + seg.len - 1.1, 0);
-    dl.box(gp.x, fe.y + dh + 0.62, gp.z, 1.5, 0.12, 0.42, -fe.h);
+    dl.box(gp.x, fe.y + dh + 0.62, gp.z, 0.80, 0.09, 0.30, -fe.h);
+    /* a dark housing around it: bare, the lit slab reads as a stray white sliver
+       on the wall above the opening */
+    var lampHous = new Batch();
+    lampHous.box(gp.x, fe.y + dh + 0.70, gp.z, 0.96, 0.08, 0.40, -fe.h);
+    lampHous.box(gp.x, fe.y + dh + 0.56, gp.z, 0.96, 0.04, 0.40, -fe.h);
+    addMesh(grp, lampHous, M.dark, 'doorlamphousing', [1, 1]);
     addMesh(grp, dl, M.lamp, 'doorlamp', [1, 1]);
 
     /* the room behind the opening */
@@ -771,7 +777,11 @@
       shell.box(w.x, w.y, w.z, 0.35, cl, RL, -h);
     });
     q = bp(RL, 0, cl / 2);        shell.box(q.x, q.y, q.z, RW * 2, cl, 0.35, -h);
-    addMesh(grp, shell, M.shopwall || M.concrete, 'backroom', [1, 1]);
+    /* the sales floor's walls are a warmer, deeper plaster than the shop's own,
+       so the room does not read as a white box through the doorway */
+    var bwall = (M.shopwall || M.concrete).clone();
+    bwall.color = new THREE.Color(0x9c8a6c);
+    addMesh(grp, shell, bwall, 'backroom', [1, 1]);
     addMesh(grp, bfloor, M.floor, 'backroomfloor', [1, 1]);
     var bfit = new Batch(), blit = new Batch();
     q = bp(RL * 0.45, RW * 0.74, 0.5); bfit.box(q.x, q.y, q.z, 0.7, 1.0, 1.8, -h);
@@ -804,7 +814,13 @@
        blown-out white rectangle through the door; instead the wall is plaster,
        with a warm lit band along its foot and the wordmark on it. */
     q = bp(RL - 0.30, 0, cl * 0.5); shell.box(q.x, q.y, q.z, RW * 2, cl, 0.12, -h);
-    q = bp(RL - 0.42, 0, 0.42); blit.box(q.x, q.y, q.z, RW * 1.6, 0.55, 0.08, -h);
+    /* light in that room comes from three small panels in housings on its
+       ceiling, not from a glowing band along the wall, which read as a blown-out
+       white surface through the doorway. */
+    [1.6, 3.5, 5.4].forEach(function (bd) {
+      q = bp(bd, 0, cl - 0.30); blit.box(q.x, q.y, q.z, 0.62, 0.10, 0.62, -h);
+      q = bp(bd, 0, cl - 0.22); shell.box(q.x, q.y, q.z, 0.78, 0.10, 0.78, -h);
+    });
     /* and the wordmark on it, sized to be read from the entrance */
     var latB = { x: Math.cos(h), z: -Math.sin(h) };
     var wq = bp(RL - 0.42, 0, 1.95);
