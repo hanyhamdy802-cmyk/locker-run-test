@@ -190,6 +190,15 @@ var CAM={fov:65,back:7.6,h:5.40,lookH:3.30,lookA:16.0};
 /* camera aim: 'cur' aims along the player's tangent, 'a' aims at the path point
    16 m ahead. Query ?cam=a picks the second; nothing else changes. */
 var CAM_AIM=(function(){var m=/[?&]cam=([a-z]+)/.exec(location.search);return m?m[1]:'cur';})();
+/* The lens now aims at the point on the PATH 4 m ahead instead of along the
+   runner's tangent. On a straight the two are the same line, so nothing changes
+   there; on the corner the tangent aimed the lens into the inside wall and the
+   player could not see the bend. 4 m is the lead that keeps road in front of him
+   and clearance on every edge of the frame (0 put half the screen on a facade,
+   8 put him one pixel off the left edge).
+   ?lead=<m> overrides it for review, and ?lead=0 gives the old tangent frame, so
+   nobody has to rebuild the build to look at the other two. */
+var CAM_LEAD=(function(){var m=/[?&]lead=([0-9.]+)/.exec(location.search);return m?parseFloat(m[1]):4;})();
 var camera=new THREE.PerspectiveCamera(CAM.fov,0.5625,0.1,360);
 var hemiLight=new THREE.HemisphereLight(0xd8efff,0x8a6a44,1.24);
 scene.add(hemiLight);
@@ -4771,10 +4780,11 @@ function update(dt){
   camera.position.set(pfCam.x+state.heroX*0.44*ch-CAM.back*sh2,
     (pfCam.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
     pfCam.z+state.heroX*0.44*sh2+CAM.back*ch);
-  if(CAM_AIM==='a'){
-    /* A: aim at the point on the PATH 16 m ahead, so the lens follows the road
+  var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
+  if(_aimAhead!==null){
+    /* aim at the point on the PATH that far ahead, so the lens follows the road
        round the corner instead of cutting across it */
-    var lp=pathAt(state.dist+CAM.lookA);
+    var lp=pathAt(state.dist+_aimAhead);
     var lc=Math.cos(lp.h), ls=Math.sin(lp.h);
     camera.lookAt(lp.x+state.heroX*0.62*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+state.heroX*0.62*ls);
   }else{
@@ -4944,6 +4954,8 @@ window.__game={
   step:function(dt){update(dt);renderer.render(scene,camera);},
   stepLogic:function(dt){update(dt);},
   render:function(){renderer.render(scene,camera);},
+  setLead:function(v){CAM_LEAD=(v>0?v:0);},
+  getLead:function(){return CAM_LEAD;},
   renderer:renderer,scene:scene,scrollers:scrollers,heroMeshes:heroMeshes,billboardMats:billboardMats,
   obstaclePool:obstaclePool,heroGroup:heroGroup,camera:camera,keyPool:keyPool,cam:CAM,
   shadowProxies:shadowProxies,shadowInst:shadowInst

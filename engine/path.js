@@ -379,7 +379,16 @@
     'works':         [{base:'#bfb3a0',win:'#23242a',glass:'#4f7288',rows:2,cols:7,band:1,   cad:14.6,h0:9.4, hStep:2.2,balc:0}]
   };
   var SKIN_MATS = {};
+  /* The route file gives s02 and s03 the same dress key, so on its own the
+     narrowing would be the junction again with a different width. The table's
+     geometry is signed off and stays exactly as it is; the slice overrides the
+     dress of the narrowing here instead, so the two read as different places. */
+  var DRESS_OVERRIDE = {
+    's03': {base:'#c2b198', win:'#1d1f26', glass:'#44677d', rows:3, cols:7, band:2, cad:9.4, h0:10.2, hStep:1.1, balc:0}
+  };
   function skinFor(seg) {
+    var ov = DRESS_OVERRIDE[String(seg.id || '')];
+    if (ov) return ov;
     var list = SKINS[seg.dress] || SKINS['junction'];
     /* two stretches that share a dress still do not dress identically: the
        variant steps with the segment's own id, so the turn is not a copy of
@@ -407,7 +416,26 @@
           g.fillStyle = sk.base; g.fillRect(wx - 5, wy + wh, ww + 10, 4);
         }
       }
-      if (sk.band) {
+      if (sk.band === 2) {
+        /* the narrowing: a deep arcade instead of a shopfront band. Tall
+           openings with warm light inside and a plaster header over them, so
+           the two streets do not share a ground floor either. */
+        g.fillStyle = 'rgba(52,44,38,.90)'; g.fillRect(0, h - 150, w, 134);
+        for (var ax = 10; ax < w - 40; ax += 74) {
+          g.beginPath();
+          g.moveTo(ax, h - 26); g.lineTo(ax, h - 108);
+          g.quadraticCurveTo(ax + 26, h - 146, ax + 52, h - 108);
+          g.lineTo(ax + 52, h - 26); g.closePath();
+          g.fillStyle = 'rgba(18,16,16,.95)'; g.fill();
+          g.beginPath();
+          g.moveTo(ax + 6, h - 26); g.lineTo(ax + 6, h - 106);
+          g.quadraticCurveTo(ax + 26, h - 138, ax + 46, h - 106);
+          g.lineTo(ax + 46, h - 26); g.closePath();
+          g.fillStyle = 'rgba(236,186,116,.42)'; g.fill();
+          g.fillStyle = 'rgba(120,96,70,.55)'; g.fillRect(ax + 6, h - 60, 40, 5);
+        }
+        g.fillStyle = 'rgba(246,238,222,.60)'; g.fillRect(0, h - 156, w, 8);
+      } else if (sk.band) {
         /* a shopfront band along the ground floor: a different street at eye
            level, which is where the player actually looks */
         g.fillStyle = 'rgba(40,42,50,.86)'; g.fillRect(0, h - 92, w, 76);
