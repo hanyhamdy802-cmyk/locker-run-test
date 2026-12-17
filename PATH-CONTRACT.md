@@ -390,7 +390,14 @@ The two traps this test exists to catch:
 2. `node tools/check-segments.js path/path.json segments/` — a GLB per segment,
    no baked transform, road surface on local y=0, entry and exit cross-sections
    matching `wIn`/`wOut` within 0.02 m, length matching `len`, and the per-segment
-   cost against the budget.
+   cost against the budget. The surface at each end is taken **from the geometry,
+   not from the declared surface**: a segment that declares a step or a drop
+   begins with an apron of the previous material, so the declared surface starts
+   at the riser and the entry plane legitimately carries something else. That
+   case is a note. The same material change with no step or drop declared is an
+   error, an apron whose far edge does not land on the declared riser `s` is an
+   error, and an exit seam that cannot be measured while the next segment's entry
+   verifies is a joint failure, not a warning. `--self-test` seeds all four.
 3. Rendered frames at 390 wide at every joint, from the chase camera, plus one
    inside each `interior`, one on the stair up, one on the stair down, one on the
    roof before the gap and one on the landing after the drop.
@@ -402,7 +409,7 @@ The two traps this test exists to catch:
 Nothing is pushed to the trial branch until all five pass and main has the
 frames.
 
-## 12. Review notes — a suspected defect and the test that disproved it
+## 13. Review notes — a suspected defect and the test that disproved it
 
 17 Dec: a wedge of geometry at the inside of the 26 m turn in a 3D joint
 preview looked like it projected into the roadway. It did not, and the record is

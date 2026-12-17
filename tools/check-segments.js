@@ -105,8 +105,8 @@ function transformFaults(g) {
   return bad;
 }
 
-function checkSegment(seg, dir) {
-  const errors = [], warnings = [];
+function checkSegment(seg, dir, nextSeg) {
+  const errors = [], warnings = [], notes = [];
   const file = path.join(dir, seg.id + '.glb');
   if (!fs.existsSync(file)) { errors.push(`${seg.id}: missing ${file}`); return { errors, warnings }; }
   let g;
@@ -161,34 +161,92 @@ function checkSegment(seg, dir) {
   /* entry and exit cross sections, measured in the segment's own frame: on the
      z axis for a straight, on the arc for an arc. An arc's z extent is the
      radius plus a bit, never its length, so comparing the two is meaningless. */
-  let entry = [], exit = [], arcSpan = null;
-  if (seg.type === 'arc') {
-    const dir = seg.arcDir || 1, r = seg.r || 0;
-    const cx = dir * r, cz = 0;                    // centre in the segment frame
-    const ang = p => {
-      const vx = p[0] - cx, vz = p[2] - cz, ax = -dir * r, az = 0;
-      return Math.atan2(ax * vz - az * vx, ax * vx + az * vz);
-    };
-    const radial = p => Math.hypot(p[0] - cx, p[2] - cz);
-    const A = (seg.len / r) * dir;                 // total sweep
-    const tolA = TOL_END / Math.max(1, r);
+  /* ---- end cross-sections: which surface primitive is actually present ----
+     The declared surface does not have to span the whole segment. A segment
+     that declares a threshold step begins with an apron of the previous
+     material: s04 declares floor-A and starts with 1.5 m of asphalt-A before
+     the riser at s 1.5. Measuring the entry against the declared surface alone
+     reports "no road-surface vertices at the entry plane" on correct geometry,
+     and that false positive would have sent the segment back for a fourth cut.
+     So the surface at each end comes from the geometry, and the declared
+     surface is compared against it afterwards: a different material at an end
+     is expected where the table declares a step or drop, and an error
+     everywhere else. */
+  let arcSpan = null;
+  const isArc = seg.type === 'arc';
+  const aDir = seg.arcDir || 1, aR = seg.r || 0, aCx = aDir * aR;
+  const aA = isArc ? (seg.len / aR) * aDir : 0;              // total sweep
+  const aTol = isArc ? TOL_END / Math.max(1, aR) : 0;
+  const angOf = (p) => { const vx = p[0] - aCx, vz = p[2]; return Math.atan2((-aDir * aR) * vz, (-aDir * aR) * vx); };
+  const radialOf = (p) => Math.hypot(p[0] - aCx, p[2]);
+  const uOf = (p) => isArc ? aDir * (radialOf(p) - aR) : p[0];
+  const sOf = (p) => isArc ? angOf(p) * aR * aDir : -p[2];
+  const atEnd = (p, which) => isArc
+    ? Math.abs(angOf(p) - (which === 'entry' ? 0 : aA)) <= aTol
+    : Math.abs(p[2] - (which === 'entry' ? 0 : -seg.len)) <= TOL_END;
+  if (isArc) {
     let aMin = 1e9, aMax = -1e9;
     for (const p of roadPts) {
-      const a = ang(p);
+      const a = angOf(p);
       if (a < aMin) aMin = a;
       if (a > aMax) aMax = a;
-      if (Math.abs(a) <= tolA) entry.push([dir * (radial(p) - r), p[1], 0]);
-      if (Math.abs(a - A) <= tolA) exit.push([dir * (radial(p) - r), p[1], 0]);
     }
-    arcSpan = dir > 0 ? aMax - Math.min(0, aMin) : Math.max(0, aMax) - aMin;
-    const measured = Math.abs(arcSpan) * r;
+    arcSpan = aDir > 0 ? aMax - Math.min(0, aMin) : Math.max(0, aMax) - aMin;
+    const measured = Math.abs(arcSpan) * aR;
     if (Math.abs(measured - seg.len) > 0.30) {
-      errors.push(`${seg.id}: the geometry sweeps ${(Math.abs(arcSpan) * 180 / Math.PI).toFixed(1)} degrees = ${measured.toFixed(2)} m of arc, the table says len ${seg.len} (r ${r}, ${(seg.len / r * 180 / Math.PI).toFixed(1)} degrees)`);
+      errors.push(`${seg.id}: the geometry sweeps ${(Math.abs(arcSpan) * 180 / Math.PI).toFixed(1)} degrees = ${measured.toFixed(2)} m of arc, the table says len ${seg.len} (r ${aR}, ${(seg.len / aR * 180 / Math.PI).toFixed(1)} degrees)`);
     }
   } else {
     if (bbox.z[1] > TOL_END) errors.push(`${seg.id}: geometry extends to z=+${bbox.z[1].toFixed(2)}; the segment runs from z=0 towards -Z`);
     if (Math.abs(bbox.z[0] + seg.len) > TOL_END) errors.push(`${seg.id}: geometry ends at z=${bbox.z[0].toFixed(2)} but the table says len ${seg.len} (expected ${(-seg.len).toFixed(2)})`);
-    entry = near(0, TOL_END); exit = near(-seg.len, TOL_END);
+  }
+
+  /* surface primitives: everything that is not structure. The structural
+     families are the contract's, so this list is the contract's too. */
+  const STRUCTURAL = /kerb|pav|wall|jamb|portal|ceiling/i;
+  const surfPrims = prims.filter(p => !STRUCTURAL.test(p.material || ''));
+  const endGroups = (which) => {
+    const by = new Map();
+    for (const p of surfPrims) for (const v of p.pts) {
+      if (!atEnd(v, which)) continue;
+      const g = by.get(p.material) || { material: p.material, span: 0, n: 0, pts: [] };
+      const u = Math.abs(uOf(v));
+      if (u > g.span) g.span = u;
+      g.pts.push([uOf(v), v[1], 0]); g.n++;
+      by.set(p.material, g);
+    }
+    return [...by.values()];
+  };
+  const pickSurf = (gs) => gs.find(g => isSurface(g.material)) || gs.slice().sort((a, b) => b.n - a.n)[0] || null;
+  const eGroups = endGroups('entry'), xGroups = endGroups('exit');
+  const eSurf = pickSurf(eGroups), xSurf = pickSurf(xGroups);
+  const entry = eSurf ? eSurf.pts : [], exit = xSurf ? xSurf.pts : [];
+  const stepDecl = (seg.step && seg.step.s > 0) ? seg.step : null;
+  const dropDecl = (seg.drop && seg.drop.s >= 0) ? seg.drop : null;
+  if (eSurf && !isSurface(eSurf.material)) {
+    if (stepDecl || dropDecl) {
+      notes.push(`${seg.id}: the entry plane carries ${eSurf.material}, not the declared ${seg.surface}: expected, the table declares a ${stepDecl ? 'step at s=' + stepDecl.s : 'drop at s=' + dropDecl.s} and the declared surface starts at the riser`);
+    } else {
+      errors.push(`${seg.id}: the entry plane carries ${eSurf.material}, not the declared ${seg.surface}, and the segment declares no step or drop: the declared surface has to span the entry (materials at the entry plane: ${eGroups.map(g => g.material).join(', ')})`);
+    }
+  }
+  if (xSurf && !isSurface(xSurf.material)) {
+    const nxStepped = nextSeg && ((nextSeg.step && nextSeg.step.s > 0) || (nextSeg.drop && nextSeg.drop.s >= 0));
+    if (nxStepped) {
+      notes.push(`${seg.id}: the exit plane carries ${xSurf.material}, not the declared ${seg.surface}: expected, ${nextSeg.id} declares the step or drop this apron feeds`);
+    } else {
+      errors.push(`${seg.id}: the exit plane carries ${xSurf.material}, not the declared ${seg.surface}, and neither this segment nor the next declares a step or drop (materials at the exit plane: ${xGroups.map(g => g.material).join(', ')})`);
+    }
+  }
+  /* a declared step puts the riser at a known s, so the apron's far edge has to
+     land there. An apron of the wrong depth moves the riser, and every
+     measurement further down the segment is then offset by it. */
+  if (stepDecl && eSurf && !isSurface(eSurf.material)) {
+    let far = -Infinity;
+    for (const p of surfPrims) if (p.material === eSurf.material) for (const v of p.pts) far = Math.max(far, sOf(v));
+    if (Math.abs(far - stepDecl.s) > TOL_END + 0.05) {
+      errors.push(`${seg.id}: the ${eSurf.material} apron runs to s=${far.toFixed(2)} but the table puts the riser at s=${stepDecl.s}: the riser is in the wrong place`);
+    }
   }
 
   // entry and exit cross sections
@@ -230,8 +288,8 @@ function checkSegment(seg, dir) {
   }
   if (entry.length) {
     const want = seg.wIn / 2, got = halfSpan(entry);
-    if (got < want - TOL_SPAN) errors.push(`${seg.id}: entry cross-section only reaches |x|=${got.toFixed(2)}; the table declares a ${seg.wIn} m road (|x|=${want.toFixed(2)})`);
-  } else warnings.push(`${seg.id}: no road-surface vertices within ${TOL_END} m of the entry plane, so the entry seam is unverified`);
+    if (got < want - TOL_SPAN) errors.push(`${seg.id}: entry cross-section (${eSurf.material}) only reaches |u|=${got.toFixed(2)}; the table declares a ${seg.wIn} m road (|u|=${want.toFixed(2)})`);
+  } else warnings.push(`${seg.id}: no surface vertices within ${TOL_END} m of the entry plane (materials found: ${surfPrims.map(p => p.material).join(', ') || 'none'}), so the entry seam is unverified`);
   /* the kerbstone band: inner edge on the kerb face at w/2, outer 0.15 out */
   if (kerbPrims.length) {
     const kp = kerbPrims.reduce((a, p) => a.concat(p.pts), []);
@@ -264,8 +322,8 @@ function checkSegment(seg, dir) {
 
   if (exit.length) {
     const want = seg.wOut / 2, got = halfSpan(exit);
-    if (got < want - TOL_SPAN) errors.push(`${seg.id}: exit cross-section only reaches |x|=${got.toFixed(2)}; the table declares ${seg.wOut} m (|x|=${want.toFixed(2)}), which is the joint with the next segment`);
-  } else warnings.push(`${seg.id}: no road-surface vertices within ${TOL_END} m of the exit plane, so the exit seam is unverified`);
+    if (got < want - TOL_SPAN) errors.push(`${seg.id}: exit cross-section (${xSurf.material}) only reaches |u|=${got.toFixed(2)}; the table declares ${seg.wOut} m (|u|=${want.toFixed(2)}), which is the joint with the next segment`);
+  } else warnings.push(`${seg.id}: no surface vertices within ${TOL_END} m of the exit plane (materials found: ${surfPrims.map(p => p.material).join(', ') || 'none'}), so the exit seam is unverified`);
 
   // cost
   const primCount = (g.json.meshes || []).reduce((a, m) => a + (m.primitives || []).length, 0);
@@ -283,17 +341,20 @@ function checkSegment(seg, dir) {
   const bytes = fs.statSync(file).size;
   if (primCount > BUDGET_PRIMS) warnings.push(`${seg.id}: ${primCount} primitives, over the ${BUDGET_PRIMS} per-segment budget (merge by material before delivery)`);
   if (textures > 4) warnings.push(`${seg.id}: ${textures} textures, over the 4 per segment the budget allows`);
-  return { errors, warnings, cost: { id: seg.id, prims: primCount, tris: Math.round(tris), textures, bytes },
+  return { errors, warnings, notes, cost: { id: seg.id, prims: primCount, tris: Math.round(tris), textures, bytes },
     ends: { entrySpan: entry.length ? +halfSpan(entry).toFixed(3) : null,
-            exitSpan: exit.length ? +halfSpan(exit).toFixed(3) : null } };
+            exitSpan: exit.length ? +halfSpan(exit).toFixed(3) : null,
+            entrySurface: eSurf ? eSurf.material : null,
+            exitSurface: xSurf ? xSurf.material : null } };
 }
 
 function checkAll(pathJson, dir) {
-  const errors = [], warnings = [], costs = [], joints = [], ends = {};
+  const errors = [], warnings = [], notes = [], costs = [], joints = [], ends = {};
   const segs = (pathJson && pathJson.segments) || [];
-  for (const seg of segs) {
-    const r = checkSegment(seg, dir);
-    errors.push(...r.errors); warnings.push(...r.warnings);
+  for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
+    const r = checkSegment(seg, dir, segs[i + 1]);
+    errors.push(...r.errors); warnings.push(...r.warnings); notes.push(...(r.notes || []));
     if (r.cost) costs.push(r.cost);
     if (r.ends) ends[seg.id] = r.ends;
   }
@@ -307,6 +368,13 @@ function checkAll(pathJson, dir) {
     if (Math.abs(a.yOut - b.yIn) > 0.001) { ok = false; notes.push(`table elevation ${a.yOut} -> ${b.yIn}`); }
     if (ea && ea.exitSpan !== null && Math.abs(ea.exitSpan - a.wOut / 2) > 0.02) { ok = false; notes.push(`${a.id} exit mesh ${ea.exitSpan} vs table ${(a.wOut / 2).toFixed(3)}`); }
     if (eb && eb.entrySpan !== null && Math.abs(eb.entrySpan - b.wIn / 2) > 0.02) { ok = false; notes.push(`${b.id} entry mesh ${eb.entrySpan} vs table ${(b.wIn / 2).toFixed(3)}`); }
+    /* an unverified exit on a segment whose downstream joint otherwise PASSes
+       is an error, not a warning: the joint cannot be signed off if half of it
+       was never measured. A legitimately different material at the entry (a
+       declared step's apron) is neither, and is handled per segment above. */
+    if (ea && ea.exitSpan === null && eb && eb.entrySpan !== null) {
+      ok = false; notes.push(`${a.id} exit seam unverified (no surface vertices at the exit plane) while ${b.id} entry verifies: the joint cannot be signed off half-measured`);
+    }
     if (ea && eb && ea.exitSpan !== null && eb.entrySpan !== null && Math.abs(ea.exitSpan - eb.entrySpan) > 0.02) {
       ok = false; notes.push(`mesh gap across the joint ${(ea.exitSpan - eb.entrySpan).toFixed(3)} m`);
     }
@@ -314,7 +382,7 @@ function checkAll(pathJson, dir) {
     if (!ok) errors.push(`joint ${a.id} -> ${b.id}: ${notes.join('; ')}`);
   }
   const total = costs.reduce((a, c) => a + c.prims, 0);
-  return { errors, warnings, costs, joints, totalPrims: total };
+  return { errors, warnings, notes, costs, joints, totalPrims: total };
 }
 
 /* ---------------- self test: a synthetic GLB must pass, a wrong one must fail ---------------- */
@@ -341,6 +409,10 @@ function makeGLB(halfW, len, trisOnly) {
     bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: bin.length }],
     buffers: [{ byteLength: bin.length }]
   };
+  return writeGLB(json, bin);
+}
+
+function writeGLB(json, bin) {
   let js = Buffer.from(JSON.stringify(json), 'utf8');
   while (js.length % 4) js = Buffer.concat([js, Buffer.from(' ')]);
   const head = Buffer.alloc(12), jh = Buffer.alloc(8), bh = Buffer.alloc(8);
@@ -350,6 +422,34 @@ function makeGLB(halfW, len, trisOnly) {
   bh.writeUInt32LE(bin.length, 0); bh.writeUInt32LE(CHUNK_BIN, 4);
   return Buffer.concat([head, jh, js, bh, bin]);
 }
+
+/* A GLB with one primitive per named part, each part a list of quads. Used by
+   the self test to build the shape of s04: a declared floor with an asphalt
+   apron in front of a riser, which is the case the declared-surface-only check
+   called a false positive. */
+function makePartsGLB(parts) {
+  const verts = [];
+  for (const part of parts) for (const q of part.quads) {
+    verts.push(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8],
+               q[0], q[1], q[2], q[6], q[7], q[8], q[9], q[10], q[11]);
+  }
+  const bin = Buffer.alloc(verts.length * 4);
+  verts.forEach((v, i) => bin.writeFloatLE(v, i * 4));
+  const json = { asset: { version: '2.0' }, scenes: [{ nodes: [0] }], scene: 0,
+    nodes: [{ mesh: 0 }], meshes: [{ primitives: [] }], materials: [], accessors: [],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: bin.length }], buffers: [{ byteLength: bin.length }] };
+  let off = 0;
+  parts.forEach((part, i) => {
+    const count = part.quads.length * 6;
+    json.accessors.push({ bufferView: 0, byteOffset: off, componentType: 5126, count, type: 'VEC3' });
+    json.materials.push({ name: part.material, pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1] } });
+    json.meshes[0].primitives.push({ attributes: { POSITION: i }, material: i });
+    off += count * 12;
+  });
+  return writeGLB(json, bin);
+}
+const flatQuad = (halfW, y, z0, z1) => [-halfW, y, z0, halfW, y, z0, halfW, y, z1, -halfW, y, z1];
+const riserQuad = (halfW, z, y0, y1) => [-halfW, y0, z, halfW, y0, z, halfW, y1, z, -halfW, y1, z];
 
 function selfTest() {
   const tmp = '/tmp/check-segments-selftest';
@@ -369,8 +469,52 @@ function selfTest() {
   const pass = res.errors.some(e => /short: geometry ends/.test(e)) &&
                res.errors.some(e => /narrow exit mesh 7 vs table 4\.5/.test(e)) &&
                res.joints.some(j => j.verdict === 'FAIL');
-  console.log(JSON.stringify({ selfTest: pass ? 'PASS' : 'FAIL', errors: res.errors, warnings: res.warnings, costs: res.costs }, null, 1));
-  process.exit(pass ? 0 : 1);
+
+  /* ---- seeded faults for the end-surface rule: the s04 shape ---- */
+  const runCase = (name, segs, files) => {
+    const d = path.join(tmp, name);
+    fs.mkdirSync(d, { recursive: true });
+    for (const f of Object.keys(files)) fs.writeFileSync(path.join(d, f + '.glb'), files[f]);
+    const r = checkAll({ segments: segs }, d);
+    return { verdict: r.errors.length ? 'REJECT' : 'ACCEPT', errors: r.errors, notes: r.notes, joints: r.joints };
+  };
+  const s04like = (apron) => [
+    { material: 's04x-asphalt-A', quads: [flatQuad(5.19875, 0, 0, -apron)] },
+    { material: 's04x-floor-A', quads: [flatQuad(3.2, 0.15, -apron, -60), riserQuad(3.2, -apron, 0, 0.15)] },
+  ];
+  const s04seg = (step) => ({ id: 's04x', kind: 'interior', type: 'straight', len: 60, wIn: 10.3975, wOut: 6.4,
+    yIn: 0, yOut: 0.15, start: { x: 0, y: 0, z: 0 }, dirIn: 0, dirOut: 0,
+    surface: 'floor-A', pavement: 'none', step });
+  const cases = {};
+  // 1. the real shape: declared floor, asphalt apron, riser at 1.5 -> ACCEPT with a note
+  cases.stepped = runCase('stepped', [s04seg({ s: 1.5, rise: 0.15 })], { s04x: makePartsGLB(s04like(1.5)) });
+  // 2. the same geometry with no step declared -> REJECT
+  cases.noStep = runCase('nostep', [s04seg(null)], { s04x: makePartsGLB(s04like(1.5)) });
+  // 3. a step declared at 1.5 but the apron runs 3.0 -> REJECT (riser in the wrong place)
+  cases.apron = runCase('apron', [s04seg({ s: 1.5, rise: 0.15 })], { s04x: makePartsGLB(s04like(3.0)) });
+  // 4. an exit seam that cannot be measured while the downstream entry verifies -> joint FAIL
+  const shorty = { id: 'shorty', kind: 'street', type: 'straight', len: 40, wIn: 7, wOut: 7, yIn: 0, yOut: 0,
+    start: { x: 0, y: 0, z: 0 }, dirIn: 0, dirOut: 0, surface: 'asphalt-A', pavement: 'none' };
+  const good2 = straight('good2', -40, 7, 7, 40);
+  cases.unverifiedExit = runCase('unverif', [shorty, good2], {
+    shorty: makePartsGLB([
+      { material: 'shorty-asphalt-A', quads: [flatQuad(3.5, 0, 0, -39.5)] },
+      { material: 'shorty-wall-A', quads: [flatQuad(3.5, 0.1, 0, -40)] },
+    ]),
+    good2: buildSegmentGLB(good2),
+  });
+  const faults = {
+    steppedAccepted: cases.stepped.verdict === 'ACCEPT' && cases.stepped.notes.some(n => /expected/.test(n)),
+    noStepRejected: cases.noStep.errors.some(e => /declares no step or drop/.test(e)),
+    apronRejected: cases.apron.errors.some(e => /riser is in the wrong place/.test(e)),
+    unverifiedExitRejected: cases.unverifiedExit.errors.some(e => /exit seam unverified/.test(e)) &&
+                            cases.unverifiedExit.joints.some(j => j.verdict === 'FAIL'),
+  };
+  const allPass = pass && Object.values(faults).every(Boolean);
+  console.log(JSON.stringify({ selfTest: allPass ? 'PASS' : 'FAIL',
+    jointFaults: pass, endSurfaceFaults: faults,
+    errors: res.errors, warnings: res.warnings, cases }, null, 1));
+  process.exit(allPass ? 0 : 1);
 }
 
 if (require.main === module) {
@@ -381,12 +525,13 @@ if (require.main === module) {
   const pathJson = JSON.parse(fs.readFileSync(files[0], 'utf8'));
   const dir = files[1] || path.join(path.dirname(files[0]), '..', 'segments');
   const res = checkAll(pathJson, dir);
-  const out = { segmentsDir: dir, errors: res.errors, warnings: res.warnings, costs: res.costs,
+  const out = { segmentsDir: dir, errors: res.errors, warnings: res.warnings, notes: res.notes, costs: res.costs,
     joints: res.joints, totalPrims: res.totalPrims, verdict: res.errors.length ? 'REJECT' : 'ACCEPT' };
   if (args.includes('--json')) console.log(JSON.stringify(out, null, 1));
   else {
     console.log(`${out.verdict}  ${dir}`);
     res.joints.forEach(j => console.log(`  joint ${j.joint}: ${j.verdict}${j.notes.length ? '  (' + j.notes.join('; ') + ')' : ''}`));
+    res.notes.forEach(n => console.log('  note    ' + n));
     res.errors.forEach(e => console.log('  ERROR   ' + e));
     res.warnings.forEach(w => console.log('  warning ' + w));
     res.costs.forEach(c => console.log(`  ${c.id}: ${c.prims} prims, ${c.tris} tris, ${c.textures} tex, ${(c.bytes / 1024).toFixed(0)} KB`));
@@ -395,4 +540,4 @@ if (require.main === module) {
   process.exit(res.errors.length ? 1 : 0);
 }
 
-module.exports = { parseGLB, positionsOf, checkAll, makeGLB };
+module.exports = { parseGLB, positionsOf, checkAll, makeGLB, makePartsGLB };
