@@ -493,7 +493,7 @@
        bulge is centimetres, and they overlap slightly so the wall has no seam. */
     var hA = frame(seg.s0).h, hB = frame(seg.s0 + span).h;
     var dh = Math.abs(Math.atan2(Math.sin(hB - hA), Math.cos(hB - hA)));
-    if (dh > 0.05) count = Math.max(2, Math.ceil(span / 4));
+    if (dh > 0.05) count = Math.max(2, Math.ceil(span / 3));
     var step = span / count;
     for (var i = 0; i < count; i++) {
       var t = (i + 0.5) * step;
