@@ -763,25 +763,48 @@
        the portal, not inside the shop. */
     var fwd = { x: Math.sin(h), z: Math.cos(h) }, lat = { x: Math.cos(h), z: -Math.sin(h) };
     function bp(d, u, y) { return { x: pe.x + fwd.x * d + lat.x * u, y: fe.y + y, z: pe.z + fwd.z * d + lat.z * u }; }
-    var RL = 7.0, RW = 2.7, shell = new Batch();
-    var q = bp(RL / 2, 0, -0.15); shell.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
+    var RL = 7.0, RW = 2.7, shell = new Batch(), bfloor = new Batch();
+    var q = bp(RL / 2, 0, -0.15); bfloor.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
     q = bp(RL / 2, 0, cl);        shell.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
     [-1, 1].forEach(function (s3) {
       var w = bp(RL / 2, s3 * RW, cl / 2);
       shell.box(w.x, w.y, w.z, 0.35, cl, RL, -h);
     });
     q = bp(RL, 0, cl / 2);        shell.box(q.x, q.y, q.z, RW * 2, cl, 0.35, -h);
-    addMesh(grp, shell, M.concrete, 'backroom', [1, 1]);
+    addMesh(grp, shell, M.shopwall || M.concrete, 'backroom', [1, 1]);
+    addMesh(grp, bfloor, M.floor, 'backroomfloor', [1, 1]);
     var bfit = new Batch(), blit = new Batch();
     q = bp(RL * 0.45, RW * 0.74, 0.5); bfit.box(q.x, q.y, q.z, 0.7, 1.0, 1.8, -h);
     q = bp(RL * 0.62, -RW * 0.76, 0.95); bfit.box(q.x, q.y, q.z, 0.7, 1.9, 1.6, -h);
+    /* the sales floor: rails of real pieces down both sides, so the room behind
+       the door is the shop carrying on and not a lit box */
+    var brails = new Batch(), bclothA = new Batch(), bclothB = new Batch();
+    [-1, 1].forEach(function (sd) {
+      var ru2 = sd * (RW - 0.55);
+      for (var bs = 1.5; bs < RL - 1.3; bs += 2.1) {
+        var rp = bp(bs, ru2, 1.55);
+        brails.box(rp.x, rp.y, rp.z, 0.06, 0.06, 2.0, -h);
+        brails.box(rp.x, rp.y + 0.3, rp.z, 0.05, 0.5, 0.05, -h);
+        for (var k4 = 0; k4 < 4; k4++) {
+          var cp = bp(bs - 0.75 + k4 * 0.5, ru2 - sd * 0.22, 1.18);
+          (k4 % 2 ? bclothA : bclothB).box(cp.x, cp.y, cp.z, 0.12, 0.68, 0.32, -h);
+        }
+      }
+    });
+    addMesh(grp, brails, M.dark, 'backrails', [1, 1]);
+    addMesh(grp, bclothA, M.lamp, 'backcloth-gold', [1, 1]);
+    addMesh(grp, bclothB, M.counter || M.dark, 'backcloth-deep', [1, 1]);
     q = bp(RL * 0.5, 0, cl - 0.9); blit.box(q.x, q.y, q.z, 0.5, 0.34, 0.5, -h);
     q = bp(RL * 0.5, 0, cl - 0.52); blit.box(q.x, q.y, q.z, 1.0, 0.14, 1.0, -h);
     /* a warm back wall and a lit counter behind the door: from the corridor the
        opening is a lit room carrying on, not a grey dead end */
     /* the whole back wall of the room is lit, so from the far end of the shop
        the door is a bright warm rectangle and not a grey hole */
-    q = bp(RL - 0.32, 0, cl * 0.46); blit.box(q.x, q.y, q.z, RW * 1.92, cl * 0.92, 0.06, -h);
+    /* the far wall is the shop's own wall. A flat glowing panel there read as a
+       blown-out white rectangle through the door; instead the wall is plaster,
+       with a warm lit band along its foot and the wordmark on it. */
+    q = bp(RL - 0.30, 0, cl * 0.5); shell.box(q.x, q.y, q.z, RW * 2, cl, 0.12, -h);
+    q = bp(RL - 0.42, 0, 0.42); blit.box(q.x, q.y, q.z, RW * 1.6, 0.55, 0.08, -h);
     /* and the wordmark on it, sized to be read from the entrance */
     var latB = { x: Math.cos(h), z: -Math.sin(h) };
     var wq = bp(RL - 0.42, 0, 1.95);
