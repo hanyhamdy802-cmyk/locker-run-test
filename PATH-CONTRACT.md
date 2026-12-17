@@ -65,6 +65,7 @@ with nothing to compare it to. Two segment types are enough for every shape in
   "enclosed": false,             // true = walls + ceiling: crowd off, camera inside
   "gap": null,                   // roof only: { "sStart": 40.0, "sEnd": 44.5 }
   "drop": null,                  // descent: { "s": 10.0, "height": 3.0 }
+  "step": null,                  // threshold up: { "s": 1.5, "rise": 0.15 }
   "stairs": null                 // stair only: { "riser": 0.18, "tread": 0.72 }
 }
 ```
@@ -223,6 +224,7 @@ descents are legal, and every one of them is expressed in the table:
 | stairwell inside a building | the same, inside `enclosed: true` segments | flights of ≤ 8 m, landings ≥ 2 m, the turn between flights is an `arc`; `clearance` ≥ 6.6 m throughout |
 | ramp | an ordinary `street`/`lane` segment with a slope | slope ≤ 10° (the street limit); no other field needed |
 | drop | `drop: { s, height }` on a `roof`, `lane` or `street` segment | one drop ≤ 3.5 m, declared inside the segment, and `yOut` must equal `yIn - height`; after a drop the landing segment is ≥ 8 m |
+| threshold step up | `step: { s, rise }` on an `interior`, `lane` or `street` segment | rise ≤ 0.2 m, inside the first 2 m of the segment, `yOut = yIn + rise`. This is how a shop floor sits 0.15 m above the street without a joint that disagrees: the step is declared, so the mesh, the runner's ground and the seam all read the same value |
 
 Not legal: a vertical shaft (stair slope over 25°), a single drop over 3.5 m, two
 drops inside one segment, or a descent that leaves the runner above the datum at

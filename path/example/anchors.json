@@ -6,7 +6,7 @@
     {
      "name": "shopfront-a",
      "kind": "facade",
-     "s": 37.5,
+     "s": 45,
      "u": -9.7,
      "y": 0.15,
      "facing": "left"
@@ -14,7 +14,7 @@
     {
      "name": "shopfront-b",
      "kind": "facade",
-     "s": 97.5,
+     "s": 105,
      "u": 9.7,
      "y": 0.15,
      "facing": "right"
@@ -61,62 +61,7 @@
     {
      "name": "shopfront-a",
      "kind": "facade",
-     "s": 10.2102,
-     "u": -9.7,
-     "y": 0.15,
-     "facing": "left"
-    },
-    {
-     "name": "shopfront-b",
-     "kind": "facade",
-     "s": 26.5465,
-     "u": 9.7,
-     "y": 0.15,
-     "facing": "right"
-    },
-    {
-     "name": "kerb-gap",
-     "kind": "access",
-     "s": 20.4204,
-     "u": -7,
-     "y": 0
-    }
-   ],
-   "hazardLanes": [
-    {
-     "u": -2.35
-    },
-    {
-     "u": 0
-    },
-    {
-     "u": 2.35
-    }
-   ],
-   "walkBand": {
-    "left": {
-     "uMin": -9.85,
-     "uMax": -7.1,
-     "y": 0.15
-    },
-    "right": {
-     "uMin": 7.1,
-     "uMax": 9.85,
-     "y": 0.15
-    }
-   },
-   "hazardWindow": [
-    4,
-    38.8407
-   ]
-  },
-  {
-   "seg": "s03",
-   "anchors": [
-    {
-     "name": "shopfront-a",
-     "kind": "facade",
-     "s": 32.5,
+     "s": 12.2522,
      "u": -7.2,
      "y": 0.15,
      "facing": "left"
@@ -124,7 +69,7 @@
     {
      "name": "shopfront-b",
      "kind": "facade",
-     "s": 84.5,
+     "s": 28.5885,
      "u": 7.2,
      "y": 0.15,
      "facing": "right"
@@ -132,7 +77,7 @@
     {
      "name": "kerb-gap",
      "kind": "access",
-     "s": 65,
+     "s": 20.4204,
      "u": -4.5,
      "y": 0
     }
@@ -162,6 +107,61 @@
    },
    "hazardWindow": [
     4,
+    38.8407
+   ]
+  },
+  {
+   "seg": "s03",
+   "anchors": [
+    {
+     "name": "shopfront-a",
+     "kind": "facade",
+     "s": 39,
+     "u": -5.55,
+     "y": 0.15,
+     "facing": "left"
+    },
+    {
+     "name": "shopfront-b",
+     "kind": "facade",
+     "s": 91,
+     "u": 5.55,
+     "y": 0.15,
+     "facing": "right"
+    },
+    {
+     "name": "kerb-gap",
+     "kind": "access",
+     "s": 65,
+     "u": -3.5,
+     "y": 0
+    }
+   ],
+   "hazardLanes": [
+    {
+     "u": -2.35
+    },
+    {
+     "u": 0
+    },
+    {
+     "u": 2.35
+    }
+   ],
+   "walkBand": {
+    "left": {
+     "uMin": -5.7,
+     "uMax": -3.6,
+     "y": 0.15
+    },
+    "right": {
+     "uMin": 3.6,
+     "uMax": 5.7,
+     "y": 0.15
+    }
+   },
+   "hazardWindow": [
+    4,
     128
    ]
   },
@@ -171,7 +171,7 @@
     {
      "name": "shopfront-a",
      "kind": "facade",
-     "s": 10,
+     "s": 12,
      "u": -6.2,
      "y": 0.15,
      "facing": "left"
@@ -179,7 +179,7 @@
     {
      "name": "shopfront-b",
      "kind": "facade",
-     "s": 26,
+     "s": 28,
      "u": 6.2,
      "y": 0.15,
      "facing": "right"
@@ -226,18 +226,25 @@
     {
      "name": "counter",
      "kind": "prop",
-     "s": 22.4,
-     "u": -3.6,
-     "y": 0,
+     "s": 25.2,
+     "u": -2.6,
+     "y": 0.15,
      "facing": "left"
     },
     {
      "name": "shelves",
      "kind": "prop",
-     "s": 33.6,
-     "u": 3.4,
-     "y": 0,
+     "s": 36.4,
+     "u": 2.6,
+     "y": 0.15,
      "facing": "right"
+    },
+    {
+     "name": "portal-lip",
+     "kind": "edge",
+     "s": 0,
+     "u": 0,
+     "y": 0
     }
    ],
    "hazardLanes": [
@@ -429,13 +436,6 @@
      "s": 10,
      "u": 0,
      "y": 0
-    },
-    {
-     "name": "drop-foot",
-     "kind": "edge",
-     "s": 10,
-     "u": 0,
-     "y": -3
     }
    ],
    "hazardLanes": [
@@ -461,14 +461,14 @@
      "name": "stair-lip",
      "kind": "edge",
      "s": 0,
-     "u": -5,
+     "u": -4.5,
      "y": 0
     },
     {
      "name": "landing",
      "kind": "edge",
      "s": 8,
-     "u": 5,
+     "u": 4.5,
      "y": -2
     }
    ],
@@ -524,7 +524,7 @@
     {
      "name": "shopfront-a",
      "kind": "facade",
-     "s": 15,
+     "s": 18,
      "u": -7.2,
      "y": 0.15,
      "facing": "left"
@@ -532,7 +532,7 @@
     {
      "name": "shopfront-b",
      "kind": "facade",
-     "s": 39,
+     "s": 42,
      "u": 7.2,
      "y": 0.15,
      "facing": "right"

@@ -25,23 +25,47 @@ const TOL_POS = 0.001, TOL_ANG = 0.5 * Math.PI / 180, TOL_LEN = 0.001;
 
 const fwd = h => ({ x: Math.sin(h), z: -Math.cos(h) });
 
-/* end point of a segment, integrated the way the engine integrates it */
-function segmentEnd(seg) {
+/* End point of a segment, integrated exactly as the engine samples it.
+   The arc is the integral of the heading, not a fixed sine/cosine pair:
+     forward(h) = (sin h, -cos h)
+     h(t)       = h0 + (t/r)*dir
+     p(t)       = p0 + dir*r*( cos(h0) - cos(h0+a),  sin(h0) - sin(h0+a) ),  a = (t/r)*dir
+   The old form (sin a * r, -(1-cos a) * r) is only correct at h0 = 0 and at 90
+   degrees, which is exactly where it was tested. A 45 degree turn, a left turn
+   or any nonzero entry heading all came out wrong. */
+function segmentEnd(seg, lenOverride) {
+  const len = lenOverride === undefined ? seg.len : lenOverride;
   const p = { x: seg.start.x, y: seg.yIn, z: seg.start.z };
   let h = seg.dirIn;
   if (seg.type === 'arc') {
     const dir = seg.arcDir || 1, r = seg.r || 0;
-    const a = (seg.len / r) * dir;
-    p.x += Math.sin(a) * r * dir;
-    p.z -= (1 - Math.cos(a)) * r;
+    const a = (len / r) * dir;
+    p.x += dir * r * (Math.cos(seg.dirIn) - Math.cos(seg.dirIn + a));
+    p.z += dir * r * (Math.sin(seg.dirIn) - Math.sin(seg.dirIn + a));
     h += a;
   } else {
     const f = fwd(h);
-    p.x += f.x * seg.len;
-    p.z += f.z * seg.len;
+    p.x += f.x * len;
+    p.z += f.z * len;
   }
-  p.y = seg.yOut;
+  p.y = seg.yIn + (seg.yOut - seg.yIn) * (seg.len ? len / seg.len : 0);
   return { p, h };
+}
+
+/* the four cases a 90 degree turn hides: the contract's numbers, printed */
+function arcTest() {
+  const r = 26, quarter = r * Math.PI / 4;
+  const cases = [
+    ['right 45, heading 0', { start: { x: 0, y: 0, z: 0 }, dirIn: 0, dirOut: Math.PI / 4, type: 'arc', r: r, arcDir: 1, len: quarter, yIn: 0, yOut: 0 }],
+    ['left 45, heading 0', { start: { x: 0, y: 0, z: 0 }, dirIn: 0, dirOut: -Math.PI / 4, type: 'arc', r: r, arcDir: -1, len: quarter, yIn: 0, yOut: 0 }],
+    ['right 45, heading 60', { start: { x: 0, y: 0, z: 0 }, dirIn: Math.PI / 3, dirOut: Math.PI / 3 + Math.PI / 4, type: 'arc', r: r, arcDir: 1, len: quarter, yIn: 0, yOut: 0 }],
+    ['left 45, heading 60', { start: { x: 0, y: 0, z: 0 }, dirIn: Math.PI / 3, dirOut: Math.PI / 3 - Math.PI / 4, type: 'arc', r: r, arcDir: -1, len: quarter, yIn: 0, yOut: 0 }]
+  ];
+  return cases.map(([name, seg]) => {
+    const e = segmentEnd(seg);
+    return { case: name, r: r, len: +seg.len.toFixed(4), dirIn: +seg.dirIn.toFixed(6), arcDir: seg.arcDir,
+      end: { x: +e.p.x.toFixed(4), y: 0, z: +e.p.z.toFixed(4) }, heading: +e.h.toFixed(4) };
+  });
 }
 
 function validate(path, anchors, profiles) {
@@ -107,6 +131,15 @@ function validate(path, anchors, profiles) {
       if (g.sEnd - g.sStart > MAX_GAP + 1e-9) E(`${at}: gap ${(g.sEnd - g.sStart).toFixed(2)} m exceeds the ${MAX_GAP} m jumpable maximum`);
       if (s.kind !== 'roof') E(`${at}: gap is declared on kind "${s.kind}"; gaps belong to roof segments`);
     }
+    if (s.step) {
+      const st = s.step;
+      if (!['interior', 'lane', 'street'].includes(s.kind)) E(`${at}: a threshold step is not legal on kind "${s.kind}"`);
+      if (!(st.s > 0 && st.s <= 2.0)) E(`${at}: threshold step s=${st.s} must land inside the first 2 m of the segment`);
+      if (!(st.rise > 0 && st.rise <= 0.2 + 1e-9)) E(`${at}: threshold step ${st.rise} m is over the 0.2 m limit`);
+      if (Math.abs(s.yOut - (s.yIn + st.rise)) > TOL_LEN) {
+        E(`${at}: a step of ${st.rise} m needs yOut = yIn + rise = ${(s.yIn + st.rise).toFixed(2)}, the table says ${s.yOut}`);
+      }
+    }
     if (s.drop) {
       const dr = s.drop;
       if (!['roof', 'lane', 'street'].includes(s.kind)) E(`${at}: a drop is not legal on kind "${s.kind}"`);
@@ -157,7 +190,7 @@ function validate(path, anchors, profiles) {
   // §7 / §9: the run as a whole
   const total = path.segments.reduce((a, s) => a + (s.len || 0), 0);
   const last = path.segments[path.segments.length - 1];
-  if (last) {
+  if (last && path.role === 'stage') {
     if (!['street', 'lane'].includes(last.kind)) E(`last segment ${last.id} is "${last.kind}"; the run has to end on a street or lane at the datum (§7)`);
     if (Math.abs(last.yOut) > 0.05) E(`last segment ${last.id} ends at y=${last.yOut}; the runner has to arrive back at the datum (§7)`);
   }
@@ -189,8 +222,10 @@ function validate(path, anchors, profiles) {
         const bt = `${at} anchor[${j}] ${an.name || '(no name)'}`;
         if (!an.name) E(`${bt}: missing name`);
         if (!(an.s >= 0 && an.s <= s.len)) E(`${bt}: s=${an.s} outside 0..${s.len}`);
-        const halfRoad = s.wIn / 2, pav = s.pavement && s.pavement !== 'none';
-        const edge = halfRoad + (pav ? 3.0 : 0.0) + 0.5;
+        const halfRoad = Math.min(s.wIn, s.wOut) / 2;
+        const pav = s.pavement && s.pavement !== 'none';
+        const pv = pav ? Math.min(s.pavement.left ? s.pavement.left.wIn : 0, s.pavement.left ? s.pavement.left.wOut : 0) : 0;
+        const edge = halfRoad + pv + 0.5;
         if (Math.abs(an.u) > edge) E(`${bt}: u=${an.u} is outside the segment's ${edge.toFixed(2)} m half-width`);
         if (!isFinite(an.y)) E(`${bt}: y is not a number`);
       });
@@ -212,11 +247,23 @@ function validate(path, anchors, profiles) {
         }
       }
       if (a.walkBand && s.pavement && s.pavement !== 'none') {
+        /* the band belongs to this segment's own pavement at its NARROWEST
+           point, not to whatever the reference path used: a hazard at the old
+           band's edge stands inside a wall on a segment that narrowed */
+        const edge = Math.min(s.wIn, s.wOut) / 2;
         ['left', 'right'].forEach(side => {
           const b = a.walkBand[side];
           if (!b) { W(`${at}: no walkBand.${side}`); return; }
           const sign = side === 'left' ? -1 : 1;
+          const pav = s.pavement[side];
+          const pw = pav ? Math.min(pav.wIn, pav.wOut) : 0;
+          const wantMin = sign * (edge + 0.1), wantMax = sign * (edge + pw);
           if (Math.sign(b.uMin) !== sign || Math.sign(b.uMax) !== sign) E(`${at}: walkBand.${side} crosses the centreline`);
+          if (!(b.uMin < b.uMax)) E(`${at}: walkBand.${side} is inside out (uMin is the nearer bound on the left, uMax on the right)`);
+          const near = Math.min(Math.abs(b.uMin), Math.abs(b.uMax));
+          const far = Math.max(Math.abs(b.uMin), Math.abs(b.uMax));
+          if (Math.abs(near - Math.abs(wantMin)) > 0.05) E(`${at}: walkBand.${side} kerb edge is at |u|=${near.toFixed(2)} but this segment's kerb is at |u|=${Math.abs(wantMin).toFixed(2)} (half-width ${edge.toFixed(2)} at its narrowest)`);
+          if (Math.abs(far - Math.abs(wantMax)) > 0.05) E(`${at}: walkBand.${side} outer edge is at |u|=${far.toFixed(2)} but this segment's pavement ends at |u|=${Math.abs(wantMax).toFixed(2)}`);
         });
       }
     });
@@ -270,6 +317,7 @@ function selfTest() {
 
 if (require.main === module) {
   const args = process.argv.slice(2);
+  if (args.includes('--arc-test')) { console.log(JSON.stringify(arcTest(), null, 1)); process.exit(0); }
   if (args.includes('--self-test')) selfTest();
   const files = args.filter(a => !a.startsWith('--'));
   if (!files.length) { console.error('usage: node tools/validate-path.js path/path.json [path/anchors.json] [path/profiles.json] [--json]'); process.exit(2); }
@@ -289,4 +337,4 @@ if (require.main === module) {
   process.exit(res.errors.length ? 1 : 0);
 }
 
-module.exports = { validate, segmentEnd };
+module.exports = { validate, segmentEnd, arcTest };

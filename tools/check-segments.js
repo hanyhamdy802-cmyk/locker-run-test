@@ -103,17 +103,19 @@ function checkSegment(seg, dir) {
   if (Math.abs(bbox.y[0]) > TOL_SURF) errors.push(`${seg.id}: lowest point is y=${bbox.y[0].toFixed(3)}; the road surface must sit on local y=0`);
 
   // entry and exit cross sections
-  const near = (plane, tol) => pts.filter(p => Math.abs(p[2] - plane) <= tol);
+  /* only the road surface counts: the pavement sits above it and its outer
+     edge is not the road width. The contract puts the road on local y = 0. */
+  const near = (plane, tol) => pts.filter(p => Math.abs(p[2] - plane) <= tol && Math.abs(p[1]) <= 0.02);
   const entry = near(0, TOL_END), exit = near(-seg.len, TOL_END);
   const halfSpan = (list) => list.reduce((m, p) => Math.max(m, Math.abs(p[0])), 0);
   if (entry.length) {
     const want = seg.wIn / 2, got = halfSpan(entry);
     if (got < want - TOL_SPAN) errors.push(`${seg.id}: entry cross-section only reaches |x|=${got.toFixed(2)}; the table declares a ${seg.wIn} m road (|x|=${want.toFixed(2)})`);
-  } else warnings.push(`${seg.id}: no vertices within ${TOL_END} m of the entry plane, so the entry seam is unverified`);
+  } else warnings.push(`${seg.id}: no road-surface vertices within ${TOL_END} m of the entry plane, so the entry seam is unverified`);
   if (exit.length) {
     const want = seg.wOut / 2, got = halfSpan(exit);
     if (got < want - TOL_SPAN) errors.push(`${seg.id}: exit cross-section only reaches |x|=${got.toFixed(2)}; the table declares ${seg.wOut} m (|x|=${want.toFixed(2)}), which is the joint with the next segment`);
-  } else warnings.push(`${seg.id}: no vertices within ${TOL_END} m of the exit plane, so the exit seam is unverified`);
+  } else warnings.push(`${seg.id}: no road-surface vertices within ${TOL_END} m of the exit plane, so the exit seam is unverified`);
 
   // cost
   const prims = (g.json.meshes || []).reduce((a, m) => a + (m.primitives || []).length, 0);
@@ -131,19 +133,38 @@ function checkSegment(seg, dir) {
   const bytes = fs.statSync(file).size;
   if (prims > BUDGET_PRIMS) warnings.push(`${seg.id}: ${prims} primitives, over the ${BUDGET_PRIMS} per-segment budget (merge by material before delivery)`);
   if (textures > 4) warnings.push(`${seg.id}: ${textures} textures, over the 4 per segment the budget allows`);
-  return { errors, warnings, cost: { id: seg.id, prims, tris: Math.round(tris), textures, bytes } };
+  return { errors, warnings, cost: { id: seg.id, prims, tris: Math.round(tris), textures, bytes },
+    ends: { entrySpan: entry.length ? +halfSpan(entry).toFixed(3) : null,
+            exitSpan: exit.length ? +halfSpan(exit).toFixed(3) : null } };
 }
 
 function checkAll(pathJson, dir) {
-  const errors = [], warnings = [], costs = [];
+  const errors = [], warnings = [], costs = [], joints = [], ends = {};
   const segs = (pathJson && pathJson.segments) || [];
   for (const seg of segs) {
     const r = checkSegment(seg, dir);
     errors.push(...r.errors); warnings.push(...r.warnings);
     if (r.cost) costs.push(r.cost);
+    if (r.ends) ends[seg.id] = r.ends;
+  }
+  /* the joint verdict: both meshes' end cross sections against the table, and
+     against each other. Contract §3 rules 3, 4 and 6. */
+  for (let i = 0; i + 1 < segs.length; i++) {
+    const a = segs[i], b = segs[i + 1], ea = ends[a.id], eb = ends[b.id];
+    const notes = [];
+    let ok = true;
+    if (Math.abs(a.wOut - b.wIn) > 0.001) { ok = false; notes.push(`table width ${a.wOut} -> ${b.wIn}`); }
+    if (Math.abs(a.yOut - b.yIn) > 0.001) { ok = false; notes.push(`table elevation ${a.yOut} -> ${b.yIn}`); }
+    if (ea && ea.exitSpan !== null && Math.abs(ea.exitSpan - a.wOut / 2) > 0.02) { ok = false; notes.push(`${a.id} exit mesh ${ea.exitSpan} vs table ${(a.wOut / 2).toFixed(3)}`); }
+    if (eb && eb.entrySpan !== null && Math.abs(eb.entrySpan - b.wIn / 2) > 0.02) { ok = false; notes.push(`${b.id} entry mesh ${eb.entrySpan} vs table ${(b.wIn / 2).toFixed(3)}`); }
+    if (ea && eb && ea.exitSpan !== null && eb.entrySpan !== null && Math.abs(ea.exitSpan - eb.entrySpan) > 0.02) {
+      ok = false; notes.push(`mesh gap across the joint ${(ea.exitSpan - eb.entrySpan).toFixed(3)} m`);
+    }
+    joints.push({ joint: `${a.id} -> ${b.id}`, verdict: ok ? 'PASS' : 'FAIL', notes });
+    if (!ok) errors.push(`joint ${a.id} -> ${b.id}: ${notes.join('; ')}`);
   }
   const total = costs.reduce((a, c) => a + c.prims, 0);
-  return { errors, warnings, costs, totalPrims: total };
+  return { errors, warnings, costs, joints, totalPrims: total };
 }
 
 /* ---------------- self test: a synthetic GLB must pass, a wrong one must fail ---------------- */
@@ -192,7 +213,8 @@ function selfTest() {
   fs.writeFileSync(path.join(tmp, 'narrow.glb'), makeGLB(5, 40));   // 10 m, table says 9... within 0.05? 5 vs 4.5: passes span, so break length instead
   fs.writeFileSync(path.join(tmp, 'narrow.glb'), makeGLB(5, 30));
   const res = checkAll(table, tmp);
-  const pass = res.errors.length === 1 && /narrow: geometry ends/.test(res.errors[0]);
+  const pass = res.errors.some(e => /narrow: geometry ends/.test(e)) &&
+               res.joints.length === 1 && res.joints[0].verdict === 'FAIL';
   console.log(JSON.stringify({ selfTest: pass ? 'PASS' : 'FAIL', errors: res.errors, warnings: res.warnings, costs: res.costs }, null, 1));
   process.exit(pass ? 0 : 1);
 }
@@ -206,10 +228,11 @@ if (require.main === module) {
   const dir = files[1] || path.join(path.dirname(files[0]), '..', 'segments');
   const res = checkAll(pathJson, dir);
   const out = { segmentsDir: dir, errors: res.errors, warnings: res.warnings, costs: res.costs,
-    totalPrims: res.totalPrims, verdict: res.errors.length ? 'REJECT' : 'ACCEPT' };
+    joints: res.joints, totalPrims: res.totalPrims, verdict: res.errors.length ? 'REJECT' : 'ACCEPT' };
   if (args.includes('--json')) console.log(JSON.stringify(out, null, 1));
   else {
     console.log(`${out.verdict}  ${dir}`);
+    res.joints.forEach(j => console.log(`  joint ${j.joint}: ${j.verdict}${j.notes.length ? '  (' + j.notes.join('; ') + ')' : ''}`));
     res.errors.forEach(e => console.log('  ERROR   ' + e));
     res.warnings.forEach(w => console.log('  warning ' + w));
     res.costs.forEach(c => console.log(`  ${c.id}: ${c.prims} prims, ${c.tris} tris, ${c.textures} tex, ${(c.bytes / 1024).toFixed(0)} KB`));

@@ -143,6 +143,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 </div>
 <div id="rotateHint">لفّ الموبايل عمودي<span>اللعبة مصممة للشاشة الطويلة</span></div>
 <script src="assets/three.min.js"></script>
+<script src="engine/path.js"></script>
 <script>
 "use strict";
 window.addEventListener("error",function(e){var b=document.getElementById("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+(e.message||e.type);});
@@ -1306,6 +1307,9 @@ var PATH=[
   {type:"straight",len:2000}
 ];
 function pathAt(d){
+  /* the path engine, when a route is loaded: joined segments with direction,
+     width and elevation. Without it this is the straight street below. */
+  if(window.SLICE&&SLICE.active)return SLICE.frame(d);
   var x=0,z=0,h=0,run=0;
   for(var i=0;i<PATH.length;i++){
     var sg=PATH[i];
@@ -1321,7 +1325,7 @@ function pathAt(d){
         x+=Math.sin(h)*t;
         z-=Math.cos(h)*t;
       }
-      return {x:x,z:z,h:h};
+      return {x:x,y:0,z:z,h:h,w:ROAD_W};
     }
     /* whole segment */
     if(sg.type==="arc"){
@@ -1332,7 +1336,7 @@ function pathAt(d){
     }
     run+=sg.len;
   }
-  return {x:x,z:z,h:h};
+  return {x:x,y:0,z:z,h:h,w:ROAD_W};
 }
 /* Two scenes share 30 m at every boundary: 15 m before it and 15 m after.
    Inside that band both content sets are live at once and the density, the
@@ -3586,6 +3590,8 @@ function buildParticles(){
   }
 }
 function spawnParticle(x,y,z,opts){
+  /* particles live in world space and are spawned in camera-local metres */
+  if(window.SLICE&&SLICE.active){var fx=SLICE.fxOffset();x+=fx.x;y+=fx.y;z+=fx.z;}
   for(var i=0;i<particles.length;i++){
     var p=particles[i];if(p.life>0)continue;
     p.life=p.max=opts.life||0.6;
@@ -3955,7 +3961,7 @@ function startPlay(){
   $("pauseScr").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("prog").classList.remove("hidden");
-  toast("المرحلة 1: شارع السوق");
+  toast(window.SLICE&&SLICE.active?"الشريحة: لفة وسلّم وسطح":"المرحلة 1: شارع السوق");
 }
 function endPlay(won){
   state.mode="end";state.finished=won;
@@ -4152,6 +4158,11 @@ $("btnMute").addEventListener("click",function(){
 /* ============ autopilot for the demo recording ============ */
 function autopilot(){
   if(state.mode!=="play")return;
+  /* the roof gap: jump it, and only it */
+  if(window.SLICE&&SLICE.active&&state.grounded){
+    var ga=SLICE.gapAhead(state.dist);
+    if(ga!==null&&ga>0.4&&ga<state.speed*0.30)doJump();
+  }
   for(var ci=0;ci<crossings.length;ci++){
     var cr=crossings[ci],ca=cr.dist-state.dist;
     if(ca>0&&ca<state.speed*1.5&&state.lane!==cr.safe){
@@ -4327,6 +4338,7 @@ function update(dt){
      frame() already clamps to 0.05, so this is the same clamp applied where the
      integration happens, for any caller. */
   if(dt>0.05)dt=0.05;
+  var SLICE_ON=!!(window.SLICE&&SLICE.active);
   state.time+=dt;
   var playing=state.mode==="play";
   if(DEMO)autopilot();
@@ -4344,7 +4356,7 @@ function update(dt){
   }
   var scrollAmt=playing?state.speed*dt:(state.mode==="menu"?4.2*dt:0);
   if(state.mode==="menu")menuScroll+=scrollAmt;
-  if(scrollAmt>0)scrollWorld(scrollAmt,dt);
+  if(scrollAmt>0&&!SLICE_ON)scrollWorld(scrollAmt,dt);
 
   /* entering a new scene: say where you are, once */
   if(playing){
@@ -4394,17 +4406,36 @@ function update(dt){
   state.heroVX+=((targetX-state.heroX)*95-state.heroVX*15)*dt;
   state.heroX+=state.heroVX*dt;
   state.lean=lerp(state.lean,clamp(state.heroVX*0.055,-0.36,0.36),1-Math.exp(-dt*12));
+  var gyNow=SLICE_ON?SLICE.groundAt(state.dist):0;
+  if(SLICE_ON){
+    /* a hole in the roof: nothing under him, so he falls */
+    if(gyNow===null&&state.grounded){state.grounded=false;state.vy=Math.min(state.vy,0);}
+    /* a drop in the deck: the ground leaves from under him */
+    else if(gyNow!==null&&state.grounded&&state.groundPrev!==undefined&&gyNow<state.groundPrev-0.25){
+      state.heroY+=state.groundPrev-gyNow;state.grounded=false;state.vy=0;
+    }
+    state.groundPrev=gyNow===null?undefined:gyNow;
+  }
   if(!state.grounded){
     /* asymmetric gravity: floatier rise, snappier fall */
     state.vy-=(state.vy>0?18.5:27)*dt;
     state.heroY+=state.vy*dt;
-    if(state.heroY<=0){
+    if(state.heroY<=0&&!(SLICE_ON&&gyNow===null)){
       state.heroY=0;state.grounded=true;state.landT=1;
       state.squashV-=3.1; /* landing absorbs through the knees */
       dustBurst(state.heroX,0.1,0.3,6,2.1);splashBurst(state.heroX,0.08,0.35,9);
       /* resume the run cycle on a foot-contact pose */
       state.runPhase=Math.round(state.runPhase/2)*2;
       if(state.slideT>0&&!state.sliding){state.sliding=true;}
+    }
+    /* down a hole: a heart, and he is put back on the far side */
+    else if(SLICE_ON&&gyNow===null&&state.heroY<-2.6){
+      crash(null);
+      if(state.hearts>0){
+        var rescue=SLICE.afterGap(state.dist);
+        if(rescue!==null){state.dist=rescue;state.heroY=0;state.vy=0;state.grounded=true;state.groundPrev=SLICE.groundAt(rescue);}
+        toast("وقعت في الفتحة!");
+      }
     }
   }
   if(state.sliding){
@@ -4495,7 +4526,7 @@ function update(dt){
           +(-0.03+clamp(-state.vy*0.01,-0.09,0.06)*state.jumpBlend)*state.skateBlend;
   var pfHero=pathAt(state.dist);
   heroGroup.position.set(pfHero.x+state.heroX*Math.cos(pfHero.h),
-    state.heroY+bob
+    (pfHero.y||0)+state.heroY+bob
     -0.05*state.slideBlend*(1-state.skateBlend),
     pfHero.z+state.heroX*Math.sin(pfHero.h));
   heroGroup.rotation.set(pitch,yaw-pfHero.h,roll);
@@ -4510,6 +4541,7 @@ function update(dt){
   }
   heroShadow.position.x=pfHero.x+state.heroX*Math.cos(pfHero.h);
   heroShadow.position.z=pfHero.z+state.heroX*Math.sin(pfHero.h);
+  heroShadow.position.y=(pfHero.y||0)+0.02;
   var shScale=clamp(1-state.heroY*0.22,0.45,1);
   var shW=(1.9+0.9*state.slideBlend+0.5*state.skateBlend)*shScale;
   heroShadow.scale.set(shW,shW*0.42,1);
@@ -4524,15 +4556,20 @@ function update(dt){
     if(!o.active)return;
     var z=-(o.dist-state.dist);
     var bendNow=bendAt(state.dist);
-    o.grp.position.z=z;
     var pullX=0;
     if(o.piece&&o.piece.pullout){
       var pt2=clamp((30+z)/28,0,1); /* 0 at 30 m ahead, 1 at 2 m: it swings in */
       pullX=(1-pt2)*(o.lane===0?-1:1)*3.3;
     }
-    o.grp.position.x=LANES[o.lane]+curveOffset(-z,bendNow)+pullX+
+    var obU=LANES[o.lane]+pullX+
       (o.key==="motorcycle"?Math.sin(state.time*2.2+o.phase)*0.22:0);
-    o.grp.rotation.y=-curveRot(-z,bendNow);
+    if(SLICE_ON){
+      /* on a route the hazard is placed on the path, not on a straight axis */
+      SLICE.placeLocal(o.grp,o.dist,obU,state.dist);
+    }else{
+      o.grp.position.set(obU+curveOffset(-z,bendNow),0,z);
+      o.grp.rotation.y=-curveRot(-z,bendNow);
+    }
     if(o.key==="tuktuk"||o.key==="motorcycle"||o.key==="taxi"||o.key==="microbus")
       o.spr.position.y=Math.abs(Math.sin(state.time*13+o.phase))*0.035;
     /* Cue words teach the first stretch only; after that the obstacle
@@ -4567,9 +4604,15 @@ function update(dt){
   keyPool.forEach(function(k){
     if(!k.active)return;
     var z=-(k.dist-state.dist);
-    k.mesh.position.set(LANES[k.lane]+curveOffset(-z,bendNow2),
-      k.y+Math.sin(state.time*3.4+k.dist)*0.06,z);
-    k.mesh.rotation.y=-curveRot(-z,bendNow2)+Math.sin(state.time*2.6+k.dist)*0.35;
+    if(SLICE_ON){
+      SLICE.placeLocal(k.mesh,k.dist,LANES[k.lane],state.dist);
+      k.mesh.position.y+=k.y+Math.sin(state.time*3.4+k.dist)*0.06;
+      k.mesh.rotation.y+=Math.sin(state.time*2.6+k.dist)*0.35;
+    }else{
+      k.mesh.position.set(LANES[k.lane]+curveOffset(-z,bendNow2),
+        k.y+Math.sin(state.time*3.4+k.dist)*0.06,z);
+      k.mesh.rotation.y=-curveRot(-z,bendNow2)+Math.sin(state.time*2.6+k.dist)*0.35;
+    }
     var spin=Math.sin(state.time*3.1+k.dist*1.7)*0.28;
     k.normal.rotation.z=spin;k.ankh.rotation.z=spin*0.7;
     k.streak.position.y=-k.y+0.04;
@@ -4606,9 +4649,14 @@ function update(dt){
   heartPool.forEach(function(hp){
     if(!hp.active)return;
     var z=-(hp.dist-state.dist);
-    hp.mesh.position.set(LANES[hp.lane]+curveOffset(-z,bendNow2),
-      1.35+Math.sin(state.time*3+hp.dist)*0.1,z);
-    hp.mesh.rotation.y=-curveRot(-z,bendNow2);
+    if(SLICE_ON){
+      SLICE.placeLocal(hp.mesh,hp.dist,LANES[hp.lane],state.dist);
+      hp.mesh.position.y+=1.35+Math.sin(state.time*3+hp.dist)*0.1;
+    }else{
+      hp.mesh.position.set(LANES[hp.lane]+curveOffset(-z,bendNow2),
+        1.35+Math.sin(state.time*3+hp.dist)*0.1,z);
+      hp.mesh.rotation.y=-curveRot(-z,bendNow2);
+    }
     var hpulse=1+Math.sin(state.time*5.2)*0.1;
     hp.mesh.scale.set(hpulse,hpulse,1);
     if(z>1.7){hp.active=false;hp.mesh.visible=false;return;}
@@ -4624,7 +4672,7 @@ function update(dt){
   /* finish door */
   if(finishGroup){
     var fz=-(COURSE_LEN-state.dist);
-    finishGroup.visible=fz>-130&&state.mode!=="menu";
+    finishGroup.visible=fz>-130&&state.mode!=="menu"&&!SLICE_ON;
     finishGroup.position.set(curveOffset(-fz,bendNow2),0,fz);
     finishGroup.rotation.y=-curveRot(-fz,bendNow2);
   }
@@ -4641,7 +4689,7 @@ function update(dt){
   }
   gates.forEach(function(gt){
     var gz=-(gt.dist-state.dist);
-    gt.grp.visible=gz>-100&&gz<5.5&&state.mode!=="menu";
+    gt.grp.visible=!SLICE_ON&&gz>-100&&gz<5.5&&state.mode!=="menu";
     gt.grp.position.set(curveOffset(-gz,bendNow2),0,gz);
     gt.grp.rotation.y=-curveRot(-gz,bendNow2);
     if(playing&&!gt.passed&&state.prevDist<gt.dist&&state.dist>=gt.dist){
@@ -4651,11 +4699,11 @@ function update(dt){
       sfx.near();
     }
   });
-  updateCrossings();
+  if(!SLICE_ON)updateCrossings();
   if(playing&&!state.halfToast&&state.dist>590){state.halfToast=true;toast("نص الطريق!");}
   if(playing&&!state.nearToast&&state.dist>1045){state.nearToast=true;toast("قربت توصل!");}
   state.prevDist=state.dist;
-  updatePhase();
+  if(!SLICE_ON)updatePhase();
   updateAtmosphere(dt);
   updateParticles(dt);
 
@@ -4682,11 +4730,12 @@ function update(dt){
      it was and the far obstacles stay the size the jump timing is read at. */
   if(camera.fov!==CAM.fov){camera.fov=CAM.fov;camera.updateProjectionMatrix();}
   camera.position.set(pfCam.x+state.heroX*0.44*ch-CAM.back*sh2,
-    CAM.h+bobY+state.heroY*0.34+shY,
+    (pfCam.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
     pfCam.z+state.heroX*0.44*sh2+CAM.back*ch);
   camera.lookAt(pfCam.x+state.heroX*0.62*ch+CAM.lookA*sh2,
-    CAM.lookH+state.heroY*0.22,
+    (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
     pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
+  if(SLICE_ON)SLICE.onUpdate();
   cullEdgePeople(pfCam);
 }
 /* A pedestrian is drawn for as long as any part of its painted quad is inside
@@ -4756,6 +4805,16 @@ onAllLoaded=function(){
   buildIntersections();
   buildAtmosphere();
   buildParticles();
+  /* a route instead of the straight street, when the page asks for it */
+  if(window.SLICE&&SLICE.requested){
+    try{
+      SLICE.load('path/example/path.json');
+      SLICE.loadProfiles('path/example/profiles.json');
+      SLICE.setup();
+    }catch(err){
+      var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
+    }
+  }
   resetRun();
   var btn=$("btnPlay");
   btn.disabled=false;btn.textContent="▶ اجري!";
