@@ -1482,13 +1482,19 @@ function buildKerb(){
   t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
   var kerbMat=new THREE.MeshStandardMaterial({map:t,roughness:0.93,metalness:0.02});
   var gutterMat=new THREE.MeshStandardMaterial({color:0x2f3237,roughness:0.9,metalness:0.04});
+  /* w is the clear carriageway between the kerb faces, so the kerb face is at
+     w/2 and on the stage-1 street that is 4.80, not the old 4.72. It matters:
+     the pavement zone then runs 4.80 to 7.65 and meets the building line at
+     7.65 exactly as the contract says, and a prop anchored on w/2 sits where
+     the table says it does. */
+  var KERB_FACE=ROAD_W/2, KERB_T=0.36;
   [-1,1].forEach(function(side){
-    var kerb=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.15,200),kerbMat);
-    kerb.position.set(side*4.72,0.075,-92);
+    var kerb=new THREE.Mesh(new THREE.BoxGeometry(KERB_T,0.15,200),kerbMat);
+    kerb.position.set(side*(KERB_FACE+KERB_T*0.5),0.075,-92);
     worldGroup.add(kerb);
     var gut=new THREE.Mesh(new THREE.PlaneGeometry(0.34,200),gutterMat);
     gut.rotation.x=-Math.PI/2;
-    gut.position.set(side*4.44,0.006,-92);
+    gut.position.set(side*(KERB_FACE-0.28),0.006,-92);
     worldGroup.add(gut);
   });
 }
@@ -2508,7 +2514,7 @@ function buildWorld(){
         entry.baseX=def.parked?entry.side*srand(3.75,4.05)
           :entry.kind==="roadwalk"?entry.side*srand(2.85,3.35)
           :entry.isPerson?entry.side*srand(4.75,6.0)
-          :entry.side*(4.72+0.20+propW*0.5);
+          :entry.side*(ROAD_W/2+0.20+propW*0.5);
         if(LEGACY_PROPS){
           entry.baseX=def.parked?entry.side*srand(3.75,4.05)
             :entry.kind==="roadwalk"?entry.side*srand(2.85,3.35)
