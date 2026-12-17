@@ -470,15 +470,30 @@
     var span = seg.len;
     var skin = skinFor(seg);
     var count = Math.max(1, Math.round(span / skin.cad));
+    /* Blocks tile the segment edge to edge. The old line capped a block at
+       12.4 m and then left the remainder of the segment empty, so the building
+       line stopped short of each segment end: invisible on a straight, where the
+       next segment's blocks cover the seam, and a wedge of sky on the inside of
+       the turn, where they do not line up. Each block now spans its own step
+       plus a little overlap, so the wall is continuous round the bend. */
+    /* On a bend a straight block placed tangent to the arc bulges into the
+       street by its own sagitta, which grows with the square of its length: a
+       19 m block round a 12 m radius corner cuts metres off the carriageway.
+       Blocks on a curved segment are therefore kept short enough that the
+       bulge is centimetres, and they overlap slightly so the wall has no seam. */
+    var hA = frame(seg.s0).h, hB = frame(seg.s0 + span).h;
+    var dh = Math.abs(Math.atan2(Math.sin(hB - hA), Math.cos(hB - hA)));
+    if (dh > 0.05) count = Math.max(2, Math.ceil(span / 4));
+    var step = span / count;
     for (var i = 0; i < count; i++) {
-      var t = (i + 0.5) * (span / count);
+      var t = (i + 0.5) * step;
       var f = frame(seg.s0 + t);
       var rnd = ((seed + i * 37) % 11) / 11;
       var depth = 9 + rnd * 3, height = skin.h0 + ((seed + i * 7) % 5) * skin.hStep;
       for (var s2 = -1; s2 <= 1; s2 += 2) {
         var u = s2 * (f.w / 2 + pw + depth / 2);
         var p = point(seg.s0 + t, u);
-        var wide = Math.min(12.4, span / count - 0.8);
+        var wide = step + 0.7;
         b.box(p.x, f.y + height / 2, p.z, depth, height, wide, -f.h);
         /* a parapet on the roof, and a balcony over the street: the block reads
            as a building with a top and a front, not as a slab */
@@ -534,13 +549,98 @@
       }
       port.box(p.x, f.y + cl + 0.35, p.z, f.w + 1.2, 0.7, 0.5, -f.h);
     });
-    // a counter and shelving, so the room has depth inside it
-    var mid = seg.s0 + seg.len * 0.45, pf = frame(mid);
-    var cp = point(mid, -(pf.w / 2 - 1.1));
-    port.box(cp.x, pf.y + 0.55, cp.z, 1.6, 1.1, 3.2, -pf.h);
-    var sp = point(seg.s0 + seg.len * 0.68, pf.w / 2 - 0.7);
-    port.box(sp.x, pf.y + 1.3, sp.z, 0.5, 2.6, 3.4, -pf.h);
     addMesh(grp, port, M.dark, 'portal', [1, 1]);
+    dressInterior(grp, seg, M);
+  }
+
+  /* The shop inside. The fittings stand where the route file's anchors put
+     them, not at a fraction of the segment: the counter and the two shelf runs
+     come from anchors.json by name. The far portal is built as a door, with a
+     frame, a threshold, a leaf swung open and a lamp over it. Behind the
+     opening stands a back room, so what you see through the door is the shop
+     carrying on instead of a rectangle of sky. */
+  function dressInterior(grp, seg, M) {
+    var cl = seg.clearance || CLEAR;
+    var A = (typeof SLICE !== 'undefined' && SLICE.anchorsFor) ? SLICE.anchorsFor(seg) : null;
+    var fit = new Batch(), wood = new Batch(), lit = new Batch();
+    function at(s, u) { return { p: point(seg.s0 + s, u), f: frame(seg.s0 + s) }; }
+    function put(batch, s, u, yBase, sx, sy, sz, extra) {
+      var a = at(s, u);
+      batch.box(a.p.x, a.f.y + yBase + sy / 2, a.p.z, sx, sy, sz, -a.f.h + (extra || 0));
+    }
+    var counter = null, shelfList = [];
+    if (A && A.anchors) A.anchors.forEach(function (an) {
+      if (an.name === 'counter') counter = an;
+      else if (an.kind === 'prop') shelfList.push(an);
+    });
+    if (counter) {
+      var cu = counter.u + (counter.u < 0 ? counter.halfWidth : -counter.halfWidth);
+      var cy = counter.y || 0, cw = counter.halfWidth * 2;
+      put(fit, counter.s, cu, cy, cw, 1.0, 3.2);
+      put(wood, counter.s, cu, cy + 1.0, cw + 0.14, 0.09, 3.35);
+      put(fit, counter.s + 1.1, cu, cy + 1.09, 0.34, 0.30, 0.30);   /* till */
+      put(lit, counter.s - 0.85, cu, cy + 1.09, 0.5, 0.06, 0.9);    /* lit tray */
+    }
+    shelfList.forEach(function (an, si) {
+      var su = an.u + (an.u < 0 ? an.halfWidth : -an.halfWidth);
+      var sy = an.y || 0, hgt = si === 0 ? 2.3 : 1.85, ln = si === 0 ? 3.2 : 2.2, sw = an.halfWidth * 2;
+      put(fit, an.s, su, sy, sw, hgt, ln);
+      for (var k = 0; k < 3; k++) put(wood, an.s, su, sy + 0.35 + k * 0.62, sw + 0.1, 0.07, ln - 0.12);
+      for (var k2 = 0; k2 < 4; k2++)
+        put(lit, an.s - ln * 0.30 + k2 * (ln * 0.20), su, sy + 0.42 + (k2 % 2) * 0.62, sw * 0.7, 0.32, 0.32);
+    });
+    addMesh(grp, fit, M.floor, 'fittings', [1, 1]);      /* wooden carcasses */
+    addMesh(grp, wood, M.concrete, 'fitboards', [1, 1]);  /* pale shelf boards */
+    addMesh(grp, lit, M.lamp, 'fitgoods', [1, 1]);        /* warm goods on them */
+
+    /* the far portal, built as a door. The frame stands just inside the room so
+       it does not fight the jamb geometry. */
+    var dS = seg.len - 0.35, fe = frame(seg.s0 + dS), hw = fe.w / 2, dh = 2.55;
+    var dw = new Batch(), dl = new Batch(), dt = new Batch();
+    [-1, 1].forEach(function (s2) {
+      var jp = point(seg.s0 + dS, s2 * (hw - 0.46));
+      dw.box(jp.x, fe.y + dh / 2, jp.z, 0.34, dh, 0.44, -fe.h);
+    });
+    var tp = point(seg.s0 + dS, 0);
+    dw.box(tp.x, fe.y + dh + 0.17, tp.z, hw * 2 - 0.24, 0.34, 0.44, -fe.h);
+    /* a brass-coloured threshold strip, so the opening reads as a way in */
+    dt.box(tp.x, fe.y + 0.02, tp.z, hw * 2 - 0.6, 0.04, 0.7, -fe.h);
+    /* the leaf swung 65 degrees into the room, hinged on the left jamb */
+    var phi = 65 * Math.PI / 180, hingeU = -(hw - 0.5), lw = 1.02;
+    var leafS = dS - 0.1 - (lw / 2) * Math.sin(phi), leafU = hingeU + (lw / 2) * Math.cos(phi);
+    var lp = point(seg.s0 + leafS, leafU);
+    dw.box(lp.x, fe.y + 1.12, lp.z, lw, 2.24, 0.07, -fe.h + phi);
+    addMesh(grp, dw, M.floor, 'door', [1, 1]);
+    addMesh(grp, dt, M.lamp, 'threshold', [1, 1]);
+    /* a lamp over the door, so the opening is warm rather than a hole */
+    var gp = point(seg.s0 + seg.len - 1.1, 0);
+    dl.box(gp.x, fe.y + dh + 0.62, gp.z, 1.5, 0.12, 0.42, -fe.h);
+    addMesh(grp, dl, M.lamp, 'doorlamp', [1, 1]);
+
+    /* the room behind the opening */
+    var pe = point(seg.s0 + seg.len, 0), h = fe.h;
+    var fwd = { x: -Math.sin(h), z: -Math.cos(h) }, lat = { x: Math.cos(h), z: Math.sin(h) };
+    function bp(d, u, y) { return { x: pe.x + fwd.x * d + lat.x * u, y: fe.y + y, z: pe.z + fwd.z * d + lat.z * u }; }
+    var RL = 7.0, RW = 2.7, shell = new Batch();
+    var q = bp(RL / 2, 0, -0.15); shell.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
+    q = bp(RL / 2, 0, cl);        shell.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
+    [-1, 1].forEach(function (s3) {
+      var w = bp(RL / 2, s3 * RW, cl / 2);
+      shell.box(w.x, w.y, w.z, 0.35, cl, RL, -h);
+    });
+    q = bp(RL, 0, cl / 2);        shell.box(q.x, q.y, q.z, RW * 2, cl, 0.35, -h);
+    addMesh(grp, shell, M.concrete, 'backroom', [1, 1]);
+    var bfit = new Batch(), blit = new Batch();
+    q = bp(RL * 0.45, -1.4, 0.5); bfit.box(q.x, q.y, q.z, 1.5, 1.0, 2.6, -h);
+    q = bp(RL * 0.55, 2.1, 0.95); bfit.box(q.x, q.y, q.z, 0.8, 1.9, 2.4, -h);
+    q = bp(RL * 0.5, 0, cl - 0.9); blit.box(q.x, q.y, q.z, 0.5, 0.34, 0.5, -h);
+    q = bp(RL * 0.5, 0, cl - 0.52); blit.box(q.x, q.y, q.z, 1.0, 0.14, 1.0, -h);
+    /* a warm back wall and a lit counter behind the door: from the corridor the
+       opening is a lit room carrying on, not a grey dead end */
+    q = bp(RL - 0.3, 0, 1.5); blit.box(q.x, q.y, q.z, RW * 1.5, 1.5, 0.06, -h);
+    q = bp(RL * 0.72, -1.2, 0.35); blit.box(q.x, q.y, q.z, 0.9, 0.7, 0.9, -h);
+    addMesh(grp, bfit, M.dark, 'backfittings', [1, 1]);
+    addMesh(grp, blit, M.lamp, 'backlamp', [1, 1]);
   }
 
   /* stairs: real steps, side walls, a ceiling. The runner's ground is the
