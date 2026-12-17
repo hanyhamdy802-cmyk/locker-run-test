@@ -4984,6 +4984,7 @@ onAllLoaded=function(){
       }
     }catch(err){
       var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
+      if(window.console)console.error('ROUTEBUILD '+err.message+' :: '+String(err.stack||'').split('\n').slice(0,6).join(' << '));
     }
   }
   resetRun();

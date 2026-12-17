@@ -287,10 +287,14 @@
       }
       /* large-format joints: one grout line each way, dark enough to read as
          tile at running speed instead of a plain sheet */
-      g.strokeStyle = 'rgba(58,49,37,.85)'; g.lineWidth = 4.5;
+      /* joints every quarter of the card, so a slab is about 1.7 m across and
+         the lines cross the floor often enough to move under him at speed */
+      g.strokeStyle = 'rgba(52,44,33,.9)'; g.lineWidth = 4.5;
       g.beginPath();
-      g.moveTo(0, h / 2); g.lineTo(w, h / 2);
-      g.moveTo(w / 2, 0); g.lineTo(w / 2, h);
+      [0.25, 0.5, 0.75].forEach(function (j) {
+        g.moveTo(0, h * j); g.lineTo(w, h * j);
+        g.moveTo(w * j, 0); g.lineTo(w * j, h);
+      });
       g.stroke();
       g.strokeStyle = 'rgba(206,188,158,.55)'; g.lineWidth = 1.8;
       g.beginPath();
@@ -589,7 +593,10 @@
       var hw = w / 2;
       return [[-hw, 0], [hw, 0], [hw, -SLAB], [-hw, -SLAB]];
     });
-    addMesh(grp, floor, M.floor, 'floor', [0.3, 0.3]);
+    /* the sweep already scales uvs by 0.3, so the card was being shown at about
+       a ninth of its size and the joints fell outside the visible part: the
+       floor read as one smooth sheet. Cancel that here. */
+    addMesh(grp, floor, M.floor, 'floor', [3.3, 3.3]);
     /* The running line has to stay clear, so the middle of the room is a wide
        bare strip and the eye runs down it. Three things break it up without
        putting anything in the lane: a runner laid down the middle, the pools of
@@ -599,13 +606,13 @@
     for (var rr = 0; rr < seg.len - 1; rr += 2) {
       var rl = Math.min(2, seg.len - 1 - rr);
       var rm = at2(seg.s0 + rr + rl / 2, 0);
-      runner.box(rm.x, rm.y + 0.012, rm.z, 2.9, 0.02, rl + 0.02, -rm.h);
+      runner.box(rm.x, rm.y + 0.014, rm.z, 2.9, 0.028, rl + 0.02, -rm.h);
       for (var re = -1; re <= 1; re += 2) {
         var em = at2(seg.s0 + rr + rl / 2, re * 1.50);
         runnerEdge.box(em.x, em.y + 0.016, em.z, 0.10, 0.02, rl + 0.02, -em.h);
       }
     }
-    addMesh(grp, runner, runnerMat(), 'runner', [1, 1]);
+    addMesh(grp, runner, runnerMat(), 'runner', [0.345, 0.5]);
     addMesh(grp, runnerEdge, runnerEdgeMat(), 'runneredge', [1, 1]);
     /* pools of light under the fittings, flat on the floor */
     var poolTex = tex(128, 128, function (g, w, h) {
@@ -782,6 +789,12 @@
       var cy = counter.y || 0, cw = counter.halfWidth * 2;
       /* body stands on a kick, so there is a shadow line at the floor */
       put(fit, counter.s, cu, cy + 0.12, cw - 0.12, 0.88, 3.1);
+      /* a counter that reads as joinery: a recessed kick at the floor, a panel
+         line across the front and two handles, not one teal box */
+      put(trimB, counter.s, cu, cy + 0.0, cw - 0.30, 0.12, 3.0);
+      put(cards, counter.s, cu + (cu < 0 ? -0.03 : 0.03), cy + 0.52, cw - 0.02, 0.04, 2.9);
+      put(trimB, counter.s + 0.55, cu + (cu < 0 ? -cw / 2 : cw / 2), cy + 0.70, 0.06, 0.06, 0.42);
+      put(trimB, counter.s - 0.55, cu + (cu < 0 ? -cw / 2 : cw / 2), cy + 0.70, 0.06, 0.06, 0.42);
       /* worktop overhangs the body on every side */
       put(wood, counter.s, cu, cy + 1.0, cw + 0.16, 0.08, 3.34);
       put(fit, counter.s + 1.05, cu, cy + 1.08, 0.36, 0.32, 0.32);        /* till */
@@ -800,6 +813,7 @@
       put(fit, an.s - ln / 2 + 0.06, su, sy, sw, hgt, 0.12);
       put(fit, an.s + ln / 2 - 0.06, su, sy, sw, hgt, 0.12);
       put(fit, an.s, su + (su < 0 ? -sw / 2 + 0.05 : sw / 2 - 0.05), sy, 0.1, hgt, ln);
+      put(trimB, an.s, su, sy + hgt - 0.04, sw + 0.06, 0.08, ln + 0.06);
       for (var k = 0; k < 4; k++) {
         var by = sy + 0.1 + k * (hgt - 0.2) / 3.6;
         put(wood, an.s, su, by, sw, 0.06, ln - 0.1);
@@ -824,6 +838,11 @@
        the wall reads as stock rather than as pale sticks. */
     var rails = new Batch(), hangers = new Batch();
     var cloth = [new Batch(), new Batch(), new Batch(), new Batch(), new Batch(), new Batch()];
+    var shadeB = [new Batch(), new Batch()];
+    /* declared here, not beside the colour table further down: a var below its
+       first use is undefined at the point the rails are built */
+    var CLOTH_SHADE = { 3: 0xb9ab92, 1: 0x9a7c34 };
+    function shadeBatch(ci) { return shadeB[ci === 1 ? 1 : 0]; }
     var wHalf = frame(seg.s0 + 10).w / 2;
     var clothMats = null;
     var runs = [[2.4, 20.5], [22.5, 36.5], [38.5, 57.5]];
@@ -882,7 +901,10 @@
           cb.box(ga.p.x, gy + gh - 0.06, ga.p.z, 0.12, 0.13, gw * 1.06, -ga.f.h);
           /* body, upper half then lower half stepped in, so the piece tapers */
           cb.box(ga.p.x, gy + gh * 0.66, ga.p.z, 0.11, gh * 0.56, gw, -ga.f.h);
-          cb.box(ga.p.x + side * 0.012, gy + gh * 0.24, ga.p.z, 0.10, gh * 0.42, gw * 0.88, -ga.f.h);
+          var cbs = (CLOTH_SHADE[ci] !== undefined);
+          var lower = cbs ? shadeBatch(ci) : cb;
+          if (cbs) shadeBatch(ci).box(ga.p.x + side * 0.004, gy + gh - 0.14, ga.p.z, 0.13, 0.05, gw * 1.0, -ga.f.h);
+          lower.box(ga.p.x + side * 0.012, gy + gh * 0.24, ga.p.z, 0.10, gh * 0.42, gw * 0.88, -ga.f.h);
           /* a sleeve hanging on one side, alternating with the next piece */
           var sl = (seed % 2) ? 1 : -1;
           cb.box(ga.p.x, gy + gh * 0.60, ga.p.z + sl * gw * 0.56, 0.10, gh * 0.40, gw * 0.26, -ga.f.h);
@@ -911,6 +933,8 @@
     for (var cq = 0; cq < 6; cq++) {
       addMesh(grp, cloth[cq], clothMat(CLOTH_COLS[cq]), 'cloth-' + CLOTH_NAMES[cq], [1, 1]);
     }
+    addMesh(grp, shadeB[0], clothMat(CLOTH_SHADE[3]), 'cloth-cream-shade', [1, 1]);
+    addMesh(grp, shadeB[1], clothMat(CLOTH_SHADE[1]), 'cloth-gold-shade', [1, 1]);
 
     /* folded stock and floor goods: a stack on the counter, baskets and a bin
        against the wall, so the room has something at floor level besides the
@@ -1149,6 +1173,23 @@
     addMesh(grp, valA, M.lamp, 'awningval-gold', [1, 1]);
     addMesh(grp, valB, M.goods, 'awningval-orange', [1, 1]);
 
+    /* The approach to the shop is a shop frontage, not carriageway: paving
+       slabs from the kerb line to the door, a kerb at the outer edge, and a mat
+       at the door. The road's painted lane lines stop at the paving instead of
+       running up to the shopfront. */
+    var fore = new Batch(), kerbF = new Batch(), matB = new Batch();
+    for (var ft = 0; ft < 14; ft += 2) {
+      var fm2 = point(s0 - 13 + ft + 1, 0);
+      fore.box(fm2.x, fm2.y + 0.03, fm2.z, f0.w + 0.6, 0.06, 2.02, -fm2.h);
+    }
+    var fk = point(s0 - 13.2, 0);
+    kerbF.box(fk.x, fk.y + 0.06, fk.z, f0.w + 0.9, 0.16, 0.34, -fk.h);
+    var mm = point(s0 - 1.35, 0);
+    matB.box(mm.x, mm.y + 0.07, mm.z, 2.5, 0.04, 1.7, -mm.h);
+    addMesh(grp, fore, M.pave || M.concrete, 'shopforecourt', [2.2, 2.2]);
+    addMesh(grp, kerbF, M.concrete, 'shopforekerb', [1, 1]);
+    addMesh(grp, matB, clothMat(0x1f2a44), 'doormat', [1, 1]);
+
     /* the frontage beside the door. The room is as wide as the road, so on its
        own the opening is the whole width of the segment and there is no wall
        beside it to put a window in. These panels close the opening down to a
@@ -1200,17 +1241,35 @@
   var RUNNER_MAT = null, RUNNER_EDGE = null;
   function runnerMat() {
     if (RUNNER_MAT) return RUNNER_MAT;
+    /* A woven wool rug: warm ground, fine weave both ways, a deep border band
+       along each long edge with a gold line inside it and a small diamond motif
+       repeating down it. Drawn across the rug's width and along its length, so
+       it tiles down the room and the border stays a border. */
     var t = tex(256, 256, function (g, w, h) {
-      g.fillStyle = '#1c3340'; g.fillRect(0, 0, w, h);
-      for (var i = 0; i < 3200; i++) {
-        g.fillStyle = ['rgba(255,255,255,.05)', 'rgba(0,0,0,.10)', 'rgba(120,150,170,.06)'][i % 3];
+      g.fillStyle = '#52302a'; g.fillRect(0, 0, w, h);
+      for (var y2 = 0; y2 < h; y2 += 3) {
+        g.fillStyle = (y2 % 6 === 0) ? 'rgba(255,232,200,.10)' : 'rgba(0,0,0,.11)';
+        g.fillRect(0, y2, w, 1.6);
+      }
+      for (var x2 = 0; x2 < w; x2 += 4) {
+        g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x2, 0, 1.2, h);
+      }
+      for (var i = 0; i < 2600; i++) {
+        g.fillStyle = ['rgba(255,220,180,.08)', 'rgba(40,20,14,.11)'][i % 2];
         g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       }
-      g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2;
-      for (var y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      g.fillStyle = '#33231e'; g.fillRect(0, 0, 26, h); g.fillRect(w - 26, 0, 26, h);
+      g.fillStyle = '#a8853c'; g.fillRect(18, 0, 4, h); g.fillRect(w - 22, 0, 4, h);
+      g.fillStyle = 'rgba(201,162,74,.6)';
+      for (var my = 8; my < h; my += 32) {
+        [9, w - 9].forEach(function (mx) {
+          g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 5, my + 6);
+          g.lineTo(mx, my + 12); g.lineTo(mx - 5, my + 6); g.closePath(); g.fill();
+        });
+      }
     });
-    RUNNER_MAT = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0.0,
-      side: THREE.DoubleSide, color: 0xb9c4cc });
+    RUNNER_MAT = new THREE.MeshStandardMaterial({ map: t, roughness: 0.96, metalness: 0.0,
+      side: THREE.DoubleSide });
     return RUNNER_MAT;
   }
   function runnerEdgeMat() {
