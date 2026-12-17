@@ -260,12 +260,20 @@
         }
       }
     });
-    var shopfloor = tex(256, 256, function (g, w, h) {
-      g.fillStyle = '#8d6f4e'; g.fillRect(0, 0, w, h);
-      for (var y = 0; y < h; y += 42) for (var x = 0; x < w; x += 42) {
-        g.fillStyle = ((x + y) / 42) % 2 ? '#9a7a56' : '#836446';
-        g.fillRect(x + 1, y + 1, 40, 40);
+    /* one continuous shop floor. No alternating tones: the old checker read as a
+       striped mat at running speed, and depth has to come from the fittings and
+       the light instead. Large-format stone with faint joints only. */
+    var shopfloor = tex(512, 512, function (g, w, h) {
+      g.fillStyle = '#9d8f7c'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 5200; i++) {
+        g.fillStyle = ['rgba(255,255,255,.05)', 'rgba(120,108,92,.05)', 'rgba(160,148,130,.06)'][i % 3];
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       }
+      g.strokeStyle = 'rgba(120,108,92,.28)'; g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(0, h / 2); g.lineTo(w, h / 2);
+      g.moveTo(w / 2, 0); g.lineTo(w / 2, h);
+      g.stroke();
     });
     var shopwall = tex(256, 256, function (g, w, h) {
       g.fillStyle = '#d8c7a6'; g.fillRect(0, 0, w, h);
@@ -586,6 +594,40 @@
      frame, a threshold, a leaf swung open and a lamp over it. Behind the
      opening stands a back room, so what you see through the door is the shop
      carrying on instead of a rectangle of sky. */
+  /* The Locker wordmark, drawn from the palette already in the build: navy
+     #0a1e4a, gold #ffc93c, orange #ff7a1a, the same three the title card and
+     the signs use. No new colours. */
+  function lockerSignTex(sub, mirror) {
+    return tex(512, 192, function (g, w, h) {
+      /* the back wall is seen from the reverse side of its quad, which mirrors
+         whatever is drawn on it; draw it mirrored so it reads the right way */
+      if (mirror) { g.translate(w, 0); g.scale(-1, 1); }
+      g.fillStyle = '#0a1e4a'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#ffc93c'; g.lineWidth = 7; g.strokeRect(9, 9, w - 18, h - 18);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffc93c';
+      g.font = '900 ' + Math.round(h * 0.46) + 'px Arial, Helvetica, sans-serif';
+      g.fillText('LOCKER', w / 2, h * 0.42);
+      g.fillStyle = '#ff7a1a';
+      g.font = '900 ' + Math.round(h * 0.20) + 'px Arial, Helvetica, sans-serif';
+      g.fillText(sub || 'RUN', w / 2, h * 0.78);
+    });
+  }
+  function signMatTex(sub, mirror) {
+    var t = lockerSignTex(sub, mirror);
+    return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t,
+      emissiveIntensity: 0.45, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide });
+  }
+  function signQuad(b, cx, cy, cz, w, hh, lat) {
+    /* left-to-right as the player sees it: the lateral axis runs the other way
+       from the one the buildings use, so the word is not mirrored */
+    var lx = -lat.x, lz = -lat.z;
+    b.quad([cx + lx * w / 2, cy - hh, cz + lz * w / 2],
+           [cx - lx * w / 2, cy - hh, cz - lz * w / 2],
+           [cx - lx * w / 2, cy + hh, cz - lz * w / 2],
+           [cx + lx * w / 2, cy + hh, cz + lz * w / 2], 1, 1);
+  }
+
   function dressInterior(grp, seg, M) {
     var cl = seg.clearance || CLEAR;
     var A = (typeof SLICE !== 'undefined' && SLICE.anchorsFor) ? SLICE.anchorsFor(seg) : null;
@@ -642,16 +684,21 @@
     });
     var tp = point(seg.s0 + dS, 0);
     dw.box(tp.x, fe.y + dh + 0.20, tp.z, hw * 2 - 0.24, 0.40, 0.62, -fe.h);
-    /* a lit sign board over the door, so the far end of the shop reads as the
-       way out rather than as a wall */
-    dl.box(tp.x, fe.y + dh + 0.72, tp.z, Math.min(2.4, hw * 1.3), 0.55, 0.16, -fe.h);
+    /* the Locker sign over the door */
+    var latD = { x: Math.cos(fe.h), z: -Math.sin(fe.h) };
+    dl.box(tp.x, fe.y + dh + 0.78, tp.z, Math.min(2.6, hw * 1.4), 0.78, 0.14, -fe.h);
+    var signDoor = new Batch();
+    signQuad(signDoor, tp.x, fe.y + dh + 0.78, tp.z - Math.cos(fe.h) * 0.09,
+             Math.min(2.4, hw * 1.3), 0.34, latD);
+    addMesh(grp, signDoor, signMatTex('RUN'), 'doorsign', [1, 1]);
     /* a brass-coloured threshold strip, so the opening reads as a way in */
     dt.box(tp.x, fe.y + 0.02, tp.z, hw * 2 - 0.6, 0.04, 0.7, -fe.h);
-    /* the leaf swung 65 degrees into the room, hinged on the left jamb */
-    var phi = 65 * Math.PI / 180, hingeU = -(hw - 0.5), lw = 1.02;
-    var leafS = dS - 0.1 - (lw / 2) * Math.sin(phi), leafU = hingeU + (lw / 2) * Math.cos(phi);
-    var lp = point(seg.s0 + leafS, leafU);
-    dw.box(lp.x, fe.y + 1.12, lp.z, lw, 2.24, 0.07, -fe.h + phi);
+    /* No leaf. A door standing open across the running line put a beam at waist
+       height in the runner's path, so the opening is left clear: frame, header
+       and threshold only, nothing between the jambs below two metres. */
+    var jambL = point(seg.s0 + dS, -(hw - 0.46)), jambR = point(seg.s0 + dS, (hw - 0.46));
+    dw.box(jambL.x, fe.y + 2.06, jambL.z, 0.10, 0.06, 0.10, -fe.h);
+    dw.box(jambR.x, fe.y + 2.06, jambR.z, 0.10, 0.06, 0.10, -fe.h);
     addMesh(grp, dw, M.floor, 'door', [1, 1]);
     addMesh(grp, dt, M.lamp, 'threshold', [1, 1]);
     /* a lamp over the door, so the opening is warm rather than a hole */
@@ -676,8 +723,8 @@
     q = bp(RL, 0, cl / 2);        shell.box(q.x, q.y, q.z, RW * 2, cl, 0.35, -h);
     addMesh(grp, shell, M.concrete, 'backroom', [1, 1]);
     var bfit = new Batch(), blit = new Batch();
-    q = bp(RL * 0.45, -1.4, 0.5); bfit.box(q.x, q.y, q.z, 1.5, 1.0, 2.6, -h);
-    q = bp(RL * 0.55, 2.1, 0.95); bfit.box(q.x, q.y, q.z, 0.8, 1.9, 2.4, -h);
+    q = bp(RL * 0.45, RW * 0.74, 0.5); bfit.box(q.x, q.y, q.z, 0.7, 1.0, 1.8, -h);
+    q = bp(RL * 0.62, -RW * 0.76, 0.95); bfit.box(q.x, q.y, q.z, 0.7, 1.9, 1.6, -h);
     q = bp(RL * 0.5, 0, cl - 0.9); blit.box(q.x, q.y, q.z, 0.5, 0.34, 0.5, -h);
     q = bp(RL * 0.5, 0, cl - 0.52); blit.box(q.x, q.y, q.z, 1.0, 0.14, 1.0, -h);
     /* a warm back wall and a lit counter behind the door: from the corridor the
@@ -685,8 +732,16 @@
     /* the whole back wall of the room is lit, so from the far end of the shop
        the door is a bright warm rectangle and not a grey hole */
     q = bp(RL - 0.32, 0, cl * 0.46); blit.box(q.x, q.y, q.z, RW * 1.92, cl * 0.92, 0.06, -h);
-    q = bp(RL * 0.72, -1.2, 0.35); blit.box(q.x, q.y, q.z, 0.9, 0.7, 0.9, -h);
-    q = bp(RL * 0.35, 1.9, 1.1); blit.box(q.x, q.y, q.z, 0.7, 1.2, 1.4, -h);
+    /* and the wordmark on it, sized to be read from the entrance */
+    var latB = { x: Math.cos(h), z: -Math.sin(h) };
+    var wq = bp(RL - 0.42, 0, cl * 0.46);
+    var signWall = new Batch();
+    signQuad(signWall, wq.x, wq.y, wq.z, RW * 1.25, RW * 0.24, latB);
+    addMesh(grp, signWall, signMatTex('RUN', true), 'wallsign', [1, 1]);
+    /* furniture is kept to the side walls: the old counter stood across the
+       sight line and read as a beam crossing the opening at waist height */
+    q = bp(RL * 0.35, RW * 0.72, 0.5); blit.box(q.x, q.y, q.z, 0.6, 0.9, 1.6, -h);
+    q = bp(RL * 0.62, -RW * 0.74, 0.45); blit.box(q.x, q.y, q.z, 0.6, 0.8, 1.3, -h);
     addMesh(grp, bfit, M.dark, 'backfittings', [1, 1]);
     addMesh(grp, blit, M.lamp, 'backlamp', [1, 1]);
   }
