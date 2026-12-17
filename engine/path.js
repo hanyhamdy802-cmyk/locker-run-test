@@ -331,18 +331,23 @@
     addMesh(grp, lines, M.line, 'lanelines', [1, 1]);
     if (!seg.pavement) return;
     [-1, 1].forEach(function (side) {
+      /* w is the clear carriageway between the kerb faces, so the kerb face is
+         exactly at w/2 and nothing is drawn outside it that is not pavement.
+         The kerbstone is the inner 0.15 m of the pavement zone at pavement
+         height: a material change, not a geometry offset, so the two strips
+         abut and never overlap and there is nothing to z-fight. */
       var pw = seg.pavement[side < 0 ? 'left' : 'right'].wIn;
+      var KS = 0.15;
+      var k = sweep(seg, function (t, w) {
+        var inner = side * half(w), outer = side * (half(w) + KS);
+        return [[inner, KERB_H], [outer, KERB_H], [outer, -SLAB], [inner, -SLAB]];
+      });
+      addMesh(grp, k, M.concrete, 'kerbstone' + (side < 0 ? 'L' : 'R'), [0.5, 0.5]);
       var b = sweep(seg, function (t, w) {
-        var inner = side * half(w), outer = side * (half(w) + pw);
+        var inner = side * (half(w) + KS), outer = side * (half(w) + pw);
         return [[inner, KERB_H], [outer, KERB_H], [outer, -SLAB], [inner, -SLAB]];
       });
       addMesh(grp, b, M.pave, 'pavement' + (side < 0 ? 'L' : 'R'), [0.34, 0.34]);
-      // the kerb face itself, proud of the road so the edge catches light
-      var k = sweep(seg, function (t, w) {
-        var inner = side * half(w);
-        return [[inner, KERB_H], [inner + side * 0.12, KERB_H], [inner + side * 0.12, -0.02], [inner, -0.02]];
-      });
-      addMesh(grp, k, M.concrete, 'kerb' + (side < 0 ? 'L' : 'R'), [0.5, 0.5]);
     });
   }
 

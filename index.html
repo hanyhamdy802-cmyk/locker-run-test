@@ -4714,6 +4714,11 @@ function update(dt){
     var pf=pathAt(state.dist);
     worldGroup.position.set(pf.x,0,pf.z);
     worldGroup.rotation.y=-pf.h;
+    /* one owner for the street. When a route is loaded the straight stage-1
+       street is not drawn at all: the route builds its own road, kerb and
+       pavement per segment, and two of them at once is two roads and two kerb
+       lines on the same ground, which is the defect reported on 17 Dec. */
+    worldGroup.visible=!SLICE_ON;
   }
 
   /* camera: behind and above the hero, reference framing */
