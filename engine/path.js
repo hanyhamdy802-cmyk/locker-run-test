@@ -298,35 +298,32 @@
       g.moveTo(w / 2 + 2.6, 0); g.lineTo(w / 2 + 2.6, h);
       g.stroke();
     });
-    /* plaster, not a flat fill: broad patches where the skim has been patched
-       over, a fine tooth across the whole face, damp streaks running down from
-       the top, and scuffs at the height a hand or a crate reaches */
+    /* Plaster in a shop is quiet. Mostly even, a little tooth under the hand,
+       a few patches where it was repaired, and damp in one or two places near
+       the top. No directional streaks: the last pass read as wood grain from
+       the doorway, which is the loudest thing a wall can do. */
     var shopwall = tex(512, 512, function (g, w, h) {
-      g.fillStyle = '#d8c7a6'; g.fillRect(0, 0, w, h);
-      for (var b = 0; b < 26; b++) {
-        var bx = Math.random() * w, by = Math.random() * h, br = 40 + Math.random() * 90;
-        var grd = g.createRadialGradient(bx, by, 0, bx, by, br);
-        var light = Math.random() > 0.5;
-        grd.addColorStop(0, light ? 'rgba(240,229,206,.30)' : 'rgba(150,128,98,.22)');
-        grd.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = grd; g.beginPath(); g.arc(bx, by, br, 0, 6.2832); g.fill();
-      }
-      for (var i = 0; i < 5200; i++) {
-        g.fillStyle = ['rgba(255,255,255,.05)', 'rgba(120,100,74,.06)', 'rgba(160,142,112,.05)'][i % 3];
+      g.fillStyle = '#d9c9a9'; g.fillRect(0, 0, w, h);
+      /* tooth: fine, low contrast, no direction to it */
+      for (var i = 0; i < 9000; i++) {
+        g.fillStyle = ['rgba(255,255,255,.035)', 'rgba(140,120,92,.045)', 'rgba(178,160,130,.035)'][i % 3];
         g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       }
-      for (var d = 0; d < 16; d++) {
-        var dx = Math.random() * w, dw = 3 + Math.random() * 9, dl = 60 + Math.random() * 190;
-        var lg = g.createLinearGradient(0, 0, 0, dl);
-        lg.addColorStop(0, 'rgba(122,102,78,.20)');
-        lg.addColorStop(1, 'rgba(122,102,78,0)');
-        g.fillStyle = lg; g.fillRect(dx, 0, dw, dl);
+      /* repairs: soft, barely there, and only a few */
+      for (var b = 0; b < 7; b++) {
+        var bx = Math.random() * w, by = Math.random() * h, br = 70 + Math.random() * 110;
+        var grd = g.createRadialGradient(bx, by, 0, bx, by, br);
+        grd.addColorStop(0, 'rgba(232,220,196,.16)');
+        grd.addColorStop(1, 'rgba(232,220,196,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(bx, by, br, 0, 6.2832); g.fill();
       }
-      for (var sc = 0; sc < 90; sc++) {
-        g.strokeStyle = 'rgba(112,94,70,' + (0.05 + Math.random() * 0.1) + ')';
-        g.lineWidth = 1 + Math.random() * 2;
-        var sx0 = Math.random() * w, sy0 = h * (0.35 + Math.random() * 0.6);
-        g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx0 + (Math.random() - 0.5) * 40, sy0 + 6 + Math.random() * 20); g.stroke();
+      /* damp: two patches, at the top of the wall only */
+      for (var d = 0; d < 2; d++) {
+        var dx = w * (0.2 + d * 0.45), dw = 60 + Math.random() * 40, dl = 70 + Math.random() * 60;
+        var lg = g.createLinearGradient(0, 0, 0, dl);
+        lg.addColorStop(0, 'rgba(140,122,98,.16)');
+        lg.addColorStop(1, 'rgba(140,122,98,0)');
+        g.fillStyle = lg; g.fillRect(dx, 0, dw, dl);
       }
     });
     var concrete = tex(256, 256, function (g, w, h) {
@@ -345,7 +342,7 @@
       road: std(asphalt, 0.95, [1, 1]),
       pave: std(pave, 0.9, [1, 1]),
       wall: std(wall, 0.9, [1, 1]),
-      floor: std(shopfloor, 0.70, [1, 1]),
+      floor: std(shopfloor, 0.50, [1, 1]),
       concrete: std(concrete, 0.95, [1, 1]),
       shopwall: std(shopwall, 0.92, [0.34, 0.34]),
       counter: new THREE.MeshStandardMaterial({ color: 0x2f5d54, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide }),
@@ -593,6 +590,44 @@
       return [[-hw, 0], [hw, 0], [hw, -SLAB], [-hw, -SLAB]];
     });
     addMesh(grp, floor, M.floor, 'floor', [0.3, 0.3]);
+    /* The running line has to stay clear, so the middle of the room is a wide
+       bare strip and the eye runs down it. Three things break it up without
+       putting anything in the lane: a runner laid down the middle, the pools of
+       light the fittings throw on the floor, and a floor that takes a
+       reflection instead of swallowing the light. */
+    var runner = new Batch(), runnerEdge = new Batch();
+    for (var rr = 0; rr < seg.len - 1; rr += 2) {
+      var rl = Math.min(2, seg.len - 1 - rr);
+      var rm = at2(seg.s0 + rr + rl / 2, 0);
+      runner.box(rm.x, rm.y + 0.012, rm.z, 2.9, 0.02, rl + 0.02, -rm.h);
+      for (var re = -1; re <= 1; re += 2) {
+        var em = at2(seg.s0 + rr + rl / 2, re * 1.50);
+        runnerEdge.box(em.x, em.y + 0.016, em.z, 0.10, 0.02, rl + 0.02, -em.h);
+      }
+    }
+    addMesh(grp, runner, runnerMat(), 'runner', [1, 1]);
+    addMesh(grp, runnerEdge, runnerEdgeMat(), 'runneredge', [1, 1]);
+    /* pools of light under the fittings, flat on the floor */
+    var poolTex = tex(128, 128, function (g, w, h) {
+      var grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      grd.addColorStop(0, 'rgba(255,236,196,1)');
+      grd.addColorStop(0.45, 'rgba(255,226,170,.45)');
+      grd.addColorStop(1, 'rgba(255,220,160,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    });
+    var poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.30 });
+    var lnP = Math.max(2, Math.round(seg.len / 9));
+    for (var pi = 0; pi < lnP; pi++) {
+      var ps = (pi + 0.5) * (seg.len / lnP);
+      var pp = at2(seg.s0 + ps, 0);
+      var pool = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), poolMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.rotation.z = -pp.h;
+      pool.position.set(pp.x, pp.y + 0.03, pp.z);
+      pool.name = 'lightpool';
+      grp.add(pool);
+    }
     /* three plaster variants, cycled bay by bay: the same wall with the pattern
        at a different scale, a different offset and a slight rotation each time,
        so the eye cannot find the repeat down the length of the room */
@@ -830,33 +865,41 @@
           var ua = at(up, wallU(up));
           rails.box(ua.p.x, ua.f.y + 1.94, ua.p.z, 0.04, 0.50, 0.04, -ua.f.h);
         }
-        /* pieces shoulder to shoulder, with almost no gap: a rail of stock is
-           packed, and a gap every third piece is what made it read as sticks.
-           The far third of each run hangs a little lower and further out, so the
-           wall has two depths to it instead of one flat line. */
-        for (var gs2 = sA + 0.18; gs2 < sB - 0.1; gs2 += 0.30) {
-          var row = ((Math.floor(gs2 * 3.7) % 5) === 0) ? 1 : 0;
-          var ga = at(gs2, wallU(gs2) - side * (0.22 + row * 0.16));
+        /* Pieces that overlap a little, each with a shoulder, a taper, a sleeve
+           and a hem that is not a straight cut. A board of colour reads as a
+           colour chart however good the spacing is; what makes it clothes at
+           running speed is the outline. */
+        for (var gs2 = sA + 0.16; gs2 < sB - 0.1; gs2 += 0.26) {
+          var row = ((Math.floor(gs2 * 3.7) % 6) === 0) ? 1 : 0;
+          var ga = at(gs2, wallU(gs2) - side * (0.22 + row * 0.17));
           var ci = Math.floor(gs2 * 7.3) % 6;
-          var gh = 0.92 + ((Math.floor(gs2 * 13.7) % 4) * 0.085) - row * 0.10;
-          var gw = 0.34 + ((Math.floor(gs2 * 5.1) % 3) * 0.035);
-          var gy = ga.f.y + 1.64 - row * 0.06 - gh;
-          cloth[ci].box(ga.p.x, gy + gh / 2, ga.p.z, 0.10, gh, gw, -ga.f.h);
-          /* shoulders and a hanger hook, so the top of the garment is not a
-             cut edge hanging off the bar */
-          hangers.box(ga.p.x, ga.f.y + 1.66, ga.p.z, 0.03, 0.09, 0.03, -ga.f.h);
-          cloth[ci].box(ga.p.x, gy + gh - 0.03, ga.p.z, 0.19, 0.07, gw * 0.78, -ga.f.h);
-          /* a hem: the bottom of a garment is a fold, not a slice */
-          cloth[ci].box(ga.p.x, gy + 0.02, ga.p.z, 0.13, 0.05, gw * 0.92, -ga.f.h);
-          /* a second, shorter run on a higher bar: at running height the eye is
-             level with the upper wall, and one rail leaves the top half of it
-             bare */
+          var seed = Math.floor(gs2 * 37.1);
+          var gh = 0.96 + ((seed % 4) * 0.08) - row * 0.10;
+          var gw = 0.36 + ((seed % 3) * 0.035);
+          var gy = ga.f.y + 1.66 - row * 0.06 - gh;
+          var cb = cloth[ci];
+          /* shoulder: the widest part, right under the hanger */
+          cb.box(ga.p.x, gy + gh - 0.06, ga.p.z, 0.12, 0.13, gw * 1.06, -ga.f.h);
+          /* body, upper half then lower half stepped in, so the piece tapers */
+          cb.box(ga.p.x, gy + gh * 0.66, ga.p.z, 0.11, gh * 0.56, gw, -ga.f.h);
+          cb.box(ga.p.x + side * 0.012, gy + gh * 0.24, ga.p.z, 0.10, gh * 0.42, gw * 0.88, -ga.f.h);
+          /* a sleeve hanging on one side, alternating with the next piece */
+          var sl = (seed % 2) ? 1 : -1;
+          cb.box(ga.p.x, gy + gh * 0.60, ga.p.z + sl * gw * 0.56, 0.10, gh * 0.40, gw * 0.26, -ga.f.h);
+          /* hem: a fold, set slightly off square */
+          cb.box(ga.p.x + side * 0.02, gy + 0.035, ga.p.z + sl * 0.02, 0.14, 0.07, gw * 0.94, -ga.f.h);
+          /* hanger: a hook and a bar, visible above the shoulders */
+          hangers.box(ga.p.x, ga.f.y + 1.69, ga.p.z, 0.03, 0.10, 0.03, -ga.f.h);
+          hangers.box(ga.p.x, gy + gh + 0.01, ga.p.z, 0.03, 0.04, gw * 0.8, -ga.f.h);
+          /* the second, shorter run above: the eye at running height is level
+             with the upper wall */
           if ((Math.floor(gs2 * 2.3) % 2) === 0) {
             var ci2 = (ci + 3) % 6;
-            var gh2 = 0.52 + ((Math.floor(gs2 * 9.1) % 3) * 0.07);
-            var gy2 = ga.f.y + 2.30 - gh2;
-            cloth[ci2].box(ga.p.x, gy2 + gh2 / 2, ga.p.z, 0.10, gh2, gw * 0.9, -ga.f.h);
-            hangers.box(ga.p.x, ga.f.y + 2.32, ga.p.z, 0.03, 0.07, 0.03, -ga.f.h);
+            var gh2 = 0.54 + ((seed % 3) * 0.06);
+            var gy2 = ga.f.y + 2.32 - gh2;
+            cloth[ci2].box(ga.p.x, gy2 + gh2 * 0.55, ga.p.z, 0.11, gh2 * 0.9, gw * 0.86, -ga.f.h);
+            cloth[ci2].box(ga.p.x, gy2 + 0.04, ga.p.z, 0.13, 0.06, gw * 0.78, -ga.f.h);
+            hangers.box(ga.p.x, ga.f.y + 2.34, ga.p.z, 0.03, 0.07, 0.03, -ga.f.h);
           }
         }
       });
@@ -1153,6 +1196,29 @@
       emissiveIntensity: 0.30, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
     return WINDOW_BACK;
   }
+  function at2(sPos, u) { var f = frame(sPos); return { x: f.x + Math.cos(f.h) * u, y: f.y, z: f.z + Math.sin(f.h) * u, h: f.h }; }
+  var RUNNER_MAT = null, RUNNER_EDGE = null;
+  function runnerMat() {
+    if (RUNNER_MAT) return RUNNER_MAT;
+    var t = tex(256, 256, function (g, w, h) {
+      g.fillStyle = '#1c3340'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 3200; i++) {
+        g.fillStyle = ['rgba(255,255,255,.05)', 'rgba(0,0,0,.10)', 'rgba(120,150,170,.06)'][i % 3];
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2;
+      for (var y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    });
+    RUNNER_MAT = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0.0,
+      side: THREE.DoubleSide, color: 0xb9c4cc });
+    return RUNNER_MAT;
+  }
+  function runnerEdgeMat() {
+    if (RUNNER_EDGE) return RUNNER_EDGE;
+    RUNNER_EDGE = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.7,
+      metalness: 0.15, side: THREE.DoubleSide });
+    return RUNNER_EDGE;
+  }
   var CLOTH_MATS = {};
   function clothMat(hex) {
     if (CLOTH_MATS[hex]) return CLOTH_MATS[hex];
@@ -1161,7 +1227,7 @@
     return CLOTH_MATS[hex];
   }
   var PLASTER_V = [], SHOP_CEIL = [];
-  var PL_REP = [[0.30, 0.30], [0.41, 0.35], [0.24, 0.44]];
+  var PL_REP = [[0.31, 0.31], [0.37, 0.34], [0.27, 0.40]];
   var PL_OFF = [[0, 0], [0.37, 0.21], [0.61, 0.53]];
   function plasterVariant(base, i) {
     if (PLASTER_V[i]) return PLASTER_V[i];
@@ -1172,7 +1238,7 @@
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(PL_REP[i][0], PL_REP[i][1]);
       t.offset.set(PL_OFF[i][0], PL_OFF[i][1]);
-      t.rotation = i === 1 ? 0.42 : (i === 2 ? 1.1 : 0);
+      t.rotation = 0;
       m.map = t;
     }
     PLASTER_V[i] = m;
