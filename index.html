@@ -4862,6 +4862,30 @@ onAllLoaded=function(){
       SLICE.loadProfiles('path/real/profiles.json');
       SLICE.loadAnchors('path/real/anchors.json');
       SLICE.setup();
+      /* A route gets its own row table at the interval the stage-1 street
+         already uses, 28 m, instead of inheriting a table authored for a
+         1,180 m course. Same hazard types in the same rotation, one hazard per
+         row, every row inside its segment's hazardWindow, and every hazard
+         still goes through the lane rule in spawnRow. Nothing about a row is
+         made harder: this only fills the gaps the old table left. */
+      if(SLICE.active){
+        var _rows=[], _kinds=[["jump","barrier"],["block","taxi"],["jump","cones"],
+                              ["slide","sign"],["block","tuktuk"],["jump","crates"]], _k=0;
+        /* walk each segment inside its own hazardWindow, a row every 28 m, so a
+           short segment still gets its row instead of being skipped because a
+           rigid grid happened to miss it */
+        SLICE.segments.forEach(function(_sg){
+          var _A=SLICE.anchorsFor(_sg), _win=_A&&_A.hazardWindow?_A.hazardWindow:[4,_sg.len-2];
+          var _from=Math.max(28,_sg.s0+_win[0]), _to=_sg.s0+_win[1];
+          for(var _d=_from;_d<=_to;_d+=28){
+            var _kk=_kinds[_k%_kinds.length], _lane=_k%3; _k++;
+            _rows.push({dist:Math.round(_d*100)/100,safe:(_lane+1)%3,
+                        items:[{type:_kk[0],lane:_lane,key:_kk[1]}],keys:null});
+          }
+        });
+        ROWS.length=0;
+        _rows.forEach(function(r){ROWS.push(r);});
+      }
     }catch(err){
       var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
     }
