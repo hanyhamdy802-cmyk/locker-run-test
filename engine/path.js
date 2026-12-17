@@ -845,6 +845,34 @@
 
   /* stairs: real steps, side walls, a ceiling. The runner's ground is the
      segment slope, and the steps average to it (contract §7). */
+  /* The shop sits in a block, not in open sky. The street's own building line
+     stops at the segment before it, so from the road the entry read as a portal
+     standing on the pavement with nothing either side. This carries the same
+     building line past the shop on both sides: boxes at the same heights and
+     the same wall material as the rest of the route, with a parapet on top and
+     a dark plinth at the foot, so the block reads as built and not as a slab. */
+  function buildShopBlock(grp, seg, M) {
+    var b = new Batch();
+    var n = Math.max(2, Math.round(seg.len / 6));
+    var step = seg.len / n;
+    for (var i = 0; i < n; i++) {
+      var t = (i + 0.5) * step;
+      var f = frame(seg.s0 + t);
+      var depth = 9 + ((i * 7) % 3) * 1.4;
+      var height = 9 + ((i * 5) % 4) * 1.6;
+      for (var sd = -1; sd <= 1; sd += 2) {
+        var u = sd * (f.w / 2 + 0.35 + depth / 2);
+        var p = point(seg.s0 + t, u);
+        b.box(p.x, f.y + height / 2, p.z, depth, height, step + 0.6, -f.h);
+        var up = point(seg.s0 + t, sd * (f.w / 2 + 0.35 + depth / 2 - 0.25));
+        b.box(up.x, f.y + height + 0.35, up.z, depth, 0.7, step + 0.6, -f.h);
+        var pl = point(seg.s0 + t, sd * (f.w / 2 + 0.30));
+        b.box(pl.x, f.y + 0.22, pl.z, 0.24, 0.44, step + 0.6, -f.h);
+      }
+    }
+    addMesh(grp, b, wallMatFor(seg), 'shopblock', [0.085, 0.062]);
+  }
+
   function buildStairs(grp, seg, M) {
     var steps = new Batch(), walls = new Batch();
     var rise = seg.stairs ? seg.stairs.riser : 0.18;
@@ -927,7 +955,10 @@
     var grp = new THREE.Group();
     grp.name = 'seg-' + seg.id;
     grp.userData.seg = seg.id;
-    if (seg.kind === 'interior') buildInterior(grp, seg, M);
+    if (seg.kind === 'interior') {
+      buildInterior(grp, seg, M);
+      buildShopBlock(grp, seg, M);
+    }
     else if (seg.kind === 'stair') buildStairs(grp, seg, M);
     else if (seg.kind === 'roof') buildRoof(grp, seg, M);
     else { buildGround(grp, seg, M); buildBlocks(grp, seg, M, seg.s0 | 0); }
