@@ -4938,6 +4938,12 @@ onAllLoaded=function(){
             var _seg=null;
             SLICE.segments.forEach(function(g2){if(g2.id===A.seg)_seg=g2;});
             if(!_seg)return;
+            /* the shop is a room: it is dressed by the interior builder, not by
+               the pavement prop slots, so this segment draws no street props at
+               all. A parked bus from here stands in the doorway with its white
+               livery across the floor. Excluded at placement, so there is
+               nothing for the scroll code to turn back on. */
+            if(_seg.dress==='interior-shop')return;
             var _dress=(SLICE.profiles&&SLICE.profiles[_seg.dress])||null;
             /* A street prop standing just past the shop's end stands up through
                the shop floor: its base is the street frame, the floor is three
