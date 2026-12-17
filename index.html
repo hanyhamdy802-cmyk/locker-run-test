@@ -2770,7 +2770,7 @@ function buildObstacle(type,def){
   grp.add(bub);
   grp.visible=false;worldGroup.add(grp);
   return {grp:grp,spr:spr,bubble:bub,warn:warn,type:type,key:def.k,h:def.h,
-    lane:1,dist:0,active:false,resolved:false,phase:Math.random()*6};
+    lane:1,dist:0,active:false,resolved:false,phase:rng()*6};
 }
 function buildPools(){
   ["jump","slide","block"].forEach(function(type){
@@ -4907,6 +4907,14 @@ onAllLoaded=function(){
             SLICE.segments.forEach(function(g2){if(g2.id===A.seg)_seg=g2;});
             if(!_seg)return;
             var _dress=(SLICE.profiles&&SLICE.profiles[_seg.dress])||null;
+            /* A street prop standing just past the shop's end stands up through
+               the shop floor: its base is the street frame, the floor is three
+               metres above it, so only the top of the billboard shows and it
+               reads as a slab across the doorway. Nothing from the next row's
+               first metres goes inside the shop's back room. */
+            var _si2=SLICE.segments.indexOf(_seg);
+            var _prev=_si2>0?SLICE.segments[_si2-1]:null;
+            var _afterShop=!!(_prev&&_prev.dress==='interior-shop');
             var _set=_dress&&_dress.props?_dress.props:'objects';
             if(_set==='none')return;
             var _deck=(_set==='market'?MARKET_OBJECT_DEFS:OBJECT_DEFS).slice();
@@ -4919,6 +4927,7 @@ onAllLoaded=function(){
             var _slot=0;
             (A.anchors||[]).forEach(function(an){
               if(an.kind!=='prop')return;
+              if(_afterShop&&an.s<8)return;
               var def=_deck[_slot%_deck.length]; _slot++;
               var spr=billboard(def.k,def.h,def.w||3.7);
               var pt=SLICE.point(_seg.s0+an.s, an.u);
