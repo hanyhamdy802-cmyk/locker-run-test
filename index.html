@@ -4756,8 +4756,13 @@ function update(dt){
      the runner is held, so his on-screen height is within a few percent of what
      it was and the far obstacles stay the size the jump timing is read at. */
   if(camera.fov!==CAM.fov){camera.fov=CAM.fov;camera.updateProjectionMatrix();}
+  /* The lens stands CAM.back metres back along the path, so its own ground is
+     the path at that s, not the runner's. Holding the runner's elevation while
+     7.6 m behind him lifts the camera through the ceiling of every stairwell
+     and room on a climb, which is what turned the stair frame grey. */
+  var pfCamFoot=SLICE_ON?pathAt(Math.max(0,state.dist-CAM.back)):pfCam;
   camera.position.set(pfCam.x+state.heroX*0.44*ch-CAM.back*sh2,
-    (pfCam.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
+    (pfCamFoot.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
     pfCam.z+state.heroX*0.44*sh2+CAM.back*ch);
   camera.lookAt(pfCam.x+state.heroX*0.62*ch+CAM.lookA*sh2,
     (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
