@@ -718,6 +718,12 @@
     });
     var tp = point(seg.s0 + dS, 0);
     dw.box(tp.x, fe.y + dh + 0.20, tp.z, hw * 2 - 0.24, 0.40, 0.62, -fe.h);
+    /* Wall above the door head, all the way to the ceiling. Without it the head
+       is a free-standing ledge: from a camera high in a 7 m shop you look over
+       it into the back room, and it reads as a beam lying across the opening. */
+    var headTop = fe.y + dh + 0.40;
+    var fillH = (fe.y + cl) - headTop;
+    if (fillH > 0.2) dw.box(tp.x, headTop + fillH / 2, tp.z, hw * 2, fillH, 0.62, -fe.h);
     /* the Locker sign over the door */
     var latD = { x: Math.cos(fe.h), z: -Math.sin(fe.h) };
     dl.box(tp.x, fe.y + dh + 0.78, tp.z, Math.min(2.6, hw * 1.4), 0.78, 0.14, -fe.h);
@@ -768,7 +774,7 @@
     q = bp(RL - 0.32, 0, cl * 0.46); blit.box(q.x, q.y, q.z, RW * 1.92, cl * 0.92, 0.06, -h);
     /* and the wordmark on it, sized to be read from the entrance */
     var latB = { x: Math.cos(h), z: -Math.sin(h) };
-    var wq = bp(RL - 0.42, 0, cl * 0.46);
+    var wq = bp(RL - 0.42, 0, 1.95);
     var signWall = new Batch();
     signQuad(signWall, wq.x, wq.y, wq.z, RW * 1.25, RW * 0.24, latB);
     addMesh(grp, signWall, signMatTex('RUN', true), 'wallsign', [1, 1]);
