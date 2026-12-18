@@ -414,7 +414,15 @@
       var hw = half(w);
       return [[-hw, 0], [hw, 0], [hw, -SLAB], [-hw, -SLAB]];
     });
-    addMesh(grp, road, M.road, 'road', [0.11, 0.11]);
+    /* The street segments wear the market street's own wet-asphalt texture
+       rather than the flat grey slab, so the road reads as the same world. */
+    if (seg.kind === 'street' && typeof window !== 'undefined' && window.roadTex) {
+      var rm = new THREE.MeshStandardMaterial({ map: window.roadTex, color: 0xc9c4bb, roughness: 0.9, metalness: 0.02 });
+      rm.map.wrapS = rm.map.wrapT = THREE.RepeatWrapping;
+      addMesh(grp, road, rm, 'road', [0.5, 0.042]);
+    } else {
+      addMesh(grp, road, M.road, 'road', [0.11, 0.11]);
+    }
     /* lane lines: a dashed strip each side of the middle lane */
     var lines = new Batch();
     [-1.6, 1.6].forEach(function (u) {
@@ -424,6 +432,53 @@
       lines.n += b.n;
     });
     addMesh(grp, lines, M.line, 'lanelines', [1, 1]);
+    /* Kerbside clutter on the street segments: awnings over the shopfronts and
+       palms on the pavement, using the market street's own cards. Nothing stands
+       inside the carriageway: every card sits at least 0.35 m outside the kerb
+       face, well clear of the lane he can reach. */
+    if (seg.kind === 'street' && typeof IMGS !== 'undefined' && typeof THREE !== 'undefined') {
+      /* Two instanced cards per street segment, one per texture: awnings over the
+         shopfronts and palms on the pavement. Every card stands at least 0.35 m
+         outside the kerb face, well clear of the lane he can reach. */
+      var mkTex = function (k) {
+        if (!IMGS[k]) return null;
+        var t = new THREE.Texture(IMGS[k]);
+        t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+        return t;
+      };
+      var awnTex = mkTex('awning'), palmTex = mkTex('palm');
+      var quad = new THREE.PlaneGeometry(1, 1);
+      var awnM = [], palmM = [], m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eul = new THREE.Euler();
+      var nA = Math.max(1, Math.round(seg.len / 13.4));
+      for (var ai = 0; ai < nA; ai++) {
+        var at = (ai + 0.5) * seg.len / nA, af = frame(seg.s0 + at);
+        for (var as = -1; as <= 1; as += 2) {
+          var ap = point(seg.s0 + at, as * (af.w / 2 + 0.36));
+          eul.set(0, -af.h + Math.PI / 2, 0); qq.setFromEuler(eul);
+          m4.compose(new THREE.Vector3(ap.x, af.y + 3.35, ap.z), qq, new THREE.Vector3(6.4, 1.5, 1));
+          awnM.push(m4.clone());
+        }
+      }
+      var nP = Math.max(1, Math.round(seg.len / 26));
+      for (var pi = 0; pi < nP; pi++) {
+        var pt2 = (pi + 0.5) * seg.len / nP, pf2 = frame(seg.s0 + pt2);
+        var ps = (pi % 2 === 0) ? -1 : 1;
+        var pp = point(seg.s0 + pt2, ps * (pf2.w / 2 + 1.5));
+        eul.set(0, -pf2.h + Math.PI / 2, 0); qq.setFromEuler(eul);
+        m4.compose(new THREE.Vector3(pp.x, pf2.y + 3.3, pp.z), qq, new THREE.Vector3(4.6, 6.6, 1));
+        palmM.push(m4.clone());
+      }
+      var addInst = function (list, tex, name) {
+        if (!list.length || !tex) return;
+        var mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.35, roughness: 0.92, side: THREE.DoubleSide });
+        var im = new THREE.InstancedMesh(quad, mat, list.length);
+        for (var i = 0; i < list.length; i++) im.setMatrixAt(i, list[i]);
+        im.instanceMatrix.needsUpdate = true; im.name = name; im.frustumCulled = false;
+        grp.add(im);
+      };
+      addInst(awnM, awnTex, 'awnings');
+      addInst(palmM, palmTex, 'palms');
+    }
     if (!seg.pavement) return;
     [-1, 1].forEach(function (side) {
       /* w is the clear carriageway between the kerb faces, so the kerb face is
@@ -548,6 +603,19 @@
 
   /* the buildings either side: solid blocks, 13.2 m apart, so the street reads
      as a street and the turn is a turn. One draw call for the whole side. */
+  /* A unit box cut down to a subset of its faces, for instancing: the card faces
+     (px + nx, indices 0-11) and the rest (roof, soffit, party walls, 12-35). */
+  function subBoxGeo(from, count) {
+    var g = new THREE.BoxGeometry(1, 1, 1);
+    var idx = g.index.array, sub = new Uint16Array(count);
+    for (var i = 0; i < count; i++) sub[i] = idx[from + i];
+    g.setIndex(new THREE.BufferAttribute(sub, 1));
+    g.clearGroups();
+    g.addGroup(0, count, 0);
+    g.computeBoundingSphere();
+    return g;
+  }
+
   function buildBlocks(grp, seg, M, seed) {
     /* lane lines: a dashed strip each side of the middle lane */
     var lines = new Batch();
@@ -560,6 +628,7 @@
     addMesh(grp, lines, M.line, 'lanelines', [1, 1]);
     if (!seg.pavement) return;
     var b = new Batch();
+    var inst = null;
     var side = 0;
     var pw = seg.pavement.left.wIn;
     var span = seg.len;
@@ -589,7 +658,43 @@
         var u = s2 * (f.w / 2 + pw + depth / 2);
         var p = point(seg.s0 + t, u);
         var wide = step + 0.7;
-        b.box(p.x, f.y + height / 2, p.z, depth, height, wide, -f.h);
+        /* On the street segments the block wears the same painted facade card the
+           market street uses, so the route reads as the same world. The card goes
+           on the two faces that look across the street; the roof, soffit and party
+           walls keep plaster, which is what a real block looks like from above.
+           Interior, lane, stair and roof segments keep the plain wall. */
+        var carded = false;
+        if (seg.kind === 'street' && typeof facadeMatAt === 'function' && typeof FACADE_HEIGHTS !== 'undefined') {
+          var ci = ((seed + i * 3 + (s2 > 0 ? 4 : 0)) % 8 + 8) % 8;
+          var card = facadeMatAt(ci);
+          if (card && card.map) {
+            var ch = FACADE_HEIGHTS[ci] || height;
+            /* two draw groups, not three: the roof, soffit and party walls share
+               one plaster material, so a block costs the card plus one call */
+            if (!window.__streetPlaster) {
+              window.__streetPlaster = (typeof PARTY_MAP !== 'undefined' && PARTY_MAP)
+                ? new THREE.MeshStandardMaterial({ map: PARTY_MAP, roughness: 0.98, metalness: 0.0 })
+                : (M.wall || M.concrete);
+              window.__streetCard = {};
+            }
+            var bg = new THREE.BoxGeometry(depth, 1, wide);
+            bg.clearGroups();
+            bg.addGroup(0, 12, 0);    /* px + nx: the card, facing the street */
+            bg.addGroup(12, 24, 1);   /* roof, soffit and party walls: one plaster */
+            if (!window.__streetCard[ci]) window.__streetCard[ci] = card;
+            /* Instanced per card variant: a street's worth of blocks costs two
+               draw calls per variant instead of two per block. */
+            if (!inst) { inst = {}; }
+            if (!inst[ci]) inst[ci] = [];
+            var m4 = new THREE.Matrix4();
+            var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -f.h, 0));
+            m4.compose(new THREE.Vector3(p.x, f.y + ch / 2, p.z), q, new THREE.Vector3(depth, ch, wide));
+            inst[ci].push(m4);
+            height = ch;
+            carded = true;
+          }
+        }
+        if (!carded) b.box(p.x, f.y + height / 2, p.z, depth, height, wide, -f.h);
         /* a parapet on the roof, and a balcony over the street: the block reads
            as a building with a top and a front, not as a slab */
         var up = point(seg.s0 + t, s2 * (f.w / 2 + pw + depth / 2 - 0.2));
@@ -603,6 +708,22 @@
         b.box(win.x, f.y + 1.6, win.z, 0.5, 2.2, wide * 0.55, -f.h);
       }
     }
+    /* flush the instanced street blocks: card faces in one call per variant,
+       plaster (roof, soffit, party walls) in another */
+    if (inst) {
+      var cardGeo = subBoxGeo(0, 12), restGeo = subBoxGeo(12, 24);
+      Object.keys(inst).forEach(function (k) {
+        var arr = inst[k];
+        var im = new THREE.InstancedMesh(cardGeo, window.__streetCard[k], arr.length);
+        var ir = new THREE.InstancedMesh(restGeo, window.__streetPlaster, arr.length);
+        for (var j = 0; j < arr.length; j++) { im.setMatrixAt(j, arr[j]); ir.setMatrixAt(j, arr[j]); }
+        im.instanceMatrix.needsUpdate = true; ir.instanceMatrix.needsUpdate = true;
+        im.name = 'streetblockcard'; ir.name = 'streetblockrest';
+        im.frustumCulled = false; ir.frustumCulled = false;
+        grp.add(im); grp.add(ir);
+      });
+    }
+
     addMesh(grp, b, wallMatFor(seg), 'blocks', [0.085, 0.062]);
   }
 
