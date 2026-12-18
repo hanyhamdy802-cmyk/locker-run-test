@@ -842,8 +842,10 @@
          at 28.2 s even with him held on the rug. It is shallower and set back
          against the wall instead: inner edge at 2.95, back face inside the 4.2 m
          half-width, so it clears the rug without going through the wall. */
-      counter.halfWidth = 0.55;
-      counter.u = (counter.u < 0 ? -3.50 : 3.50);
+      /* Even set back against the wall it crossed him for three frames: he runs
+         the rug at up to 2.3 m off centre and the counter's near end still
+         overlaps him from the chase lens. Taken out of this stretch entirely. */
+      counter = null;
       var cu = counter.u + (counter.u < 0 ? counter.halfWidth : -counter.halfWidth);
       var cy = counter.y || 0, cw = counter.halfWidth * 2;
       /* body stands on a kick, so there is a shadow line at the floor */
