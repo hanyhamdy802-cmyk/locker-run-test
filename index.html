@@ -4853,20 +4853,36 @@ function update(dt){
      7.6 m behind him lifts the camera through the ceiling of every stairwell
      and room on a climb, which is what turned the stair frame grey. */
   var pfCamFoot=SLICE_ON?pathAt(Math.max(0,state.dist-CAM.back)):pfCam;
-  camera.position.set(pfCam.x+state.heroX*1.0*ch-CAM.back*sh2,
+  /* The lens follows him the whole way outdoors, where the street is wide and
+     the follow is what keeps him centred. Indoors it must stay in the corridor:
+     a full follow in the 6.4 m shop swings the lens out with him and through the
+     racks, then through the wall at the door. So the follow is clamped to the
+     segment's own half-width less a margin: the clamp never bites on the street,
+     and inside a room the lens holds the corridor while he sits a little off
+     centre for those few metres. */
+  var camLim=1e9;
+  if(SLICE_ON){
+    var cw=(pfCamFoot&&pfCamFoot.w)?pfCamFoot.w:9.6;
+    camLim=Math.max(0.5,cw/2-1.35);
+  }
+  var camFollow=clamp(state.heroX,-camLim,camLim);
+  camera.position.set(pfCam.x+camFollow*ch-CAM.back*sh2,
     (pfCamFoot.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
-    pfCam.z+state.heroX*1.0*sh2+CAM.back*ch);
+    pfCam.z+camFollow*sh2+CAM.back*ch);
   var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
   if(_aimAhead!==null){
     /* aim at the point on the PATH that far ahead, so the lens follows the road
        round the corner instead of cutting across it */
     var lp=pathAt(state.dist+_aimAhead);
     var lc=Math.cos(lp.h), ls=Math.sin(lp.h);
-    camera.lookAt(lp.x+state.heroX*1.0*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+state.heroX*1.0*ls);
+    var alim=camLim;
+    if(SLICE_ON&&lp&&lp.w)alim=Math.max(0.5,lp.w/2-1.35);
+    var aimFollow=clamp(state.heroX,-alim,alim);
+    camera.lookAt(lp.x+aimFollow*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+aimFollow*ls);
   }else{
-    camera.lookAt(pfCam.x+state.heroX*1.0*ch+CAM.lookA*sh2,
+    camera.lookAt(pfCam.x+camFollow*ch+CAM.lookA*sh2,
       (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
-      pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
+      pfCam.z+camFollow*sh2-CAM.lookA*ch);
   }
   if(SLICE_ON)SLICE.onUpdate();
   cullEdgePeople(pfCam);

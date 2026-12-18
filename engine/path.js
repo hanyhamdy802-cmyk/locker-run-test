@@ -1582,8 +1582,15 @@
       if (seg.gap && tk > seg.gap.sStart - 3 && tk < seg.gap.sEnd + 3) continue;
       if (seg.drop && tk > seg.drop.s - 4) continue;
       var side = k % 2 ? 1 : -1;
-      var pk = point(seg.s0 + tk, side * (fk.w / 2 - 1.5));
-      var w = k === 2 ? 2.6 : 1.5, h = k === 2 ? 2.4 : 1.4;
+      /* The deck is 8.4 m wide and the lanes run at 2.35 either side of the
+         centre, so a unit standing 1.5 m in from the parapet stood across the
+         outer lane: with the lens now following the runner fully it came between
+         the lens and the runner, and at 380 m the roof read as an empty deck
+         with a grey box in front of it. The plant is pushed back to the parapet
+         and kept low enough to sit under the lens line, so the deck still has
+         equipment on it and the runner is never behind any of it. */
+      var w = k === 2 ? 1.25 : 1.05, h = k === 2 ? 1.35 : 1.0;
+      var pk = point(seg.s0 + tk, side * (fk.w / 2 - 0.1 - w / 2));
       trim.box(pk.x, fk.y + h / 2, pk.z, w, h, w, -fk.h);
       /* three cues instead of one flat face: a shadow line under the cap, a
          light top on it, and a service band across the body */
@@ -1591,15 +1598,15 @@
       rimB.box(pk.x, fk.y + h + 0.06, pk.z, w * 0.96, 0.12, w * 0.96, -fk.h);
       rimB.box(pk.x, fk.y + h * 0.62, pk.z, w * 0.34, h * 0.42, w + 0.04, -fk.h);
       if (k !== 2) {
-        var dq = point(seg.s0 + tk + 1.1, side * (fk.w / 2 - 1.1));
+        var dq = point(seg.s0 + tk + 1.1, side * (fk.w / 2 - 0.6));
         metalB.box(dq.x, fk.y + 0.55, dq.z, 0.34, 1.1, 0.34, -fk.h);
         rimB.box(dq.x, fk.y + 1.12, dq.z, 0.44, 0.08, 0.44, -fk.h);
       }
       /* a silhouette that says rooftop unit rather than box: a vent stack with
          a cap and a pipe running off toward the parapet */
-      var st = point(seg.s0 + tk - w * 0.22, side * (fk.w / 2 - 1.5 - w * 0.1));
-      metalB.box(st.x, fk.y + h + 0.62, st.z, 0.26, 1.24, 0.26, -fk.h);
-      metalB.box(st.x, fk.y + h + 1.3, st.z, 0.44, 0.14, 0.44, -fk.h);
+      var st = point(seg.s0 + tk - w * 0.22, side * (fk.w / 2 - 0.55));
+      metalB.box(st.x, fk.y + h + 0.4, st.z, 0.24, 0.8, 0.24, -fk.h);
+      metalB.box(st.x, fk.y + h + 0.86, st.z, 0.4, 0.12, 0.4, -fk.h);
       var pipeP = point(seg.s0 + tk - w * 0.1, side * (fk.w / 2 - 0.55));
       metalB.box(pipeP.x, fk.y + h * 0.55, pipeP.z, 0.12, 0.12, Math.abs(side * (fk.w / 2 - 1.5 - w * 0.1) - side * (fk.w / 2 - 0.55)), -fk.h);
     }
