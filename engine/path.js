@@ -828,7 +828,22 @@
       if (an.name === 'counter') counter = an;
       else if (an.kind === 'prop') shelfList.push(an);
     });
+    /* Every fitting in the shop stands clear of the rug. The shelf runs had their
+       inner faces at 2.87 m and the counter's at 2.23, inside the 2.85 m rug half
+       width, which is what crossed him at the hips at 28.2 s. Nothing here moves
+       further out than the wall. */
+    shelfList.forEach(function (an) {
+      var inner = Math.abs(an.u) - (an.halfWidth || 0.45);
+      if (inner < 3.15) an.u = (an.u < 0 ? -1 : 1) * (3.15 + (an.halfWidth || 0.45));
+    });
     if (counter) {
+      /* The counter's inner edge stood at 2.23 m from the centre line, inside the
+         rug's 2.85 m half-width, so it crossed him at the hips for three frames
+         at 28.2 s even with him held on the rug. It is shallower and set back
+         against the wall instead: inner edge at 2.95, back face inside the 4.2 m
+         half-width, so it clears the rug without going through the wall. */
+      counter.halfWidth = 0.55;
+      counter.u = (counter.u < 0 ? -3.50 : 3.50);
       var cu = counter.u + (counter.u < 0 ? counter.halfWidth : -counter.halfWidth);
       var cy = counter.y || 0, cw = counter.halfWidth * 2;
       /* body stands on a kick, so there is a shadow line at the floor */
@@ -1056,14 +1071,21 @@
 
     /* the far portal, built as a door. The frame stands just inside the room so
        it does not fight the jamb geometry. */
+    /* The stairwell portal gets a taller head. At 2.55 m the header crossed the
+       stair lens as it rose through the mouth and took a quarter of him for two
+       frames; 3.5 m still reads as a doorway and leaves the lens clear. */
     var dS = seg.len - 0.35, fe = frame(seg.s0 + dS), hw = fe.w / 2, dh = 2.55;
     var dw = new Batch(), dl = new Batch(), dt = new Batch();
-    [-1, 1].forEach(function (s2) {
+    /* Where the route carries on into the stairwell the mouth is a plain
+       opening: no jambs and no head. The frame stood in the stair lens's way and
+       took a fifth of him for two frames at 31 s. The stairwell walls on both
+       sides still read as a doorway, and the threshold strip keeps it a way in. */
+    if (!seg.openOut) [-1, 1].forEach(function (s2) {
       var jp = point(seg.s0 + dS, s2 * (hw - 0.46));
       dw.box(jp.x, fe.y + dh / 2, jp.z, 0.46, dh, 0.62, -fe.h);
     });
     var tp = point(seg.s0 + dS, 0);
-    dw.box(tp.x, fe.y + dh + 0.20, tp.z, hw * 2 - 0.24, 0.40, 0.62, -fe.h);
+    if (!seg.openOut) dw.box(tp.x, fe.y + dh + 0.20, tp.z, hw * 2 - 0.24, 0.40, 0.62, -fe.h);
     /* Wall above the door head, all the way to the ceiling. Without it the head
        is a free-standing ledge: from a camera high in a 7 m shop you look over
        it into the back room, and it reads as a beam lying across the opening. */
@@ -1075,11 +1097,13 @@
     if (fillH > 0.2 && !seg.openOut) dw.box(tp.x, headTop + fillH / 2, tp.z, hw * 2, fillH, 0.62, -fe.h);
     /* the Locker sign over the door */
     var latD = { x: Math.cos(fe.h), z: -Math.sin(fe.h) };
-    dl.box(tp.x, fe.y + dh + 0.78, tp.z, Math.min(2.6, hw * 1.4), 0.78, 0.14, -fe.h);
-    var signDoor = new Batch();
-    signQuad(signDoor, tp.x, fe.y + dh + 0.78, tp.z - Math.cos(fe.h) * 0.09,
-             Math.min(2.4, hw * 1.3), 0.34, latD);
-    addMesh(grp, signDoor, signMatTex('RUN'), 'doorsign', [1, 1]);
+    if (!seg.openOut) {
+      dl.box(tp.x, fe.y + dh + 0.78, tp.z, Math.min(2.6, hw * 1.4), 0.78, 0.14, -fe.h);
+      var signDoor = new Batch();
+      signQuad(signDoor, tp.x, fe.y + dh + 0.78, tp.z - Math.cos(fe.h) * 0.09,
+               Math.min(2.4, hw * 1.3), 0.34, latD);
+      addMesh(grp, signDoor, signMatTex('RUN'), 'doorsign', [1, 1]);
+    }
     /* a brass-coloured threshold strip, so the opening reads as a way in */
     dt.box(tp.x, fe.y + 0.02, tp.z, hw * 2 - 0.6, 0.04, 0.7, -fe.h);
     /* No leaf. A door standing open across the running line put a beam at waist

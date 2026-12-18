@@ -4513,6 +4513,16 @@ function update(dt){
   var targetX=LANES[state.lane];
   state.heroVX+=((targetX-state.heroX)*95-state.heroVX*15)*dt;
   state.heroX+=state.heroVX*dt;
+  /* The rug is the lane in the shop. He was drifting off it and running behind
+     the aisle counter, which is what crossed him at the hips at 28.2 s. */
+  if(SLICE_ON&&window.SLICE&&SLICE.active){
+    var _sg=pathAt(state.dist).seg;
+    if(_sg&&_sg.shop){
+      var _lim=2.3;
+      if(state.heroX>_lim){state.heroX=_lim;state.heroVX=0;}
+      if(state.heroX<-_lim){state.heroX=-_lim;state.heroVX=0;}
+    }
+  }
   state.lean=lerp(state.lean,clamp(state.heroVX*0.055,-0.36,0.36),1-Math.exp(-dt*12));
   var gyNow=SLICE_ON?SLICE.groundAt(state.dist):0;
   if(SLICE_ON){
@@ -4881,13 +4891,24 @@ function update(dt){
      while the treads climbed, and a step edge rose across his body - at 31 s it
      cut him at the waist and his legs were gone. Riding his elevation keeps the
      eye above the flight all the way up and pitches the lens down a little. */
+  /* Indoors the chase stands too far back: at 32 s he is a small figure at the
+     end of a corridor. Bring it in for the interior segments, which also pulls
+     the two framings closer together so the hand-over costs less. */
+  var _qI=(location.search||''); function _qpI(k,dv){var m=_qI.match(new RegExp('[?&]'+k+'=([-0-9.]+)'));return m?parseFloat(m[1]):dv;}
+  var _ckI=(pfCamFoot&&pfCamFoot.seg&&pfCamFoot.seg.kind)||'';
+  var camH=CAM.h;
+  if(_ckI==='interior'){
+    var _iB=_qpI('ib',5.0), _iU=_qpI('iu',3.2);
+    if(camBack>_iB) camBack=_iB;
+    camH=_iU;
+  }
   var camBaseY=(pfCamFoot.y||0);
   if(SLICE_ON&&pfCamFoot&&pfCamFoot.seg&&pfCamFoot.seg.kind==='stair'){
     var hf=pathAt(state.dist);
     camBaseY=Math.max(camBaseY,(hf.y||0));
   }
   var poseX=pfCam.x+camFollow*ch-camBack*sh2;
-  var poseY=camBaseY+CAM.h+bobY+state.heroY*0.34+shY;
+  var poseY=camBaseY+camH+bobY+state.heroY*0.34+shY;
   var poseZ=pfCam.z+camFollow*sh2+camBack*ch;
   var aimX=0,aimY=0,aimZ=0;
   var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
@@ -4954,8 +4975,11 @@ function update(dt){
     var nl=Math.sqrt(nX*nX+nY*nY+nZ*nZ)||1; nX/=nl; nY/=nl; nZ/=nl;
     /* tunables, read from the URL so the mask sweep can try a set without a rebuild */
     var _q=(location.search||''); function _qp(k,dv){var m=_q.match(new RegExp('[?&]'+k+'=([-0-9.]+)'));return m?parseFloat(m[1]):dv;}
-    var _sB=_qp('sb',3.6), _sU=_qp('su',3.3), _sA=_qp('sa',2.0);
-    var sX=hX-dx*_sB+nX*_sU, sY=hY-dy*_sB+nY*_sU, sZ=hZ-dz*_sB+nZ*_sU;  /* along the flight, from his own lane */
+    var _sB=_qp('sb',3.0), _sU=_qp('su',2.2), _sA=_qp('sa',1.6);
+    var _ml=(location.search||'').match(/[?&]sl=([-0-9.]+)/); var _sL=_ml?parseFloat(_ml[1]):0;
+    /* lateral offset, perpendicular to the flight in the ground plane */
+    var rX=dz, rZ=-dx, rl=Math.sqrt(rX*rX+rZ*rZ)||1; rX/=rl; rZ/=rl;
+    var sX=hX-dx*_sB+nX*_sU+rX*_sL, sY=hY-dy*_sB+nY*_sU, sZ=hZ-dz*_sB+nZ*_sU+rZ*_sL;  /* along the flight, from his own lane */
     /* aim a little under his chest so the lens pitches about 8 degrees down and
        keeps him and the treads below him in frame */
     var tX=hX, tY=hY+_sA, tZ=hZ;
