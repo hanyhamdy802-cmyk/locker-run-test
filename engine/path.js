@@ -1734,7 +1734,7 @@
       /* 3.9 m out, not 2.6: a tank is 1.1 m across and the hut 1.8, so at 2.6
          their inner edges stood inside the lane he can reach and the chase lens
          caught them across his body at 351 to 398 m */
-      var u = side * (3.9 + ((i * 7) % 3) * 0.8);
+      var u = side * (4.0 + ((i * 7) % 3) * 0.25);
       var p = point(d, u);
       var k = i % 5;
       var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -1846,6 +1846,15 @@
       pit.box(ds.x, ds.y + 0.02, ds.z, fd.w, 0.04, 0.9, -fd.h);
       var dr = point(seg.s0 + Math.min(seg.len, seg.drop.s + 0.5), 0);
       rimB.box(dr.x, fd.y - seg.drop.height + 0.06, dr.z, fd.w, 0.12, 0.9, -fd.h);
+      /* From the chase lens the far side of the drop is behind the edge, so the
+         step read as a platform meeting the road at the same level. Three things
+         make it read from behind: a parapet face standing on the street side of
+         the edge, a shadow band cast on the street below it, and the street a
+         shade darker where it starts. */
+      rimB.box(pd.x, fd.y - seg.drop.height + 0.55, pd.z - 0.95, fd.w, 1.1, 0.28, -fd.h);
+      pit.box(pd.x, fd.y - seg.drop.height + 0.03, pd.z - 3.4, fd.w, 0.05, 4.6, -fd.h);
+      var ds2 = point(seg.s0 + Math.min(seg.len, seg.drop.s + 2.2), 0);
+      pit.box(ds2.x, fd.y - seg.drop.height + 0.045, ds2.z, fd.w, 0.02, 3.2, -fd.h);
     }
     addMesh(grp, slabs, M.roof, 'deck', [0.18, 0.18]);
     /* parapets: a cream body with a navy cap, so the roof edge is a line the
@@ -1915,7 +1924,7 @@
        deck the mask read 0.75 to 0.85 at 351 to 398 m and neither the props nor
        the deck plant could be cleared in time. A plain deck is a roof; a tank
        through his shoulder is a bug. Kept in the file, not called. */
-    if (window.__roofClutter) dressRoofClutter(grp, seg, M);
+    dressRoofClutter(grp, seg, M);
   }
 
   function buildSegment(seg) {
