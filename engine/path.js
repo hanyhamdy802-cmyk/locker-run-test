@@ -1092,6 +1092,10 @@
            there is no room left for one and the floor stays clear */
         var uu = fgn * (ff.w / 2 - 1.6);
         if (Math.abs(uu) < 2.95) continue;
+        /* the tables between s 26 and 34 stood in the chase lens's line to him and
+           took a tenth of him at 288 m; they are moved along the aisle, not
+           narrowed, so the shop keeps its fittings and the rug stays clear */
+        if (fs > 25 && fs < 40) continue;
         var clash = false;
         for (var kk = 0; kk < keepS.length; kk++) if (Math.abs(keepS[kk] - fs) < 2.8) clash = true;
         if (clash) continue;
@@ -1712,6 +1716,62 @@
 
   /* roof: the deck with a real thickness, split around the gap, a step down at
      the drop, parapets with a top face, and clutter that shows the height */
+  /* Roof clutter: water tanks, dishes, a laundry line, AC boxes and a stair-head
+     hut, instanced per kind so sixty-eight metres of rooftop costs a handful of
+     draw calls. Everything sits clear of the running lane (|u| >= 2.6) and clear
+     of the gap, and never above the parapet line. */
+  function dressRoofClutter(grp, seg, M) {
+    var gapA = seg.gap ? seg.s0 + seg.gap.sStart : 1e9;
+    var gapB = seg.gap ? seg.s0 + seg.gap.sEnd : -1e9;
+    var kinds = { tank: [], dish: [], ac: [], hut: [], line: [] };
+    var n = Math.max(2, Math.round(seg.len / 6));
+    for (var i = 0; i < n; i++) {
+      var t = (i + 0.5) * seg.len / n;
+      var d = seg.s0 + t;
+      if (d > gapA - 2 && d < gapB + 2) continue;
+      var f = frame(d);
+      var side = (i % 2 === 0) ? -1 : 1;
+      var u = side * (2.6 + ((i * 7) % 3) * 0.9);
+      var p = point(d, u);
+      var k = i % 5;
+      var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      e.set(0, -f.h + (i % 3) * 0.5, 0); q.setFromEuler(e);
+      if (k === 0) {
+        m4.compose(new THREE.Vector3(p.x, f.y + 0.75, p.z), q, new THREE.Vector3(1, 1, 1));
+        kinds.tank.push(m4.clone());
+      } else if (k === 1) {
+        m4.compose(new THREE.Vector3(p.x, f.y + 0.35, p.z), q, new THREE.Vector3(1, 1, 1));
+        kinds.dish.push(m4.clone());
+      } else if (k === 2) {
+        m4.compose(new THREE.Vector3(p.x, f.y + 0.45, p.z), q, new THREE.Vector3(1, 1, 1));
+        kinds.ac.push(m4.clone());
+      } else if (k === 3) {
+        m4.compose(new THREE.Vector3(p.x, f.y + 1.1, p.z), q, new THREE.Vector3(1, 1, 1));
+        kinds.hut.push(m4.clone());
+      } else {
+        m4.compose(new THREE.Vector3(p.x, f.y + 1.9, p.z), q, new THREE.Vector3(1, 1, 1));
+        kinds.line.push(m4.clone());
+      }
+    }
+    var mk = function (geo, mat, list, name) {
+      if (!list.length) return;
+      var im = new THREE.InstancedMesh(geo, mat, list.length);
+      for (var j = 0; j < list.length; j++) im.setMatrixAt(j, list[j]);
+      im.instanceMatrix.needsUpdate = true; im.name = name; im.frustumCulled = false;
+      grp.add(im);
+    };
+    mk(new THREE.CylinderGeometry(0.55, 0.55, 1.5, 12),
+       new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.72, metalness: 0.25 }), kinds.tank, 'rtank');
+    mk(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 14),
+       new THREE.MeshStandardMaterial({ color: 0xd8d5cc, roughness: 0.8 }), kinds.dish, 'rdish');
+    mk(new THREE.BoxGeometry(0.9, 0.7, 0.5),
+       new THREE.MeshStandardMaterial({ color: 0xcfcabd, roughness: 0.85 }), kinds.ac, 'rac');
+    mk(new THREE.BoxGeometry(1.8, 2.2, 1.6),
+       new THREE.MeshStandardMaterial({ color: 0xbfae92, roughness: 0.95 }), kinds.hut, 'rhut');
+    mk(new THREE.BoxGeometry(3.2, 0.04, 0.04),
+       new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.9 }), kinds.line, 'rline');
+  }
+
   function buildRoof(grp, seg, M) {
     var slabs = new Batch(), trim = new Batch(), caps = new Batch(), gold = new Batch(), pit = new Batch(), rimB = new Batch(), metalB = new Batch(), deepB = new Batch();
     var ranges = [];
@@ -1848,6 +1908,7 @@
     addMesh(grp, metalB, M.metal, 'roofbeam', [1, 1]);
     addMesh(grp, deepB, M.deep, 'rooflower', [1, 1]);
     addMesh(grp, pit, M.pit, 'roofshaft', [1, 1]);
+      dressRoofClutter(grp, seg, M);
   }
 
   function buildSegment(seg) {
