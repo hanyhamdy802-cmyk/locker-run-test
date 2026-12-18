@@ -366,7 +366,7 @@
       roof: std(roofdeck, 0.95, [1, 1]),
       dark: new THREE.MeshStandardMaterial({ color: 0x2a2b30, roughness: 0.95, metalness: 0.05, side: THREE.DoubleSide }),
       metal: new THREE.MeshStandardMaterial({ color: 0x8f9298, roughness: 0.5, metalness: 0.5 }),
-      lamp: new THREE.MeshStandardMaterial({ color: 0xfff6e6, emissive: 0xfff2d8, emissiveIntensity: 1.9, roughness: 0.6 }),
+      lamp: new THREE.MeshStandardMaterial({ color: 0xf3e6c8, emissive: 0xffe9bf, emissiveIntensity: 1.05, roughness: 0.75 }),
       below: new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide }),
       line: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide }),
       /* the shop's own language, so the stairs, the room and the roof are the
@@ -757,14 +757,14 @@
          fitting that stands down into the room looms in the frame. A slim trim
          and a flat panel in the plane of the ceiling reads as a light without
          ever getting between the camera and the room. */
-      lampHous.box(lpp.x, lf.y + cl - 0.06, lpp.z, 2.7, 0.12, 2.7, -lf.h);
-      lamps.box(lpp.x, lf.y + cl - 0.20, lpp.z, 2.3, 0.12, 2.3, -lf.h);
+      lampHous.box(lpp.x, lf.y + cl - 0.06, lpp.z, 2.0, 0.12, 2.0, -lf.h);
+      lamps.box(lpp.x, lf.y + cl - 0.20, lpp.z, 1.42, 0.12, 1.42, -lf.h);
       /* and a strip under each soffit, so the light comes from where a shop
          puts it - over the rails - instead of only down the running line */
       for (var sl = -1; sl <= 1; sl += 2) {
         var lp2 = point(seg.s0 + ls, sl * Math.min(2.7, lf.w * 0.32));
-        lampHous.box(lp2.x, lf.y + cl - 0.06, lp2.z, 1.8, 0.12, 1.8, -lf.h);
-        lamps.box(lp2.x, lf.y + cl - 0.20, lp2.z, 1.5, 0.12, 1.5, -lf.h);
+        lampHous.box(lp2.x, lf.y + cl - 0.06, lp2.z, 1.35, 0.12, 1.35, -lf.h);
+        lamps.box(lp2.x, lf.y + cl - 0.20, lp2.z, 0.95, 0.12, 0.95, -lf.h);
       }
     }
     addMesh(grp, lamps, M.lamp, 'shoplamps', [1, 1]);
@@ -1433,15 +1433,24 @@
       steps.box(p.x, (yTop + yBot) / 2, p.z, f.w, yTop - yBot, seg.len / n + 0.02, -f.h);
     }
     addMesh(grp, steps, M.floor, 'steps', [1, 1]);
+    /* the riser faces in a darker tone than the tread: at the chase angle a
+       stair reads by the alternation, not by the tread alone */
+    var riser = new Batch();
+    for (var rr2 = 0; rr2 < n; rr2++) {
+      var tr = rr2 * (seg.len / n);
+      var fr = frame(seg.s0 + tr), pr = point(seg.s0 + tr, 0);
+      riser.box(pr.x, elevAt(seg, tr) - (down ? 0.075 : 0.075), pr.z, fr.w - 0.06, 0.15, 0.07, -fr.h);
+    }
+    addMesh(grp, riser, M.pit || M.dark, 'riserface', [1, 1]);
     /* a navy nosing on every tread: at speed the step edges are what make a
        staircase read as steps instead of a slope */
     var nose = new Batch();
     for (var q = 0; q < n; q++) {
       var tq = q * (seg.len / n) + 0.04;
       var fq = frame(seg.s0 + tq), pq = point(seg.s0 + tq, 0);
-      nose.box(pq.x, elevAt(seg, tq) + 0.006, pq.z, fq.w - 0.12, 0.03, 0.12, -fq.h);
+      nose.box(pq.x, elevAt(seg, tq) + 0.012, pq.z, fq.w - 0.10, 0.05, 0.24, -fq.h);
     }
-    addMesh(grp, nose, M.navy, 'nosing', [1, 1]);
+    addMesh(grp, nose, M.dark, 'nosing', [1, 1]);
     var cl = seg.clearance || CLEAR;
     var n2 = Math.max(2, Math.ceil(seg.len / 2));
     for (var j = 0; j < n2; j++) {
