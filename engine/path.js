@@ -52,6 +52,7 @@
         p0: { x: seg.start.x, y: seg.start.y, z: seg.start.z },
         gap: seg.gap || null, drop: seg.drop || null, step: seg.step || null, stairs: seg.stairs || null,
         dress: seg.dress || null, enclosed: !!seg.enclosed, shop: !!seg.shop,
+        openOut: !!seg.openOut,
         clearance: seg.clearance || 0, surface: seg.surface,
         pavement: seg.pavement && seg.pavement !== 'none' ? seg.pavement : null
       };
@@ -1064,7 +1065,10 @@
        it into the back room, and it reads as a beam lying across the opening. */
     var headTop = fe.y + dh + 0.40;
     var fillH = (fe.y + cl) - headTop;
-    if (fillH > 0.2) dw.box(tp.x, headTop + fillH / 2, tp.z, hw * 2, fillH, 0.62, -fe.h);
+    /* When the route carries on through this end there is no wall above the
+       head: the room opens into the stairwell, and the lens - 5.4 m up and 7.6 m
+       back - has air to pass through instead of a wall to sit inside. */
+    if (fillH > 0.2 && !seg.openOut) dw.box(tp.x, headTop + fillH / 2, tp.z, hw * 2, fillH, 0.62, -fe.h);
     /* the Locker sign over the door */
     var latD = { x: Math.cos(fe.h), z: -Math.sin(fe.h) };
     dl.box(tp.x, fe.y + dh + 0.78, tp.z, Math.min(2.6, hw * 1.4), 0.78, 0.14, -fe.h);
@@ -1100,7 +1104,9 @@
        the portal, not inside the shop. */
     var fwd = { x: Math.sin(h), z: Math.cos(h) }, lat = { x: Math.cos(h), z: -Math.sin(h) };
     function bp(d, u, y) { return { x: pe.x + fwd.x * d + lat.x * u, y: fe.y + y, z: pe.z + fwd.z * d + lat.z * u }; }
-    var RL = 7.0, RW = 2.7, shell = new Batch(), bfloor = new Batch();
+    /* the room behind the door exists only when the shop is the end of the
+       route; when the route goes on, the stairs are what is behind the opening */
+    var RL = seg.openOut ? 0 : 7.0, RW = 2.7, shell = new Batch(), bfloor = new Batch();
     var q = bp(RL / 2, 0, -0.15); bfloor.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
     q = bp(RL / 2, 0, cl);        shell.box(q.x, q.y, q.z, RW * 2, 0.3, RL, -h);
     [-1, 1].forEach(function (s3) {
@@ -1675,7 +1681,10 @@
 
   var SLICE = {
     active: false,
-    requested: /[#?&]slice=1/.test(location.search + location.hash),
+    /* The stage is what the page opens: no query string, cold, and the route
+       is the game. The old straight street is still there behind ?street=1,
+       and ?slice=1 keeps working for the harnesses. */
+    requested: !/[#?&]street=1/.test(location.search + location.hash),
     group: null,
     profiles: null,
     get total() { return TOTAL; },
