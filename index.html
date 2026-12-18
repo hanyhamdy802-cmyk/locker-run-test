@@ -4165,8 +4165,11 @@ function endPlay(won){
     recordRun(won,stars);
     var bestLine=$("endBest");
     if(bestLine){
+      /* the keys total is already on the line above, with the out-of figure;
+         repeating it here as «مفاتيحك» read as a mistake on the screen he sees
+         last, so the best line carries the best score only */
       bestLine.textContent=(save.best>prevBest&&save.runs>1?"رقم قياسي جديد! ":"")+
-        "أفضل نتيجة: "+save.best+"  •  مفاتيحك: "+save.keys;
+        "أفضل نتيجة: "+save.best;
     }
     applySave();
   }
