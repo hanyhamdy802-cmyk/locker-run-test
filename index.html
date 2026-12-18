@@ -31,6 +31,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 #hearts{gap:1px;padding:8px 7px}
 #hearts svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
 #hearts .off{opacity:.22;filter:grayscale(1)}
+/* Owner mode: a round Hany cannot be knocked out of, entered only by the token
+   in the URL. One word, low contrast, bottom left, clear of the running line. */
+#ownerMark{position:fixed;left:10px;bottom:12px;z-index:11;pointer-events:none;
+  font:600 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  letter-spacing:.06em;color:rgba(255,255,255,.34);text-shadow:0 1px 2px rgba(0,0,0,.5);display:none}
+#ownerMark.on{display:block}
 /* The finish card is read on a phone: at 390 px the title wrapped to two lines
    and the keys total to a third, so the card read as a paragraph instead of a
    result. The title holds one line and the score line holds one line at every
@@ -199,6 +205,12 @@ function initEnvironment(){
    pull-back shrinks the runner and the far obstacles and makes jump timing
    harder to read. */
 var CAM={fov:65,back:7.6,h:5.40,lookH:3.30,lookA:16.0};
+/* Owner mode. Read from the query string at load and nowhere else: the token is
+   never stored, never written back into the address bar and never carried into a
+   link, so a link another player gets is an ordinary link. Without the token the
+   game is exactly what it was. */
+var OWNER=false;
+try{OWNER=(new URLSearchParams(location.search).get("owner")==="gz7q");}catch(e){OWNER=false;}
 /* camera aim: 'cur' aims along the player's tangent, 'a' aims at the path point
    16 m ahead. Query ?cam=a picks the second; nothing else changes. */
 var CAM_AIM=(function(){var m=/[?&]cam=([a-z]+)/.exec(location.search);return m?m[1]:'cur';})();
@@ -4145,6 +4157,7 @@ function startPlay(){
   $("pauseScr").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("prog").classList.remove("hidden");
+  if(OWNER&&$("ownerMark"))$("ownerMark").classList.add("on");
   toast(window.SLICE&&SLICE.active?"الشريحة: لفة وسلّم وسطح":"المرحلة 1: شارع السوق");
 }
 function endPlay(won){
@@ -4209,14 +4222,18 @@ function doSlide(){
 function crash(o){
   if(state.invuln>0)return;
   state.crashes=(state.crashes|0)+1;
-  state.hearts--;state.invuln=1.4;state.shake=REDUCED?0.25:0.85;
+  /* In owner mode the hit still lands and still reads - flash, shake, dust, the
+     sound and the toast all fire as they do for a player - but no heart is taken
+     and the round cannot end early. Everything else is untouched. */
+  if(!OWNER)state.hearts--;
+  state.invuln=1.4;state.shake=REDUCED?0.25:0.85;
   sfx.crash();
   var f=$("flash");f.style.transition="none";f.style.opacity=0.34;
   requestAnimationFrame(function(){f.style.transition="opacity .45s";f.style.opacity=0;});
   dustBurst(state.heroX,0.7,0,12,3);
   updateHUD();
-  if(state.hearts<=0){endPlay(false);}
-  else toast("خبطة! فاضل "+state.hearts);
+  if(!OWNER&&state.hearts<=0){endPlay(false);}
+  else toast(OWNER?"خبطة! مفيش قلب ضايع":"خبطة! فاضل "+state.hearts);
 }
 
 /* ============ input: swipe + tap zones + keys ============ */
@@ -5619,5 +5636,6 @@ window.__game={
   shadowProxies:shadowProxies,shadowInst:shadowInst
 };
 </script>
+<div id="ownerMark">مالك</div>
 </body>
 </html>
