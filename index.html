@@ -38,7 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 @media (max-width:400px){.pill{padding:3px 6px 4px;gap:3px}.pill b{font-size:16px}.pill small{font-size:8px}#hearts{padding:8px 5px}#hearts svg{width:15px;height:15px}.iconBtn{width:35px}#hud{gap:4px;padding-left:5px;padding-right:5px}.pill>svg{width:17px!important;height:17px!important}}
 #progFill{height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#ff7a1a,#ffc93c)}
 #progDoor{position:absolute;right:-4px;top:50%;transform:translateY(-50%);width:17px;height:22px}
-#toast{position:absolute;top:12.6%;right:10px;left:auto;transform:none;width:max-content;max-width:58%;text-align:right;font-size:22px;font-weight:900;color:#ffc93c;background:rgba(6,14,40,.72);border:2px solid rgba(255,201,60,.42);border-radius:16px;padding:5px 14px;text-shadow:0 2px 0 #8f4200,0 5px 16px rgba(0,0,0,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
+#toast{position:absolute;top:12.6%;right:12px;left:12px;transform:none;width:max-content;max-width:calc(100% - 24px);margin-left:auto;box-sizing:border-box;text-align:right;font-size:22px;font-weight:900;line-height:1.3;color:#ffc93c;background:rgba(6,14,40,.93);border:2px solid rgba(255,201,60,.42);border-radius:16px;padding:8px 16px;text-shadow:0 2px 0 #8f4200,0 5px 16px rgba(0,0,0,.7);white-space:normal;overflow-wrap:anywhere;z-index:6;pointer-events:none;opacity:0;transition:opacity .28s ease}
 .overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);text-align:center}
 #startScr{background:linear-gradient(180deg,rgba(4,12,40,.42),transparent 30%,transparent 58%,rgba(4,10,36,.72))}
 .logo{font-size:min(14.5vw,64px);font-weight:900;letter-spacing:1px;line-height:.92;color:#ffc93c;text-shadow:0 3px 0 #ff7a1a,0 7px 0 #8a3c00,0 15px 32px rgba(0,0,0,.65);direction:ltr;margin-top:1.5vh}
@@ -2876,7 +2876,7 @@ function buildKeyMesh(ankh){
 }
 var keyPool=[];
 function buildKeys(){
-  for(var i=0;i<24;i++){
+  for(var i=0;i<40;i++){
     var grp=new THREE.Group();
     var normal=buildKeyMesh(false),ankh=buildKeyMesh(true);
     ankh.visible=false;
@@ -3838,18 +3838,27 @@ function spawnRow(row){
     o.bubble.visible=true;
     o.spr.rotation.z=0;
   });
-  if(row.keys){
-    for(var i=0;i<3;i++){
-      var k=freeKey();if(!k)break;
-      var t=i/2;
-      k.active=true;k.taken=false;k.lane=row.keys.lane;
-      k.dist=row.dist-2.6+i*2.6;
-      k.y=row.keys.arc?0.85+Math.sin(t*Math.PI)*1.25:1.05;
-      var ankh=k.dist>760;
-      k.normal.visible=!ankh;k.ankh.visible=ankh;
-      k.mesh.visible=true;
-    }
+  if(row.keys)spawnKeysFor(row);
+}
+/* A row whose keys could not be placed because every pool slot was busy used to
+   lose them for good: the row was already marked spawned, so on the route a
+   cluster every 18 m outran a 24-slot pool and the street went keyless from the
+   second stretch on. The row now says so and is retried while it is still ahead. */
+function spawnKeysFor(row){
+  var placed=0;
+  for(var i=0;i<3;i++){
+    var k=freeKey();if(!k){row.__keyWait=true;return placed;}
+    var t=i/2;
+    k.active=true;k.taken=false;k.lane=row.keys.lane;
+    k.dist=row.dist-2.6+i*2.6;
+    k.y=row.keys.arc?0.85+Math.sin(t*Math.PI)*1.25:1.05;
+    var ankh=k.dist>760;
+    k.normal.visible=!ankh;k.ankh.visible=ankh;
+    k.mesh.visible=true;
+    placed++;
   }
+  row.__keyWait=false;
+  return placed;
 }
 /* ============ audio (synthesized, starts on first tap) ============ */
 var AC=null,muted=false,musicTimer=null,musicStep=0;
@@ -3931,9 +3940,17 @@ var state={
 };
 var toastTimer=null;
 function toast(msg){
-  var t=$("toast");t.textContent=msg;t.style.opacity=1;
+  /* The box sizes to its text and the text wraps inside it: with a clamped
+     max-width the old rule let a long line run out of its own border. The hold
+     is long enough to read a line, and the fade is a real fade so a screenshot
+     mid-life never catches it half-drawn. */
+  var t=$("toast");
+  t.textContent=msg;
+  t.style.opacity=0;
+  void t.offsetWidth;           /* restart the fade when a second line lands */
+  t.style.opacity=1;
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(function(){t.style.opacity=0;},950);
+  toastTimer=setTimeout(function(){t.style.opacity=0;},1400);
 }
 var hudCache={};
 function updateHUD(){
@@ -4465,6 +4482,56 @@ function update(dt){
   var scrollAmt=playing?state.speed*dt:(state.mode==="menu"?4.2*dt:0);
   if(state.mode==="menu")menuScroll+=scrollAmt;
   if(scrollAmt>0&&!SLICE_ON)scrollWorld(scrollAmt,dt);
+  /* On the route the market street's 197 travelling objects used to sit frozen
+     at the start: the scroller was gated behind !SLICE_ON, which is why the
+     street read dead. They keep the market's own advance and wrap logic, and
+     their position is then mapped onto the route's own frames, so the same
+     crowd and the same carts walk his street. Only street segments carry them:
+     in the shop, the stairwell, the corridor and the roofs every one of them is
+     hidden, and because their own ahead value is untouched while he is inside,
+     they resume in the same order when he comes back out onto a street. */
+  if(SLICE_ON&&scrollAmt>0){
+    /* On the route the market street's 197 travelling objects used to sit
+       frozen at the start: the scroller was gated behind !SLICE_ON, which is
+       why the street read dead. Each one keeps the market's own advance, its
+       own wrap length and its own walking speed, carried in __z so that being
+       re-placed into the route's frame does not feed back into the wrap; its
+       position is then mapped onto the route's own frame, so the same crowd
+       and the same carts walk his street. Only street segments carry them: in
+       the shop, the stairwell, the corridor and the roofs every one of them is
+       hidden, and because __z is untouched while he is inside, they resume in
+       the same order when he comes back out onto a street. */
+    var densFor={s01:0.62,s02:0.50,s03:0.50,s10:0.50};
+    scrollers.forEach(function(s){
+      if(s.__z===undefined)s.__z=s.obj.position.z;
+      s.__z+=scrollAmt+(s.walkSpeed?s.walkSpeed*dt:0);
+      if(s.__z>20){ s.__z-=s.total; if(s.reset)s.reset(); }
+      if(s.baseX===undefined)s.baseX=s.obj.position.x;
+      var ahead=-s.__z;
+      var fs=SLICE.frame(state.dist+ahead);
+      if(!fs||!fs.seg||(fs.seg.kind!=='street'&&fs.seg.kind!=='lane')||s.broken||
+         (s.maxZ!==undefined&&s.__z>=s.maxZ)){ s.obj.visible=false; return; }
+      if(s.__r===undefined)s.__r=Math.random();
+      /* the segment's declared crowd density, read against the market's own
+         0.62 rather than as an absolute hide fraction: the market already
+         carries 63 objects inside 60 m ahead, and 0.62 of 197 objects would
+         have halved that and left the street emptier than the one he plays */
+      var dens=densFor[fs.seg.id]!==undefined?densFor[fs.seg.id]:0.50;
+      if(s.__r>dens/0.62){ s.obj.visible=false; return; }
+      var u=s.baseX;
+      if(s.isPerson&&ahead>-9&&ahead<3)u+=Math.sign(s.baseX)*Math.sin(clamp((ahead+9)/12,0,1)*Math.PI)*0.55;
+      var p2=SLICE.point(state.dist+ahead,u);
+      s.obj.visible=true;
+      s.obj.position.set(p2.x,fs.y,p2.z);
+      s.obj.rotation.y=-fs.h;
+      if(s.sway)s.sway.rotation.z=Math.sin(state.time*1.15+s.phase)*(s.swayAmp||0.02);
+      if(s.isPerson&&s.prop){
+        var stride=state.time*(s.strideSpeed||8.5)+s.phase;
+        s.prop.position.y=Math.abs(Math.sin(stride))*(s.strideAmp||0.09);
+        s.prop.rotation.z=Math.sin(stride)*(s.leanAmp||0.055);
+      }
+    });
+  }
 
   /* entering a new scene: say where you are, once */
   if(playing){
@@ -4483,6 +4550,8 @@ function update(dt){
     ROWS.forEach(function(row,idx){
       if(!spawnedRows[idx]&&row.dist-state.dist<105){
         spawnedRows[idx]=true;spawnRow(row);
+      }else if(row.__keyWait&&row.keys&&row.dist-state.dist<80){
+        spawnKeysFor(row);
       }
     });
   }
@@ -4830,13 +4899,24 @@ function update(dt){
      is identity, so nothing about the street changes until PATH has an arc. */
   if(worldGroup){
     var pf=pathAt(state.dist);
-    worldGroup.position.set(pf.x,0,pf.z);
-    worldGroup.rotation.y=-pf.h;
     /* one owner for the street. When a route is loaded the straight stage-1
        street is not drawn at all: the route builds its own road, kerb and
        pavement per segment, and two of them at once is two roads and two kerb
-       lines on the same ground, which is the defect reported on 17 Dec. */
-    worldGroup.visible=!SLICE_ON;
+       lines on the same ground, which is the defect reported on 17 Dec. The
+       market's own static meshes were switched off one child at a time when
+       the route was built, so the group can stay visible and carry the
+       travelling objects: they are placed in route world coordinates, which
+       is why the group is held at the origin on the route instead of taking
+       the market's curve transform. */
+    if(SLICE_ON){
+      worldGroup.visible=true;
+      worldGroup.position.set(0,0,0);
+      worldGroup.rotation.y=0;
+    }else{
+      worldGroup.visible=true;
+      worldGroup.position.set(pf.x,0,pf.z);
+      worldGroup.rotation.y=-pf.h;
+    }
   }
 
   /* camera: behind and above the hero, reference framing */
@@ -5098,8 +5178,28 @@ onAllLoaded=function(){
                         items:[{type:_kk[0],lane:_lane,key:_kk[1]}],keys:null});
           }
         });
+        /* Keys. The old table hung three keys off every hazard row, and the
+           route's own table carried none, so on the route the pool never
+           activated and all 24 keys sat at z 0. They now come on their own
+           grid at the market's spacing — a cluster of three every 18 m, which
+           is 5.96 m between keys over the market's 1,180 m — laid only on the
+           street segments, where the runner can actually reach them, and each
+           cluster's lane checked against the segment's usable width. */
+        var _keyLane=0;
+        SLICE.segments.forEach(function(_sg){
+          if(_sg.kind!=='street'&&_sg.kind!=='lane')return;
+          for(var _kd=_sg.s0+6;_kd<=_sg.s0+_sg.len-4;_kd+=18){
+            var _kl=_keyLane%3; _keyLane++;
+            if(!SLICE.laneUsableAt(_kd,LANES[_kl]))_kl=1;
+            if(!SLICE.laneUsableAt(_kd,LANES[_kl]))continue;
+            _rows.push({dist:Math.round(_kd*100)/100,safe:(_kl+1)%3,
+                        items:[],keys:{lane:_kl,arc:false}});
+          }
+        });
+        _rows.sort(function(a,b){return a.dist-b.dist;});
         ROWS.length=0;
         _rows.forEach(function(r){ROWS.push(r);});
+        TOTAL_KEYS=ROWS.length*3;
         /* Pavement props come from the file's own prop slots, and each slot in a
            segment draws a DIFFERENT object: the deck is shuffled once per segment
            with a fixed seed, so a stretch of street does not repeat one prop down
