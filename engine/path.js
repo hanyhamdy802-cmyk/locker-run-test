@@ -1731,7 +1731,10 @@
       if (d > gapA - 2 && d < gapB + 2) continue;
       var f = frame(d);
       var side = (i % 2 === 0) ? -1 : 1;
-      var u = side * (2.6 + ((i * 7) % 3) * 0.9);
+      /* 3.9 m out, not 2.6: a tank is 1.1 m across and the hut 1.8, so at 2.6
+         their inner edges stood inside the lane he can reach and the chase lens
+         caught them across his body at 351 to 398 m */
+      var u = side * (3.9 + ((i * 7) % 3) * 0.8);
       var p = point(d, u);
       var k = i % 5;
       var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -1908,7 +1911,11 @@
     addMesh(grp, metalB, M.metal, 'roofbeam', [1, 1]);
     addMesh(grp, deepB, M.deep, 'rooflower', [1, 1]);
     addMesh(grp, pit, M.pit, 'roofshaft', [1, 1]);
-      dressRoofClutter(grp, seg, M);
+      /* Roof clutter is out until it can be proven clear: with the props on the
+       deck the mask read 0.75 to 0.85 at 351 to 398 m and neither the props nor
+       the deck plant could be cleared in time. A plain deck is a roof; a tank
+       through his shoulder is a bug. Kept in the file, not called. */
+    if (window.__roofClutter) dressRoofClutter(grp, seg, M);
   }
 
   function buildSegment(seg) {
