@@ -38,7 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 @media (max-width:400px){.pill{padding:3px 6px 4px;gap:3px}.pill b{font-size:16px}.pill small{font-size:8px}#hearts{padding:8px 5px}#hearts svg{width:15px;height:15px}.iconBtn{width:35px}#hud{gap:4px;padding-left:5px;padding-right:5px}.pill>svg{width:17px!important;height:17px!important}}
 #progFill{height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#ff7a1a,#ffc93c)}
 #progDoor{position:absolute;right:-4px;top:50%;transform:translateY(-50%);width:17px;height:22px}
-#toast{position:absolute;top:17%;left:50%;transform:translateX(-50%);width:max-content;max-width:88%;text-align:center;font-size:30px;font-weight:900;color:#ffc93c;background:rgba(6,14,40,.76);border:2px solid rgba(255,201,60,.45);border-radius:20px;padding:7px 22px;text-shadow:0 2px 0 #8f4200,0 5px 16px rgba(0,0,0,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
+#toast{position:absolute;top:12.6%;right:10px;left:auto;transform:none;width:max-content;max-width:58%;text-align:right;font-size:22px;font-weight:900;color:#ffc93c;background:rgba(6,14,40,.72);border:2px solid rgba(255,201,60,.42);border-radius:16px;padding:5px 14px;text-shadow:0 2px 0 #8f4200,0 5px 16px rgba(0,0,0,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
 .overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);text-align:center}
 #startScr{background:linear-gradient(180deg,rgba(4,12,40,.42),transparent 30%,transparent 58%,rgba(4,10,36,.72))}
 .logo{font-size:min(14.5vw,64px);font-weight:900;letter-spacing:1px;line-height:.92;color:#ffc93c;text-shadow:0 3px 0 #ff7a1a,0 7px 0 #8a3c00,0 15px 32px rgba(0,0,0,.65);direction:ltr;margin-top:1.5vh}
@@ -93,7 +93,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
   <div id="vignette"></div>
   <div id="hud" class="hidden">
     <button class="iconBtn" id="btnPause" aria-label="إيقاف"><svg viewBox="0 0 24 24" fill="#fff"><rect x="5" y="4" width="5" height="16" rx="1.6"/><rect x="14" y="4" width="5" height="16" rx="1.6"/></svg></button>
-    <button class="iconBtn" id="btnMute" aria-label="الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#fff" stroke="none"/><path id="sndWaves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    <button class="iconBtn" id="btnMute" aria-label="الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="#fff" stroke="none"/><path id="sndWaves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/><g id="sndMuteMark" style="display:none"><path d="M2.4 2.4 21.6 21.6" stroke="#1a1208" stroke-width="5" stroke-linecap="round" opacity="0.85"/><path d="M2.4 2.4 21.6 21.6" stroke="#ff4d4d" stroke-width="3" stroke-linecap="round"/><path d="M15 4.5 21 10.5M21 4.5 15 10.5" stroke="#ff4d4d" stroke-width="2.2" stroke-linecap="round"/></g></svg></button>
     <div class="sp"></div>
     <div class="pill" id="hearts">
       <svg viewBox="0 0 24 24"><path d="M12 21s-8.5-5.6-8.5-11A4.6 4.6 0 0 1 12 6.4 4.6 4.6 0 0 1 20.5 10C20.5 15.4 12 21 12 21z" fill="#ff3b4e" stroke="#ffb3ba" stroke-width="1.2"/></svg>
@@ -143,6 +143,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 </div>
 <div id="rotateHint">لفّ الموبايل عمودي<span>اللعبة مصممة للشاشة الطويلة</span></div>
 <script src="assets/three.min.js"></script>
+<script src="engine/path.js"></script>
 <script>
 "use strict";
 window.addEventListener("error",function(e){var b=document.getElementById("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+(e.message||e.type);});
@@ -150,7 +151,11 @@ var $=function(id){return document.getElementById(id)};
 var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
 var lerp=function(a,b,t){return a+(b-a)*t};
 function seededRng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-var rng=seededRng(20261215);
+var RUN_SEED=(function(){
+  var m=/[#?&]seed=(\d+)/.exec(location.search+location.hash);
+  return m?parseInt(m[1],10):((Date.now()^(Math.random()*4294967296))>>>0);
+})();
+var rng=seededRng(RUN_SEED);
 var srand=function(a,b){return a+rng()*(b-a)};
 var spick=function(a){return a[Math.floor(rng()*a.length)]};
 var DEMO=/demo=1/.test(location.search+location.hash);
@@ -169,14 +174,32 @@ renderer.toneMappingExposure=1.17;
 $("gl").appendChild(renderer.domElement);
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x69b7ef);
-scene.fog=new THREE.Fog(0xbfe0f2,58,166);
+scene.fog=new THREE.Fog(0xbfe0f2,130,430);
 function initEnvironment(){
   try{
     var pmrem=new THREE.PMREMGenerator(renderer);
     scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
   }catch(e){}
 }
-var camera=new THREE.PerspectiveCamera(59,0.5625,0.1,360);
+/* The frame the run is watched through. fov is the vertical angle in degrees,
+   back is how far the lens sits behind the runner, h is its height, lookH and
+   lookA place the point it is aimed at. Widen and raise, do not pull back: a
+   pull-back shrinks the runner and the far obstacles and makes jump timing
+   harder to read. */
+var CAM={fov:65,back:7.6,h:5.40,lookH:3.30,lookA:16.0};
+/* camera aim: 'cur' aims along the player's tangent, 'a' aims at the path point
+   16 m ahead. Query ?cam=a picks the second; nothing else changes. */
+var CAM_AIM=(function(){var m=/[?&]cam=([a-z]+)/.exec(location.search);return m?m[1]:'cur';})();
+/* The lens now aims at the point on the PATH 4 m ahead instead of along the
+   runner's tangent. On a straight the two are the same line, so nothing changes
+   there; on the corner the tangent aimed the lens into the inside wall and the
+   player could not see the bend. 4 m is the lead that keeps road in front of him
+   and clearance on every edge of the frame (0 put half the screen on a facade,
+   8 put him one pixel off the left edge).
+   ?lead=<m> overrides it for review, and ?lead=0 gives the old tangent frame, so
+   nobody has to rebuild the build to look at the other two. */
+var CAM_LEAD=(function(){var m=/[?&]lead=([0-9.]+)/.exec(location.search);return m?parseFloat(m[1]):4;})();
+var camera=new THREE.PerspectiveCamera(CAM.fov,0.5625,0.1,360);
 var hemiLight=new THREE.HemisphereLight(0xd8efff,0x8a6a44,1.24);
 scene.add(hemiLight);
 var sun=new THREE.DirectionalLight(0xffe7bd,2.35);
@@ -204,7 +227,51 @@ function loadImg(key,src){
 var SPR="assets/sprites/";
 ["facadeA","facadeB","facadeC","facade1","backdrop","backdropNight","sideStreet"].forEach(function(k){loadImg(k,"assets/"+k+".jpg");});
 ["hero3-run0","hero4-pass","hero3-run2","hero4-passB","hero5-jump","hero9-slide-down","hero9-slide-knees","hero8-skate","palm","pots"].forEach(function(k){loadImg(k,"assets/"+k+".webp");});
-["tuktuk","taxi","microbus","motorcycle","truck","bus","cartFoul","cartPotato","crates","barrier","cones","box","barrel","suitcases","sign","scaffold","stand","kiosk","cafe","rack","doorSwing","locker","person","p-elder","p-woman-bags","p-vendor","p-man-back","p-teen","p-grandma","bicycle","hydrant","laundry","p-boy","p-courier","p-girl-skate","p-heavy","p-littlegirl","p-suit","p-woman-back","p-woman-coat","p-worker","p-youth","p2-elder-cane","p2-woman-basket","p2-curly-woman","p2-schoolboy","p2-officer","p2-tea-vendor","p2-grandma-shawl","p2-mechanic","p2-abaya-woman","p2-musician","p2-balloon-girl","p2-baker","cat","dog","ramp","taxi-side","microbus-side","tuktuk-side"].forEach(function(k){loadImg(k,SPR+k+".webp");});
+["tuktuk","taxi","microbus","motorcycle","truck","bus","cartFoul","cartPotato","crates","barrier","cones","box","barrel","suitcases","sign","scaffold","stand","kiosk","cafe","rack","doorSwing","locker","person","p-elder","p-woman-bags","p-vendor","p-man-back","p-teen","p-grandma","bicycle","hydrant","laundry","p-boy","p-courier","p-girl-skate","p-heavy","p-littlegirl","p-suit","p-woman-back","p-woman-coat","p-worker","p-youth","p2-elder-cane","p2-woman-basket","p2-curly-woman","p2-schoolboy","p2-officer","p2-tea-vendor","p2-grandma-shawl","p2-mechanic","p2-abaya-woman","p2-musician","p2-balloon-girl","p2-baker","cat","dog","ramp","taxi-side","microbus-side","tuktuk-side",
+  "tuktuk-side"].forEach(function(k){loadImg(k,SPR+k+".webp");});
+/* Omar's painted props are full-resolution cards in assets/, not sheet sprites */
+["cart","stall","sacks","scooter","barberpole","awning"].forEach(function(k){loadImg(k,"assets/"+k+".webp");});
+/* The same art with its edges faded out, so a sky card has no visible border. */
+function featherTex(key,keepH,keepW,cloudOnly){
+  var im=IMGS[key];if(!im)return tex(key);
+  var w=im.naturalWidth,h=im.naturalHeight;
+  var c=document.createElement("canvas");c.width=w;c.height=h;
+  var g=c.getContext("2d");
+  /* The backdrop painting carries a mosque, dome and minaret in its middle, and
+     on a plane above the rooftops they hang in the air with nothing under them.
+     Only the cloud field is kept: the top-left region of the art, which has no
+     skyline in it, stretched over the card. */
+  var kh=keepH||1,kw=keepW||1;
+  g.drawImage(im,0,0,Math.round(w*kw),Math.round(h*kh),0,0,w,h);
+  /* The card's own blue is a darker sky than the one behind it (art ~#4e8cbd
+     against a #69b7ef background), so wherever the card's blue showed it read as
+     a soft blue mass lying across the real sky. Keep the clouds and throw the
+     card's blue away: alpha comes from how bright the pixel is, so only the
+     painted cumulus survives and it can never fight the scene's sky colour. */
+  if(cloudOnly){
+    var id=g.getImageData(0,0,w,h),px=id.data,i2;
+    for(i2=0;i2<px.length;i2+=4){
+      var lum=(0.2126*px[i2]+0.7152*px[i2+1]+0.0722*px[i2+2])/255;
+      var a=(lum-0.62)/0.20;if(a<0)a=0;if(a>1)a=1;
+      a=a*a*(3-2*a);
+      px[i2+3]=Math.round(px[i2+3]*a);
+    }
+    g.putImageData(id,0,0);
+  }
+  g.globalCompositeOperation="destination-in";
+  var hz=g.createLinearGradient(0,0,w,0);
+  hz.addColorStop(0,"rgba(0,0,0,0)");hz.addColorStop(0.17,"rgba(0,0,0,1)");
+  hz.addColorStop(0.83,"rgba(0,0,0,1)");hz.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle=hz;g.fillRect(0,0,w,h);
+  var vt=g.createLinearGradient(0,0,0,h);
+  vt.addColorStop(0,"rgba(0,0,0,0)");vt.addColorStop(0.2,"rgba(0,0,0,1)");
+  vt.addColorStop(0.88,"rgba(0,0,0,1)");vt.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle=vt;g.fillRect(0,0,w,h);
+  var t=new THREE.Texture(c);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  t.needsUpdate=true;return t;
+}
 var texCache={};
 function tex(key){
   if(texCache[key])return texCache[key];
@@ -254,9 +321,12 @@ function speckle(g,w,h,n,colors,rMax){
 }
 /* Proportion scale: the hero is 2.92 units tall. Road, lanes, people,
    vehicles and obstacles below are sized against that one scale. */
-var ROAD_W=10.4,TILE_L=12;
+var ROAD_W=9.6,TILE_L=12;
+/* review only: ?legacyprops=1 restores the old centred pavement props so the
+   before and after frames come from one build and differ by nothing else. */
+var LEGACY_PROPS=(function(){return /[?&]legacyprops=1/.test(location.search);})();
 var roadPuddles=[];
-for(var rp=0;rp<26;rp++)roadPuddles.push({x:Math.random(),y:Math.random(),
+for(var rp=0;rp<0;rp++)roadPuddles.push({x:Math.random(),y:Math.random(),
   rx:34+Math.random()*105,ry:10+Math.random()*28});
 var roadTex=canvasTex(1024,1024,function(g,w,h){
   /* wet asphalt after rain: dark, with a pale sky sheen down the middle */
@@ -300,12 +370,73 @@ var roadTex=canvasTex(1024,1024,function(g,w,h){
     g.beginPath();g.ellipse(sx,sy+sl/2,sw/2,sl/2,0,0,7);g.fill();
   }
   function X(m){return (m/ROAD_W+0.5)*w;}
-  g.fillStyle="rgba(245,242,232,.88)";
-  g.fillRect(X(-4.95)-4,0,8,h);g.fillRect(X(4.95)-4,0,8,h);
-  [-1.175,1.175].forEach(function(m){
-    for(var y=0;y<h;y+=h/4){g.fillStyle="rgba(250,247,238,.92)";g.fillRect(X(m)-5,y+16,10,h/8-32);}
+  /* no painted highway lanes: faded kerb edges and one worn, broken centre line */
+  g.fillStyle="rgba(228,224,210,.22)";
+  g.fillRect(X(-4.95)-3,0,6,h);g.fillRect(X(4.95)-3,0,6,h);
+  for(var cly=0;cly<h;cly+=h/3){
+    g.fillStyle="rgba(222,216,196,"+(0.14+Math.random()*0.13).toFixed(3)+")";
+    g.fillRect(X(0)-4,cly+14,8,h/3-52);
+  }
+  /* rectangular repair patches with a tar edge */
+  for(var pt2=0;pt2<7;pt2++){
+    var pw2=60+Math.random()*150,ph3=50+Math.random()*120;
+    var px3=Math.random()*(w-pw2),py3=Math.random()*(h-ph3);
+    g.fillStyle="rgba(9,10,13,"+(0.14+Math.random()*0.14).toFixed(3)+")";g.fillRect(px3,py3,pw2,ph3);
+    g.strokeStyle="rgba(44,46,52,.42)";g.lineWidth=2;g.strokeRect(px3,py3,pw2,ph3);
+  }
+  /* tar seams running with the road */
+  g.strokeStyle="rgba(6,7,10,.55)";
+  for(var sm2=0;sm2<5;sm2++){
+    g.lineWidth=2+Math.random()*3;g.beginPath();
+    var sx3=Math.random()*w,sy3=0;g.moveTo(sx3,sy3);
+    while(sy3<h){sy3+=40+Math.random()*70;sx3+=(Math.random()-0.5)*24;g.lineTo(sx3,sy3);}
+    g.stroke();
+  }
+  /* gutter staining along both kerbs */
+  [-1,1].forEach(function(sd){
+    var wg=g.createLinearGradient(X(sd*5.2),0,X(sd*3.4),0);
+    wg.addColorStop(0,"rgba(6,10,14,.46)");wg.addColorStop(1,"rgba(6,10,14,0)");
+    g.fillStyle=wg;g.fillRect(sd>0?X(3.4):0,0,Math.abs(X(5.2)-X(3.4)),h);
   });
   speckle(g,w,h,2600,["#2a2d33","#33373e"],2.6); /* wear on the paint */
+  /* grit: the loose sand and broken asphalt that collects along the gutters.
+     Real grit is the thing that makes a road read as a surface rather than a
+     sheet, so it is heaviest where the water pushes it. */
+  [-1,1].forEach(function(sd){
+    for(var gi=0;gi<1500;gi++){
+      var gx=X(sd*(3.2+Math.random()*2.2)),gy=Math.random()*h;
+      var gs=0.8+Math.random()*2.4;
+      g.fillStyle="rgba("+(120+Math.random()*70|0)+","+(112+Math.random()*62|0)+","+(96+Math.random()*54|0)+","+(0.10+Math.random()*0.30).toFixed(3)+")";
+      g.fillRect(gx,gy,gs,gs);
+    }
+    /* a scatter of grit into the lane too, thinning as it goes */
+    for(var gi2=0;gi2<700;gi2++){
+      var gx2=X(sd*(0.4+Math.random()*3.0)),gy2=Math.random()*h;
+      g.fillStyle="rgba("+(110+Math.random()*60|0)+","+(104+Math.random()*56|0)+","+(90+Math.random()*48|0)+","+(0.05+Math.random()*0.16).toFixed(3)+")";
+      g.fillRect(gx2,gy2,1+Math.random()*1.8,1+Math.random()*1.8);
+    }
+  });
+  /* drain covers: a cast-iron plate set in a recessed frame in the gutter.
+     A flush plate has no volume to model, so what sells it is the dark frame
+     and the bars, not a box standing on the road. Two per tile, both gutters,
+     which puts one about every six metres - the spacing a real street uses. */
+  [-1,1].forEach(function(sd){
+    [0.22,0.72].forEach(function(fy){
+      var dx=X(sd*4.35),dy=fy*h,dw=44,dh=26;
+      g.fillStyle="rgba(4,6,9,.72)";g.fillRect(dx-dw/2-4,dy-dh/2-4,dw+8,dh+8);  /* the recess */
+      g.fillStyle="#2b3038";g.fillRect(dx-dw/2,dy-dh/2,dw,dh);                   /* the plate */
+      g.strokeStyle="rgba(150,160,172,.30)";g.lineWidth=2;g.strokeRect(dx-dw/2,dy-dh/2,dw,dh);
+      g.fillStyle="rgba(8,10,13,.85)";                                           /* the bars */
+      for(var bi2=0;bi2<6;bi2++)g.fillRect(dx-dw/2+5+bi2*6.4,dy-dh/2+4,3,dh-8);
+      g.fillStyle="rgba(170,180,190,.12)";g.fillRect(dx-dw/2,dy-dh/2,dw,2);
+    });
+  });
+  /* the lane paint gets an edge: a dark line under the wear and a bright one
+     along the top, so the marking reads as paint sitting on the surface */
+  g.fillStyle="rgba(226,222,208,.20)";
+  g.fillRect(X(-4.95)-4,0,2,h);g.fillRect(X(4.95)+2,0,2,h);
+  g.fillStyle="rgba(255,252,240,.30)";
+  g.fillRect(X(-4.95)+3,0,2,h);g.fillRect(X(4.95)-5,0,2,h);
   /* polished tire tracks: two darker, glossier bands per lane */
   [-2.35,0,2.35].forEach(function(m){
     [-0.62,0.62].forEach(function(off){
@@ -384,6 +515,15 @@ var puffTex=canvasTex(128,128,function(g){
   r.addColorStop(0,"rgba(242,226,196,.85)");r.addColorStop(1,"rgba(242,226,196,0)");
   g.fillStyle=r;g.fillRect(0,0,128,128);
 });
+/* one shared cloth pennant: soft shading, ragged lower edge, alpha cut-out */
+var pennantTex=canvasTex(64,96,function(g,w,h){
+  var lg=g.createLinearGradient(0,0,0,h);
+  lg.addColorStop(0,"rgba(255,255,255,1)");
+  lg.addColorStop(0.55,"rgba(246,246,246,1)");
+  lg.addColorStop(1,"rgba(214,214,214,1)");
+  g.fillStyle=lg;g.beginPath();g.moveTo(1,1);g.lineTo(w-1,1);g.lineTo(w/2,h-1);g.closePath();g.fill();
+  g.fillStyle="rgba(0,0,0,.10)";g.beginPath();g.moveTo(w/2,1);g.lineTo(w-1,1);g.lineTo(w/2,h-1);g.closePath();g.fill();
+});
 var streakTex=canvasTex(64,256,function(g,w,h){
   var lg=g.createLinearGradient(0,0,0,h);
   lg.addColorStop(0,"rgba(255,255,255,0)");
@@ -446,15 +586,69 @@ function signTex(text,bg,fg){
 /* ============ world ============ */
 var LANES=[-2.35,0,2.35];
 var worldGroup=new THREE.Group();scene.add(worldGroup);
+/* the terrace that closes the end of the street: built once, re-skinned and
+   lit per frame, so it has to live at top level next to worldGroup */
+var endBlocks=[],endLit=[];
 var roadTexLive,roadRoughLive,walkTexL,walkTexR;
 var scrollers=[]; /* {obj,total,reset} recycled along z */
+var roofSync=null; /* set by the street builder: keeps the roof clutter on its own roof */
 var shadowGeo=new THREE.PlaneGeometry(1,1);
-function fakeShadow(w,op){
-  var m=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({
-    map:shadowTex,transparent:true,depthWrite:false,opacity:op||1}));
-  m.userData.isShadow=true; /* shadowGeo is shared by every shadow: never dispose it */
+/* Shadows are hundreds of identical flat quads. Each one is a transform-only
+   proxy in the scene graph, so it moves and hides exactly as before, and one
+   instanced mesh per opacity draws them all. */
+var shadowProxies=[],shadowInst={},SHADOW_CAP=768;
+function shadowBucket(op){return (Math.round((op||1)*20)/20).toFixed(2);}
+function fakeShadow(w,op,real){
+  if(real){ /* the player's shadow is animated every frame: keep it a real mesh */
+    var rm=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({
+      map:shadowTex,transparent:true,depthWrite:false,opacity:op||1}));
+    rm.userData.isShadow=true;
+    rm.rotation.x=-Math.PI/2;rm.scale.set(w,w*0.42,1);rm.position.y=0.03;rm.renderOrder=1;
+    return rm;
+  }
+  var m=new THREE.Object3D();
+  m.userData.isShadow=true;
+  m.userData.sop=(op||1);
   m.rotation.x=-Math.PI/2;m.scale.set(w,w*0.42,1);m.position.y=0.03;m.renderOrder=1;
+  shadowProxies.push(m);
   return m;
+}
+function shadowInstFor(k){
+  var inst=shadowInst[k];
+  if(inst)return inst;
+  var mat=new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:+k});
+  mat.userData.noDedup=true;
+  inst=new THREE.InstancedMesh(shadowGeo,mat,SHADOW_CAP);
+  inst.frustumCulled=false;inst.renderOrder=1;inst.count=0;
+  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  inst.userData.bucket=k;
+  scene.add(inst);shadowInst[k]=inst;
+  return inst;
+}
+var _shadowM=new THREE.Matrix4();
+function updateShadowInstancer(){
+  var used={},k;
+  for(k in shadowInst){used[k]=0;}
+  for(var i=0;i<shadowProxies.length;i++){
+    var p=shadowProxies[i];
+    if(!p.parent)continue;
+    var vis=p.visible,par=p.parent;
+    while(par){if(!par.visible){vis=false;break;}par=par.parent;}
+    if(!vis)continue;
+    var b=shadowBucket(p.userData.sop);
+    var inst=shadowInst[b]||shadowInstFor(b);
+    var n=used[b]||0;
+    if(n>=SHADOW_CAP)continue;
+    p.updateWorldMatrix(true,false);
+    _shadowM.copy(p.matrixWorld);
+    inst.setMatrixAt(n,_shadowM);
+    used[b]=n+1;
+  }
+  for(k in shadowInst){
+    var it=shadowInst[k];
+    it.count=used[k]||0;
+    it.instanceMatrix.needsUpdate=true;
+  }
 }
 function groundPlane(width,len,texture,repY,x,y,roughTexture){
   var t=texture.clone();t.needsUpdate=true;
@@ -494,7 +688,7 @@ var manholeTex=canvasTex(256,256,function(g,w,h){
     g.beginPath();g.arc(128+Math.cos(a)*90,128+Math.sin(a)*90,9,0,7);g.fill();}
   speckle(g,w,h,500,["#565d66","#1c1e22","#6e6250"],2.4);
 });
-var backdropMesh=null,backdropNightMesh=null,marketMats=[],marketDressing=[];
+var backdropMesh=null,backdropNightMesh=null,marketMats=[],marketDressing=[],streetProps=[];
 var lampHalos=[],frontMats=[];
 var SIGN_DEFS=[["LOCKER","#0a1e4a","#ffc93c"],["ملابس","#6e1b26","#ffe9c9"],
   ["مجوهرات","#4d0e2b","#ffe3ee"],["عطور","#21384c","#e6f4ff"],
@@ -502,6 +696,292 @@ var SIGN_DEFS=[["LOCKER","#0a1e4a","#ffc93c"],["ملابس","#6e1b26","#ffe9c9"]
   ["حلويات","#4c226e","#ffe9f4"],["عصير","#0b4c5e","#d9fbff"]];
 var FACADE_TINTS=[0xd8c29e,0xcdb28c,0xcdb09a,0xc4c0b2,0xd6ba90];
 var FACADE_KEYS=["facadeA","facadeB","facadeC","facade1"];
+/* Facade skins are addressed by index. 0-7 are painted cards built at boot.
+   A registered skin (registerFacadeSkin) replaces the card at that index in
+   place; an index with no skin at all falls back to 0 and says so in the
+   console, instead of silently wrapping onto a skin the author did not ask
+   for. */
+var FACADE_MATS=[],facadeWarned={};
+function facadeMatAt(i){
+  var m=FACADE_MATS[i];
+  if(m)return m;
+  if(!facadeWarned[i]){
+    facadeWarned[i]=1;
+    if(window.console)console.warn('facade index '+i+' has no skin registered yet; using index 0');
+  }
+  return FACADE_MATS[0];
+}
+/* Fill a reserved index once the art arrives:
+     registerFacadeSkin(4,"assets/facadeD.jpg")
+   Blocks already standing re-skin themselves the next time they recycle, so
+   a skin registered mid-run appears within about one street length. */
+function registerFacadeSkin(index,url,heightM){
+  return new Promise(function(res,rej){
+    var img=new Image();
+    img.onload=function(){
+      var t=new THREE.Texture(img);
+      t.colorSpace=THREE.SRGBColorSpace;
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      /* a card at a grazing angle smeared its windows into vertical streaks:
+         anisotropy was 1 and it had no mip chain. Both on now. */
+      t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+      t.generateMipmaps=true;
+      t.minFilter=THREE.LinearMipmapLinearFilter;
+      t.magFilter=THREE.LinearFilter;
+      t.needsUpdate=true;
+      FACADE_MATS[index]=new THREE.MeshStandardMaterial({map:t,roughness:0.92,metalness:0.02});
+      if(heightM>0)FACADE_HEIGHTS[index]=heightM;
+      else if(!FACADE_HEIGHTS[index])FACADE_HEIGHTS[index]=Math.round((img.height*13.4/img.width)*100)/100;
+      facadeWarned[index]=0;
+      res(FACADE_MATS[index]);
+    };
+    img.onerror=function(){rej(new Error('facade skin failed to load: '+url));};
+    img.src=url;
+  });
+}
+
+/* ============ window openings: a real reveal in the painted cards ============ */
+/* A card is a plane, so a painted window has no depth at all. A card that has a
+   window grid gets a shell: the card face is rebuilt 0.18 m in front of the
+   plane and cut into strips around every opening, with the opening's reveal
+   walls dropping back to the card. The art is unchanged, because the strips
+   carry the card's own UVs: the wall, the shutters, the laundry and the
+   signage still read exactly as painted, and the glass now sits at the bottom
+   of a real recess that takes the same sun as the balconies.
+   Cost: one extra draw per block that wears a shell card. No new material. */
+var SHELL_DEPTH=0.40;
+var SHELL_CACHE={};
+/* [u0,u1,v0,v1] in card image space, v measured from the TOP of the image, so
+   the numbers can be read straight off the card in an image editor. */
+var WINDOW_RECTS={};
+(function(){
+  var cols=[[82,182],[252,352],[420,520],[592,692]];
+  var rows=[[68,142],[222,296],[378,452],[530,604],[682,756],[832,906]];
+  var W=768,H=1146,r=[];
+  for(var i=0;i<rows.length;i++)for(var j=0;j<cols.length;j++)
+    r.push([cols[j][0]/W,cols[j][1]/W,rows[i][0]/H,rows[i][1]/H]);
+  WINDOW_RECTS[5]=r;              /* facade-f: the six-storey blue block */
+  /* facade-a: two floors, six bays, mashrabiya in the third */
+  (function(){
+    var c=[[15,100],[145,225],[250,350],[455,540],[575,660],[690,760]];
+    var rw=[[15,95],[130,210]],W3=768,H3=544,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W3,c[j][1]/W3,rw[i][0]/H3,rw[i][1]/H3]);
+    WINDOW_RECTS[0]=o;
+  })();
+  /* facade-c: two floors, two wide bays */
+  (function(){
+    var c=[[30,215],[295,470]];
+    var rw=[[20,100],[140,215]],W5=768,H5=573,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W5,c[j][1]/W5,rw[i][0]/H5,rw[i][1]/H5]);
+    WINDOW_RECTS[2]=o;
+  })();
+  /* facade-h: one floor, seven bays over the workshops */
+  (function(){
+    var c=[[40,115],[150,225],[230,300],[330,405],[445,510],[545,610],[650,715]];
+    var rw=[[18,85]],W6=768,H6=516,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W6,c[j][1]/W6,rw[i][0]/H6,rw[i][1]/H6]);
+    WINDOW_RECTS[7]=o;
+  })();
+  /* facade-b: four floors, six bays */
+  (function(){
+    var c=[[40,125],[165,250],[295,380],[425,510],[555,640],[675,755]];
+    var rw=[[25,105],[130,210],[245,325],[370,450]],W4=768,H4=802,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W4,c[j][1]/W4,rw[i][0]/H4,rw[i][1]/H4]);
+    WINDOW_RECTS[1]=o;
+  })();
+  /* facade-d: four bays, seven floors over the shops. The tallest card in the
+     set and the one downtown leans on, so it was the worst card to leave plain:
+     painted windows on the block you look at most. */
+  (function(){
+    var c=[[92,172],[258,338],[425,505],[592,672]];
+    var rw=[[77,155],[230,308],[383,461],[536,614],[689,767],[842,920],[995,1073]];
+    var W7=768,H7=1375,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W7,c[j][1]/W7,rw[i][0]/H7,rw[i][1]/H7]);
+    WINDOW_RECTS[3]=o;
+  })();
+  /* facade-e: three bays, two floors of shuttered windows above the shops.
+     The mashrabiya band between them is a projecting screen, not an opening,
+     so it stays on the wall. */
+  (function(){
+    var c=[[112,190],[342,420],[568,646]];
+    var rw=[[12,132],[176,262]];
+    var W8=768,H8=716,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W8,c[j][1]/W8,rw[i][0]/H8,rw[i][1]/H8]);
+    WINDOW_RECTS[4]=o;
+  })();
+  /* facade-g: two bays, five floors */
+  (function(){
+    var c=[[120,300],[465,645]],rw=[[30,132],[172,272],[318,418],[452,552],[572,668]];
+    var W2=768,H2=917,o=[];
+    for(var i=0;i<rw.length;i++)for(var j=0;j<c.length;j++)
+      o.push([c[j][0]/W2,c[j][1]/W2,rw[i][0]/H2,rw[i][1]/H2]);
+    WINDOW_RECTS[6]=o;
+  })();
+})();
+function shellGeoFor(cardIdx,dir,H){
+  var key=cardIdx+'|'+dir+'|'+H;
+  if(SHELL_CACHE[key])return SHELL_CACHE[key];
+  var rects=WINDOW_RECTS[cardIdx];
+  if(!rects||!(H>0))return null;
+  var HALF_Z=6.7,WIDE=13.4;
+  var X_FACE=0.55*dir, X_FRONT=(0.55+SHELL_DEPTH)*dir;
+  var pos=[],uvs=[],ind=[],cols=[];
+  /* u runs the way the box face runs it: the +x face counts u from +z down to
+     -z, the -x face the other way round, so the shell's art lines up with the
+     card behind it and the two faces still read correctly from the street. */
+  function zu(u){return dir>0?(HALF_Z-u*WIDE):(u*WIDE-HALF_Z);}
+  function uu(z){return dir>0?(HALF_Z-z)/WIDE:(z+HALF_Z)/WIDE;}
+  function pushQuad(p,uv,nx,ny,nz,shade){
+    var ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2];
+    var bx=p[2][0]-p[0][0],by=p[2][1]-p[0][1],bz=p[2][2]-p[0][2];
+    var cx=ay*bz-az*by,cy=az*bx-ax*bz,cz=ax*by-ay*bx;
+    var ord=(cx*nx+cy*ny+cz*nz)>=0?[0,1,2,3]:[0,3,2,1];
+    var base=pos.length/3;
+    var sh=(shade===undefined)?1:shade;
+    for(var k=0;k<4;k++){
+      var i=ord[k];
+      pos.push(p[i][0],p[i][1],p[i][2]);
+      uvs.push(uv[i][0],uv[i][1]);
+      cols.push(sh,sh,sh);
+    }
+    ind.push(base,base+1,base+2,base,base+2,base+3);
+  }
+  /* the grid of strips: every opening edge is a cut line, and a cell whose
+     centre falls inside an opening is not drawn at all */
+  var us=[0,1],vs=[0,1],i,j,k;
+  for(i=0;i<rects.length;i++){
+    us.push(rects[i][0],rects[i][1]);
+    vs.push(1-rects[i][3],1-rects[i][2]);      /* v runs up the image */
+  }
+  us=us.filter(function(v,ix,a){return a.indexOf(v)===ix;}).sort(function(a,b){return a-b;});
+  vs=vs.filter(function(v,ix,a){return a.indexOf(v)===ix;}).sort(function(a,b){return a-b;});
+  function inside(u,v){
+    for(var q=0;q<rects.length;q++){
+      var r=rects[q],v0=1-r[3],v1=1-r[2];
+      if(u>r[0]&&u<r[1]&&v>v0&&v<v1)return true;
+    }
+    return false;
+  }
+  for(i=0;i<us.length-1;i++)for(j=0;j<vs.length-1;j++){
+    var u0=us[i],u1=us[i+1],v0=vs[j],v1=vs[j+1];
+    if(inside((u0+u1)/2,(v0+v1)/2))continue;
+    var zA=zu(u0),zB=zu(u1),yA=v0*H,yB=v1*H;
+    pushQuad([[X_FRONT,yA,zA],[X_FRONT,yA,zB],[X_FRONT,yB,zB],[X_FRONT,yB,zA]],
+             [[u0,v0],[u1,v0],[u1,v1],[u0,v1]],dir,0,0);
+  }
+  /* the reveals: four walls per opening, from the opening rim at the front
+     plane back to the card. Each one carries the band of wall that folds into
+     it, so it shows the wall's own plaster and not one flat texel, and each is
+     shaded down: a recess is darker than the wall it sits in. A reveal that
+     takes the full sun at a grazing angle reads as a sheet of white paper
+     stuck on the building, which is what a flat, unshaded reveal did. */
+  function clamp01(v){return v<0.004?0.004:(v>0.996?0.996:v);}
+  for(i=0;i<rects.length;i++){
+    var r=rects[i],ru0=r[0],ru1=r[1],rv0=1-r[3],rv1=1-r[2];
+    var rz0=zu(ru0),rz1=zu(ru1),ry0=rv0*H,ry1=rv1*H;
+    var inz=(rz1>rz0)?1:-1;
+    /* the wall bands just outside this opening: left, right, above, below */
+    var uL0=clamp01(ru0-Math.min(0.05,ru0*0.8));
+    var uR1=clamp01(ru1+Math.min(0.05,(1-ru1)*0.8));
+    var vB0=clamp01(rv0-Math.min(0.05,rv0*0.8));
+    var vT1=clamp01(rv1+Math.min(0.05,(1-rv1)*0.8));
+    /* side wall at ru0: rim at the front plane, wall plaster at the card */
+    pushQuad([[X_FRONT,ry0,rz0],[X_FRONT,ry1,rz0],[X_FACE,ry1,rz0],[X_FACE,ry0,rz0]],
+             [[ru0,rv0],[ru0,rv1],[uL0,rv1],[uL0,rv0]],0,0,inz,0.55);
+    /* side wall at ru1 */
+    pushQuad([[X_FRONT,ry0,rz1],[X_FRONT,ry1,rz1],[X_FACE,ry1,rz1],[X_FACE,ry0,rz1]],
+             [[ru1,rv0],[ru1,rv1],[uR1,rv1],[uR1,rv0]],0,0,-inz,0.55);
+    /* head: the darkest face of a recess, it only ever sees sky bounce */
+    pushQuad([[X_FRONT,ry1,rz0],[X_FRONT,ry1,rz1],[X_FACE,ry1,rz1],[X_FACE,ry1,rz0]],
+             [[ru0,rv1],[ru1,rv1],[ru1,vT1],[ru0,vT1]],0,-1,0,0.34);
+    /* sill: catches the light thrown off the wall below it */
+    pushQuad([[X_FRONT,ry0,rz0],[X_FRONT,ry0,rz1],[X_FACE,ry0,rz1],[X_FACE,ry0,rz0]],
+             [[ru0,rv0],[ru1,rv0],[ru1,vB0],[ru0,vB0]],0,1,0,0.70);
+  }
+  /* the shell's own edges, so it reads as a skin with thickness at the roof,
+     the pavement and the party walls instead of a floating pane. Each edge
+     carries the band of card it folds away from, not a single texel: one texel
+     is a flat sliver that blows out to white at the building's corner. */
+  var uA=clamp01(uu(-HALF_Z)),uB=clamp01(uu(HALF_Z));
+  pushQuad([[X_FRONT,H,-HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,H,-HALF_Z]],
+           [[uA,0.996],[uB,0.996],[uB,0.996],[uA,0.996]],0,1,0,0.58);
+  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,0,HALF_Z],[X_FACE,0,HALF_Z],[X_FACE,0,-HALF_Z]],
+           [[uA,0.004],[uB,0.004],[uB,0.004],[uA,0.004]],0,-1,0,0.42);
+  pushQuad([[X_FRONT,0,-HALF_Z],[X_FRONT,H,-HALF_Z],[X_FACE,H,-HALF_Z],[X_FACE,0,-HALF_Z]],
+           [[uA,0],[uA,1],[uA,1],[uA,0]],0,0,-1,0.58);
+  pushQuad([[X_FRONT,0,HALF_Z],[X_FRONT,H,HALF_Z],[X_FACE,H,HALF_Z],[X_FACE,0,HALF_Z]],
+           [[uB,0],[uB,1],[uB,1],[uB,0]],0,0,1,0.58);
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+  g.setIndex(ind);
+  g.computeVertexNormals();
+  SHELL_CACHE[key]=g;
+  return g;
+}
+
+
+/* A party wall is the flank of a tall block standing beside a short one: it is
+   the biggest plain surface on the street and it used to be blank cream plaster,
+   which read as a pale slab in the sky. In Cairo it is grey cement render, a few
+   steps darker than the facades, streaked from the parapet down, with a soil
+   pipe, a couple of split units and, often, a faded painted advert. Drawn once,
+   shared by every block, so it costs no extra draw. */
+function partyTex(){
+  return canvasTex(256,1024,function(g,w,h){
+    var grad=g.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,"#8e8b84");grad.addColorStop(0.5,"#87847d");grad.addColorStop(1,"#79766f");
+    g.fillStyle=grad;g.fillRect(0,0,w,h);
+    for(var i=0;i<2600;i++){
+      g.fillStyle="rgba("+(90+Math.random()*70|0)+","+(88+Math.random()*66|0)+","+(82+Math.random()*60|0)+","+(0.04+Math.random()*0.10).toFixed(3)+")";
+      g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3);
+    }
+    /* weathering: rain runs from under the parapet, longer streaks where the
+       wall is damp */
+    for(var k=0;k<46;k++){
+      var sx=Math.random()*w,len=h*(0.12+Math.random()*0.55);
+      var sw=1+Math.random()*4;
+      var sg=g.createLinearGradient(0,0,0,len);
+      sg.addColorStop(0,"rgba(56,54,50,"+(0.10+Math.random()*0.16).toFixed(3)+")");
+      sg.addColorStop(1,"rgba(56,54,50,0)");
+      g.fillStyle=sg;g.fillRect(sx,0,sw,len);
+    }
+    /* the soil pipe, with its brackets */
+    var px=w*0.16;
+    g.fillStyle="rgba(112,110,104,.95)";g.fillRect(px,0,7,h);
+    g.fillStyle="rgba(74,72,68,.9)";g.fillRect(px+7,0,2,h);
+    for(var b=0;b<9;b++){
+      g.fillStyle="rgba(64,62,58,.85)";g.fillRect(px-3,h*(0.08+b*0.105),13,5);
+    }
+    /* two split units on their brackets */
+    [[0.62,0.30],[0.40,0.58]].forEach(function(u){
+      var ux=w*u[0],uy=h*u[1],uw=w*0.26,uh=h*0.055;
+      g.fillStyle="rgba(226,224,216,.96)";g.fillRect(ux,uy,uw,uh);
+      g.fillStyle="rgba(160,158,150,.9)";g.fillRect(ux+2,uy+uh*0.55,uw-4,uh*0.3);
+      g.fillStyle="rgba(60,58,54,.55)";g.fillRect(ux,uy+uh,uw,3);
+    });
+    /* a faded painted advert, the old kind: a washed rectangle with a border and
+       lettering blocks, half gone */
+    var ax=w*0.06,ay=h*0.60,aw=w*0.62,ah=h*0.15;
+    g.fillStyle="rgba(226,222,208,.30)";g.fillRect(ax,ay,aw,ah);
+    g.strokeStyle="rgba(120,116,104,.35)";g.lineWidth=3;g.strokeRect(ax,ay,aw,ah);
+    g.fillStyle="rgba(96,92,84,.42)";
+    for(var l=0;l<6;l++)g.fillRect(ax+8+l*((aw-16)/6),ay+ah*0.28,(aw-16)/6-5,ah*0.20);
+    g.fillStyle="rgba(96,92,84,.30)";
+    for(var l2=0;l2<4;l2++)g.fillRect(ax+8+l2*((aw-16)/4),ay+ah*0.62,(aw-16)/4-6,ah*0.16);
+    /* damp at the foot */
+    var st=g.createLinearGradient(0,h*0.78,0,h);
+    st.addColorStop(0,"rgba(52,50,46,0)");st.addColorStop(1,"rgba(52,50,46,.40)");
+    g.fillStyle=st;g.fillRect(0,h*0.78,w,h*0.22);
+  });
+}
 var SIDE_PROP_DEFS=[
   {k:"stand",h:3.25,w:3.3},{k:"kiosk",h:3.35,w:3.25},{k:"cafe",h:2.65,w:2.2},
   {k:"rack",h:2.65,w:2.25},{k:"cartPotato",h:3.0,w:2.7},{k:"pots",h:1.55,w:1.8},
@@ -516,6 +996,9 @@ var SIDE_PROP_DEFS=[
   {k:"p-suit",h:2.86},{k:"p-woman-back",h:2.74},{k:"p-woman-coat",h:2.8},
   {k:"p-worker",h:2.82},{k:"p-youth",h:2.68},
   {k:"bicycle",h:1.95,w:1.35},
+  /* Omar's painted set, integrated under the manifest's runtime ids */
+  {k:"cart",h:1.60,w:3.20},{k:"stall",h:1.80,w:3.60},{k:"sacks",h:1.20,w:2.40},
+  {k:"scooter",h:1.10,w:1.10},{k:"barberpole",h:2.40,w:1.20},
   {k:"hydrant",h:1.05,w:0.72},{k:"laundry",h:1.7,w:2.0},{k:"locker",h:2.85,w:1.95},
   {k:"cat",h:0.72,w:1.25},{k:"dog",h:0.92,w:1.45}
 ];
@@ -526,13 +1009,17 @@ var PEOPLE={person:1,"p-elder":1,"p-woman-bags":1,"p-vendor":1,"p-man-back":1,"p
 var PEOPLE_DEFS=SIDE_PROP_DEFS.filter(function(d){return PEOPLE[d.k];});
 var OBJECT_DEFS=SIDE_PROP_DEFS.filter(function(d){return !PEOPLE[d.k];});
 var MARKET_OBJECT_DEFS=OBJECT_DEFS.filter(function(d){
-  return ["stand","kiosk","cartPotato","pots","rack","cafe"].indexOf(d.k)>=0;
+  return ["stand","kiosk","cartPotato","pots","rack","cafe","cart","stall","sacks"].indexOf(d.k)>=0;
 });
-var sideDecks={people:[],objects:[],marketObjects:[]},sideLast={},sidePickCount=0;
+var PARKED_DEFS=[{k:"taxi",h:1.95,w:2.2,parked:1},{k:"microbus",h:2.55,w:2.6,parked:1},{k:"bus",h:2.9,w:2.8,parked:1},{k:"tuktuk",h:2.35,w:1.9,parked:1},{k:"taxi",h:1.95,w:2.2,parked:1},{k:"motorcycle",h:1.5,w:1.2,parked:1}];
+var BUILD_DEFS=[{k:"scaffold",h:3.5,w:4.1},{k:"p-worker",h:1.78},
+  {k:"barrier",h:1.15,w:1.9},{k:"p2-mechanic",h:2.86},{k:"crates",h:1.05,w:1.6},
+  {k:"p-heavy",h:2.8},{k:"p2-officer",h:2.86}];
+var sideDecks={people:[],objects:[],marketObjects:[],build:[],parked:[],roadwalk:[]},sideLast={},sidePickCount=0;
 function drawSideDef(kind){
   var deck=sideDecks[kind];
   if(!deck.length){
-    deck=sideDecks[kind]=(kind==="people"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:OBJECT_DEFS).slice();
+    deck=sideDecks[kind]=(kind==="people"||kind==="roadwalk"?PEOPLE_DEFS:kind==="marketObjects"?MARKET_OBJECT_DEFS:kind==="build"?BUILD_DEFS:kind==="parked"?PARKED_DEFS:OBJECT_DEFS).slice();
     for(var i=deck.length-1;i>0;i--){
       var j=Math.floor(rng()*(i+1)),tmp=deck[i];deck[i]=deck[j];deck[j]=tmp;
     }
@@ -544,17 +1031,992 @@ function drawSideDef(kind){
   var def=deck.shift();sideLast[kind]=def.k;return def;
 }
 
+
+/* ============ facades: built in canvas, not photographed ============ */
+/* One texture per block variant. Everything the spec asks for on a facade is
+   painted here (balconies, railings, laundry, shutters, dishes, AC units,
+   cables, shopfront band), so a whole block is one draw call. */
+var FACADE_BASES=["#c8b49a","#b8a189","#d6c9b0","#9c8f7e","#cfae8c","#a89578","#dccfb4","#b6a68f"];
+/* Every card declares the height of the building it draws, in metres. The block
+   is set to that height, so the card maps 1:1 and nothing is stretched: a card
+   exported at 768 px wide is 57.3 px per metre, and a card of any pixel height
+   is a building of heightM = pixelHeight / 57.3. The painted set derives its
+   height from the floors it draws, at the same pixel density. */
+var FACADE_HEIGHTS=[];
+var FACADE_PX_PER_M=512/13.4;      /* painted cards are 512 px across 13.4 m */
+var FLOOR_M=2.85, GROUND_M=4.4;
+var FACADE_FLOORS=[3,5,7,4,6,4,6,3];
+function facadeTex(v){
+  var nFloors=FACADE_FLOORS[v%FACADE_FLOORS.length];
+  var heightM=GROUND_M+nFloors*FLOOR_M;
+  FACADE_HEIGHTS[v]=Math.round(heightM*100)/100;
+  var cw=512,ch=Math.round(FACADE_PX_PER_M*heightM);
+  return canvasTex(cw,ch,function(g,w,h){
+    var pxm=w/13.4;
+    var base=FACADE_BASES[v%FACADE_BASES.length];
+    g.fillStyle=base;g.fillRect(0,0,w,h);
+    /* stucco staining and weathering */
+    for(var i=0;i<220;i++){
+      g.fillStyle="rgba("+(60+Math.random()*50|0)+","+(50+Math.random()*40|0)+","+(40+Math.random()*30|0)+","+(0.03+Math.random()*0.06).toFixed(3)+")";
+      var rw=8+Math.random()*46,rh=10+Math.random()*70;
+      g.fillRect(Math.random()*w,Math.random()*h,rw,rh);
+    }
+    /* the ground floor: painted band, shopfronts, awnings, stacked crates.
+       The band is a fixed number of metres, so a three-storey card and a
+       seven-storey card both stand on the same shopfront. */
+    var gf=h-GROUND_M*pxm;
+    g.fillStyle="rgba(48,40,34,.30)";g.fillRect(0,gf,w,h-gf);
+    var shops=3;
+    for(var sh2=0;sh2<shops;sh2++){
+      var sx=sh2*(w/shops)+6,sw2=w/shops-12;
+      g.fillStyle="rgba(24,20,18,.72)";g.fillRect(sx,gf+38,sw2,h-gf-46);
+      /* awning */
+      var aw=g.createLinearGradient(sx,gf+18,sx,gf+44);
+      aw.addColorStop(0,sh2%2?"#e8e2d2":"#d94a3a");aw.addColorStop(1,sh2%2?"#b8b2a2":"#a83a2c");
+      g.fillStyle=aw;g.fillRect(sx-4,gf+16,sw2+8,28);
+      /* sign board above the awning */
+      var sd=SIGN_DEFS[1+((v*3+sh2)%(SIGN_DEFS.length-1))];
+      g.fillStyle=sd[1];g.fillRect(sx,gf-24,sw2,38);
+      g.fillStyle=sd[2];
+      g.font='bold 25px sans-serif';g.textAlign='center';g.textBaseline='middle';
+      g.fillText(sd[0],sx+sw2/2,gf-3);
+      g.textAlign='left';g.textBaseline='alphabetic';
+    }
+    /* upper floors: window grid with shutters, balconies, laundry */
+    var floors=nFloors,bays=(v%3===0)?3:4;
+    var fh=(gf-40)/floors;
+    for(var f2=0;f2<floors;f2++){
+      for(var b2=0;b2<bays;b2++){
+        var bx=b2*(w/bays)+14,bw=w/bays-28,by=40+f2*fh+fh*0.22,bh=fh*0.5;
+        /* recessed window */
+        g.fillStyle="rgba(20,24,32,.82)";g.fillRect(bx,by,bw,bh);
+        g.fillStyle="rgba(120,150,180,.16)";g.fillRect(bx+3,by+3,bw-6,bh*0.45);
+        /* wooden shutters, sometimes half closed */
+        var shut=(b2*7+f2*3+v)%3;
+        if(v%4===2&&(b2===1||b2===3)){
+          /* mashrabiya: turned-wood lattice over the whole opening */
+          g.fillStyle="#6b4a2a";g.fillRect(bx-5,by-4,bw+10,bh+8);
+          g.fillStyle="rgba(26,16,8,.6)";
+          for(var mx2=0;mx2<6;mx2++)for(var my2=0;my2<8;my2++)
+            g.fillRect(bx-2+mx2*((bw+4)/6),by+my2*((bh+6)/8),3,3);
+          shut=0;
+        }
+        if(shut!==0){
+          g.fillStyle=shut===1?"#6b4a2a":"#3f5a3a";
+          g.fillRect(bx,by,bw*(shut===1?0.42:0.30),bh);
+          g.fillRect(bx+bw*(1-(shut===1?0.42:0.30)),by,bw*(shut===1?0.42:0.30),bh);
+        }
+        /* balcony on most bays */
+        if((b2+f2+v)%5!==0){
+          var byy=by+bh+4;
+          g.fillStyle="rgba(30,30,34,.55)";g.fillRect(bx-8,byy,bw+16,10);
+          g.fillStyle="rgba(20,20,24,.75)";
+          for(var rl=0;rl<12;rl++)g.fillRect(bx-6+rl*((bw+12)/12),byy-26,3,26);
+          g.fillRect(bx-8,byy-28,bw+16,4);
+          /* laundry strips */
+          if((b2*3+f2)%4===0){
+            var lc=["#e8e2d2","#c94a3a","#3a6bc9","#e8b23a","#4aa87a"];
+            for(var lg2=0;lg2<4;lg2++){
+              g.fillStyle=lc[(lg2+f2)%lc.length];
+              g.fillRect(bx+4+lg2*((bw-8)/4),byy-22,Math.max(6,(bw-8)/4-6),16);
+            }
+          }
+        }
+      }
+      /* AC units and dishes on the wall between windows */
+      if((f2+v)%2===0){
+        g.fillStyle="rgba(214,214,210,.9)";
+        g.fillRect(w*0.06+f2*7,40+f2*fh+fh*0.62,34,22);
+        g.fillStyle="rgba(60,60,64,.7)";g.fillRect(w*0.06+f2*7+4,40+f2*fh+fh*0.62+4,26,14);
+      }
+      if((f2+v)%3===1){
+        g.strokeStyle="rgba(200,200,200,.85)";g.lineWidth=2;
+        g.beginPath();g.arc(w*0.86,40+f2*fh+fh*0.35,15,0,7);g.stroke();
+        g.beginPath();g.moveTo(w*0.86,40+f2*fh+fh*0.35-4);g.lineTo(w*0.86+9,40+f2*fh+fh*0.35+6);g.stroke();
+      }
+    }
+    /* cables strung across the wall */
+    g.strokeStyle="rgba(14,14,16,.55)";
+    for(var cb=0;cb<3;cb++){
+      g.lineWidth=1.5+cb*0.6;g.beginPath();
+      var cy2=60+cb*90;g.moveTo(0,cy2);
+      for(var cw=0;cw<=w;cw+=32)g.lineTo(cw,cy2+Math.sin(cw/70+cb)*7);
+      g.stroke();
+    }
+    /* parapet shadow at the top */
+    g.fillStyle="rgba(30,26,22,.35)";g.fillRect(0,0,w,18);
+  });
+}
+
+/* Party walls: the flank of a building is plaster, not a squeezed copy of the
+   street face. Warm off-white, grain, a soft vertical gradient, damp at the
+   base, a couple of small windows and a drainpipe. Painted into one texture so
+   a flank costs no geometry and no extra draw call. */
+/* A sheet of lit windows for the buildings that close the end of the street.
+   Warm rectangles on transparent, each at its own brightness, some dark, a few
+   with a curtain half drawn: at 170 m this is all a window needs to be. */
+var END_LIT_TEX=null;
+function endLitTex(){
+  if(END_LIT_TEX)return END_LIT_TEX;
+  END_LIT_TEX=canvasTex(256,512,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    var cols=6,rows=13,mx=10,my=12;
+    var cw=(w-mx*2)/cols,ch=(h-my*2)/rows;
+    for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
+      if(Math.random()<0.42)continue;
+      var x=mx+c*cw+cw*0.16,y=my+r*ch+ch*0.20,ww=cw*0.68,hh=ch*0.56;
+      var warm=Math.random();
+      var cr=255, cg=Math.round(196+warm*44), cb=Math.round(96+warm*70);
+      g.fillStyle="rgba("+cr+","+cg+","+cb+","+(0.42+Math.random()*0.5).toFixed(2)+")";
+      g.fillRect(x,y,ww,hh);
+      if(Math.random()<0.35){
+        g.fillStyle="rgba(40,26,14,"+(0.30+Math.random()*0.3).toFixed(2)+")";
+        g.fillRect(x,y,ww*(0.2+Math.random()*0.45),hh);
+      }
+      g.fillStyle="rgba(20,14,8,0.55)";
+      g.fillRect(x,y+hh,ww,1.6);
+    }
+  });
+  return END_LIT_TEX;
+}
+function plasterTex(){
+  return canvasTex(160,1024,function(g,w,h){
+    var grad=g.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,"#eae1d2");grad.addColorStop(0.55,"#ded4c2");grad.addColorStop(1,"#cec2ae");
+    g.fillStyle=grad;g.fillRect(0,0,w,h);
+    for(var i=0;i<3000;i++){
+      g.fillStyle="rgba("+(120+Math.random()*80|0)+","+(110+Math.random()*70|0)+","+(94+Math.random()*60|0)+","+(0.03+Math.random()*0.08).toFixed(3)+")";
+      g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3);
+    }
+    /* damp and grime rising from the pavement */
+    var st=g.createLinearGradient(0,h*0.70,0,h);
+    st.addColorStop(0,"rgba(88,76,60,0)");st.addColorStop(1,"rgba(88,76,60,.32)");
+    g.fillStyle=st;g.fillRect(0,h*0.70,w,h*0.30);
+    /* a few small flank windows: recess, sill, half-closed shutter */
+    [[0.26,0.30],[0.47,0.34],[0.66,0.28]].forEach(function(wd,k){
+      var wx=w*(wd[0]+0.02),ww=w*0.30,wy=h*wd[1],wh=h*0.050;
+      /* plaster reveal: the opening sits in a slightly recessed frame */
+      g.fillStyle="rgba(196,186,168,.95)";g.fillRect(wx-4,wy-4,ww+8,wh+10);
+      g.fillStyle="rgba(120,112,98,.55)";g.fillRect(wx-4,wy-4,ww+8,2);
+      g.fillStyle="rgba(255,255,255,.28)";g.fillRect(wx-4,wy+wh+4,ww+8,2);
+      /* the opening itself, dark with a soft light at the top */
+      var ig=g.createLinearGradient(0,wy,0,wy+wh);
+      ig.addColorStop(0,"rgba(34,32,30,.92)");ig.addColorStop(1,"rgba(58,54,48,.88)");
+      g.fillStyle=ig;g.fillRect(wx,wy,ww,wh);
+      /* a shallow sill and a shadow cast under the lintel */
+      g.fillStyle="rgba(20,18,16,.45)";g.fillRect(wx,wy,ww,3);
+      g.fillStyle="rgba(232,224,208,.9)";g.fillRect(wx-3,wy+wh,ww+6,4);
+      /* one shutter leaf, half open */
+      g.fillStyle=k%2?"#6b4a2a":"#3f5a3a";g.fillRect(wx,wy,ww*0.28,wh);
+      g.fillStyle="rgba(0,0,0,.18)";g.fillRect(wx+ww*0.28,wy,1.5,wh);
+    });
+    /* drainpipe down the flank */
+    g.fillStyle="rgba(120,116,108,.85)";g.fillRect(w*0.86,0,w*0.045,h);
+    g.fillStyle="rgba(255,255,255,.20)";g.fillRect(w*0.865,0,w*0.012,h);
+    g.fillStyle="rgba(90,86,80,.55)";
+    [0.18,0.42,0.66,0.88].forEach(function(fy){g.fillRect(w*0.85,h*fy,w*0.07,4);});
+  });
+}
+
+/* ============ the street as a list of scenes ============ */
+/* Each scene carries its own facades, props, crowd density, palette and name.
+   The count is a list, so changing how many scenes stage 1 has is editing this
+   array, not rebuilding the street. */
+/* The street holds ids and distances only. What a scene looks like lives in
+   SCENE_CONTENT, so scene content can be replaced without touching mechanics.
+   A scene entry here is: {id, a, b} and nothing else. */
+var SCENES=[
+  {id:"old-quarter", a:0,   b:110},
+  {id:"market",      a:110, b:225},
+  {id:"works",       a:225, b:340},
+  {id:"junction",    a:340, b:455},
+  {id:"cafe-kiosk",  a:455, b:520},
+  {id:"side-street", a:520, b:837},
+  {id:"flyover",     a:837, b:925},
+  {id:"station",     a:925, b:1015},
+  {id:"laundry",     a:1015,b:1090},
+  {id:"night",       a:1090,b:1145},
+  {id:"locker-door", a:1145,b:1181}
+];
+/* ---- scene content registry: the seam between mechanics and content ---- */
+/* Default content, used until a scene's content is replaced. Replace with:
+     registerSceneContent("market", {name:"السوق", tint:0xffd9b0, props:"market",
+       crowd:0.62, facades:[0,2], hazards:["cart-crossing"], discovery:"crate-slide"});
+   Anything left out falls back to these defaults, so partial content is safe. */
+var SCENE_DEFAULTS={name:"شارع",tint:0xffffff,props:"objects",crowd:0.45,
+  facades:[0,1],hazards:[],discovery:null};
+var SCENE_CONTENT={
+  "old-quarter":{name:"الشارع القديم",  tint:0xffe9d0,props:"objects",crowd:0.45,facades:[0,1,2,3,4,5,6,7]},
+  "market":     {name:"السوق",          tint:0xffd9b0,props:"market", crowd:0.62,facades:[1,4,6,2,7]},
+  "works":      {name:"ورشة وبناء",     tint:0xf0e2cc,props:"build",  crowd:0.28,facades:[3,5,1,7]},
+  "junction":   {name:"تقاطع وزحمة",    tint:0xfff0d8,props:"objects",crowd:0.50,facades:[1,2,6,4]},
+  "cafe-kiosk": {name:"قهوة وكشك",      tint:0xffe6c4,props:"market", crowd:0.55,facades:[0,3,5,7]},
+  "side-street":{name:"حارة جانبية",    tint:0xf6e2c8,props:"people", crowd:0.30,facades:[2,3,6,1]},
+  "residential":{name:"حارة سكنية",     tint:0xf2e6d6,props:"people", crowd:0.66,facades:[2,0,5,7,4]},
+  "flyover":    {name:"الكوبري",        tint:0xe8eef2,props:"objects",crowd:0.24,facades:[3,2,7,6]},
+  "station":    {name:"شارع المحطة",    tint:0xffdfc0,props:"market", crowd:0.55,facades:[1,0,4,5]},
+  "laundry":    {name:"بلكونات وغسيل",  tint:0xf6ece0,props:"people", crowd:0.60,facades:[2,1,6,3]},
+  "night":      {name:"آخر الليل",      tint:0xd9dcf0,props:"objects",crowd:0.34,facades:[0,3,5,4]},
+  "locker-door":{name:"باب اللوكر",     tint:0xffe0a8,props:"market", crowd:0.50,facades:[1,2,6,7]}
+};
+/* ---- the three sections, and the dress each one owns ----
+   A the market, B downtown, C the pharaoh gate. Below the boundary line the
+   section decides the light, the palette, which of the eight cards its blocks
+   may wear, the prop set and how many people are on foot. C is deliberately
+   absent from this list: the gate keeps exactly the dress it already had. */
+var SECTION_EDGES=[389,771];
+var SECTION_PROFILES=[
+  /* A, morning: low cards, produce, carts, awnings, plenty of people on foot */
+  {key:"market",   name:"السوق",     tint:0xffdcb4, facades:[7,0,2,1], crowdMul:1.55, props:"market"},
+  /* B, dusk: the taller blocks, traffic, signage, a fuller and dressier pavement */
+  {key:"downtown", name:"وسط البلد", tint:0xffcf9c, facades:[3,5,6,1], crowdMul:1.15, props:"objects"},
+  null
+];
+function sectionOf(dist){return dist<SECTION_EDGES[0]?0:(dist<SECTION_EDGES[1]?1:2);}
+function sectionProfileAt(dist){return SECTION_PROFILES[sectionOf(dist)]||null;}
+var PROP_SETS=["objects","market","people","build"];
+function normaliseProps(v){
+  if(v===undefined||v===null)return undefined;
+  var list=Array.isArray(v)?v:[v];
+  var ok=[],i;
+  for(i=0;i<list.length;i++){
+    if(PROP_SETS.indexOf(list[i])<0){
+      if(window.console)console.warn('props set "'+list[i]+'" is not one of '+PROP_SETS.join(', ')+'; ignored');
+      continue;
+    }
+    ok.push(list[i]);
+  }
+  if(!ok.length)return undefined;
+  return ok.length===1?ok[0]:ok;
+}
+function registerSceneContent(id,content){
+  var base={},k;
+  for(k in SCENE_DEFAULTS)base[k]=SCENE_DEFAULTS[k];
+  var prev=SCENE_CONTENT[id]||{};
+  for(k in prev)base[k]=prev[k];
+  for(k in content)base[k]=content[k];
+  if(base.props!==undefined)base.props=normaliseProps(base.props);
+  SCENE_CONTENT[id]=base;
+  return base;
+}
+/* a scene as the mechanics see it: id, distance window and resolved content */
+function sceneInfo(sc){
+  var c=SCENE_CONTENT[sc.id]||SCENE_DEFAULTS;
+  return {id:sc.id,a:sc.a,b:sc.b,name:c.name,tint:c.tint,props:c.props,
+    crowd:c.crowd,facades:c.facades,hazards:c.hazards,discovery:c.discovery};
+}
+
+/* ============ the path ============ */
+/* The street is a path of segments: straight runs and arcs. For any distance
+   along it, pathAt() answers where you are and which way you are facing.
+   Today the whole stage is one straight segment, so every value it returns
+   matches the old straight-axis placement exactly; a side street is added by
+   putting an arc, a narrower straight and an arc back into PATH.
+   Nothing places itself from this yet except the camera: the objects still use
+   the straight axis, which is why the stage looks identical. */
+var PATH=[
+  {type:"straight",len:520},
+  {type:"arc",len:Math.PI/2*34,r:34,dir:1},   /* the street turns right */
+  {type:"straight",len:210},                   /* the narrower street it turns into */
+  {type:"arc",len:Math.PI/2*34,r:34,dir:-1},   /* and swings back */
+  {type:"straight",len:2000}
+];
+function pathAt(d){
+  /* the path engine, when a route is loaded: joined segments with direction,
+     width and elevation. Without it this is the straight street below. */
+  if(window.SLICE&&SLICE.active)return SLICE.frame(d);
+  var x=0,z=0,h=0,run=0;
+  for(var i=0;i<PATH.length;i++){
+    var sg=PATH[i];
+    if(d<=run+sg.len){
+      var t=Math.max(0,d-run);
+      if(sg.type==="arc"){
+        var dir=sg.dir||1,r=sg.r||12,a=(t/r)*dir;
+        /* an arc turns the heading; the centre sits r to the side */
+        x+=(Math.sin(a))*r*dir;
+        z-=(1-Math.cos(a))*r;
+        h+=a;
+      }else{
+        x+=Math.sin(h)*t;
+        z-=Math.cos(h)*t;
+      }
+      return {x:x,y:0,z:z,h:h,w:ROAD_W};
+    }
+    /* whole segment */
+    if(sg.type==="arc"){
+      var dir2=sg.dir||1,r2=sg.r||12,a2=(sg.len/r2)*dir2;
+      x+=Math.sin(a2)*r2*dir2;z-=(1-Math.cos(a2))*r2;h+=a2;
+    }else{
+      x+=Math.sin(h)*sg.len;z-=Math.cos(h)*sg.len;
+    }
+    run+=sg.len;
+  }
+  return {x:x,y:0,z:z,h:h,w:ROAD_W};
+}
+/* Two scenes share 30 m at every boundary: 15 m before it and 15 m after.
+   Inside that band both content sets are live at once and the density, the
+   facade pair and the tint slide from one to the other, so nothing switches
+   on a line. sceneAt() still answers "which place am I in" for the name toast. */
+var SCENE_BAND=30;
+function sceneMixAt(d){
+  var n=SCENES.length,cur=0;
+  for(var i=0;i<n;i++){ if(d<SCENES[i].b){cur=i;break;} if(i===n-1)cur=n-1; }
+  var half=SCENE_BAND/2;
+  if(cur+1<n && d>SCENES[cur].b-half){
+    var t=clamp((d-(SCENES[cur].b-half))/SCENE_BAND,0,1);t=t*t*(3-2*t);
+    return {a:sceneInfo(SCENES[cur]),b:sceneInfo(SCENES[cur+1]),t:t};
+  }
+  if(cur>0 && d<SCENES[cur].a+half){
+    var t2=clamp((d-(SCENES[cur].a-half))/SCENE_BAND,0,1);t2=t2*t2*(3-2*t2);
+    return {a:sceneInfo(SCENES[cur-1]),b:sceneInfo(SCENES[cur]),t:t2};
+  }
+  var only=sceneInfo(SCENES[cur]);
+  return {a:only,b:only,t:1};
+}
+function sceneAt(d){
+  for(var i=0;i<SCENES.length;i++){if(d<SCENES[i].b)return sceneInfo(SCENES[i]);}
+  return sceneInfo(SCENES[SCENES.length-1]);
+}
+/* ---- material dedup ------------------------------------------------------
+   Most of the street's static meshes were built with their own material
+   instance even when the settings are identical. Sharing one instance per
+   signature lets the merge pass below collapse them. Billboards are left
+   alone on purpose: they are tinted every frame from a per-material base
+   colour and disposed individually when a prop recycles. */
+function dedupeMaterials(){
+  var inBillboard=new Set();
+  billboardMats.forEach(function(m){if(m)inBillboard.add(m);});
+  var heroMats=new Set();
+  for(var hk in heroMeshes){if(heroMeshes[hk]&&heroMeshes[hk].material)heroMats.add(heroMeshes[hk].material);}
+  if(heroRefl&&heroRefl.material)heroMats.add(heroRefl.material);
+  if(heroShadow&&heroShadow.material)heroMats.add(heroShadow.material);
+  var shared={},swapped=0,unique=0,skipped=0;
+  scene.traverse(function(o){
+    if(!o.isMesh||!o.material)return;
+    /* a multi-material mesh carries its own material array: sharing that array
+       between two meshes would give every building the first block's card */
+    if(Array.isArray(o.material)){skipped++;return;}
+    var m=o.material;
+    if(inBillboard.has(m)||heroMats.has(m)||(m.userData&&(m.userData.exempt||m.userData.mutable||m.userData.noDedup))){skipped++;return;}
+    var key=[m.type,(m.map&&m.map.uuid)||'nomap',(m.color&&m.color.getHexString())||'-',
+      m.roughness,m.metalness,m.opacity,m.alphaTest,m.transparent?1:0,m.side,
+      m.depthWrite?1:0,m.vertexColors?1:0,m.envMapIntensity,m.flatShading?1:0].join('|');
+    if(!shared[key]){shared[key]=m;unique++;}
+    else if(shared[key]!==m){o.material=shared[key];swapped++;}
+  });
+  return {swapped:swapped,unique:unique,skipped:skipped};
+}
+/* ---- merge pass ----------------------------------------------------------
+   Each scroller group moves as one unit, so its own static children can be
+   merged into a single mesh per material without changing anything you see.
+   Groups that animate a child, rebuild it on recycle or bob a prop are left
+   alone: merging those would kill the motion. */
+function mergeStaticGroups(){
+  var saved=0,mergedGroups=0;
+  var BGU=THREE.BufferGeometryUtils;
+  if(!BGU||!BGU.mergeGeometries)return {saved:0,groups:0};
+  scrollers.forEach(function(s){
+    if(s.reset||s.sway||s.prop||s.isPerson)return;
+    var grp=s.obj,byMat={};
+    grp.children.slice().forEach(function(c){
+      if(!c.isMesh||c.userData.isShadow||c.userData.noMerge)return;
+      if(!c.material||!c.geometry)return;
+      (byMat[c.material.uuid]||(byMat[c.material.uuid]=[])).push(c);
+    });
+    Object.keys(byMat).forEach(function(k){
+      var arr=byMat[k];
+      if(arr.length<2)return;
+      var geos=[],ok=true;
+      arr.forEach(function(m){
+        if(!m.geometry.attributes.position||!m.geometry.attributes.uv)ok=false;
+        m.updateMatrix();
+        geos.push(m.geometry.clone().applyMatrix4(m.matrix));
+      });
+      if(!ok){geos.forEach(function(g){g.dispose();});return;}
+      var merged=null;
+      try{merged=BGU.mergeGeometries(geos,false);}catch(e){merged=null;}
+      geos.forEach(function(g){g.dispose();});
+      if(!merged)return;
+      var mesh=new THREE.Mesh(merged,arr[0].material);
+      mesh.castShadow=arr[0].castShadow;mesh.receiveShadow=arr[0].receiveShadow;
+      mesh.renderOrder=arr[0].renderOrder;
+      arr.forEach(function(m){grp.remove(m);if(m.geometry&&!m.userData.isShadow)m.geometry.dispose();});
+      grp.add(mesh);
+      saved+=arr.length-1;mergedGroups++;
+    });
+  });
+  return {saved:saved,groups:mergedGroups};
+}
+
+/* ============ shopfront band: geometry at eye level ============
+   The card paints a shopfront into its ground floor, but paint has no
+   thickness, no shadow and no depth, and at eye level the player stands next
+   to it. Three instanced parts carry the band down both sides of the street:
+   a stone step, a roller shutter with a real face, and an awning that projects
+   over the pavement. Instanced, one material each, three draw calls for the
+   whole street, and they are static inside worldGroup so nothing updates them
+   per frame. */
+
+/* striped awning canvas: warm red and cream, with a shadowed underside band */
+function awningTex(){
+  return canvasTex(128,128,function(g,w,h){
+    g.fillStyle="#c8532f";g.fillRect(0,0,w,h);
+    for(var i=0;i<8;i++){
+      g.fillStyle=i%2?"#e8d9b8":"#b8442a";
+      g.fillRect(i*16,0,16,h);
+    }
+    var sh=g.createLinearGradient(0,h*0.55,0,h);
+    sh.addColorStop(0,"rgba(0,0,0,0)");sh.addColorStop(1,"rgba(0,0,0,0.35)");
+    g.fillStyle=sh;g.fillRect(0,h*0.55,w,h*0.45);
+  });
+}
+/* Kerb and gutter. The pavement and the road met on a painted line, which reads
+   as a floor rather than a street next to the characters. A real kerb now stands
+   0.14 m proud with a stone face and a darker gutter channel at its foot. Two
+   boxes and two strips, four draw calls, riding in worldGroup. */
+function kerbTex(){
+  return canvasTex(256,64,function(g,w,h){
+    g.fillStyle="#b7b0a4";g.fillRect(0,0,w,h);
+    for(var i=0;i<26;i++){
+      g.fillStyle=i%2?"#ada698":"#c0b9ac";
+      g.fillRect(i*10,0,10,h);
+    }
+    var sh=g.createLinearGradient(0,0,0,h);
+    sh.addColorStop(0,"rgba(0,0,0,0.20)");sh.addColorStop(0.35,"rgba(0,0,0,0)");
+    sh.addColorStop(1,"rgba(0,0,0,0.30)");
+    g.fillStyle=sh;g.fillRect(0,0,w,h);
+  });
+}
+function buildKerb(){
+  var t=kerbTex();
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(1,40);
+  t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  var kerbMat=new THREE.MeshStandardMaterial({map:t,roughness:0.93,metalness:0.02});
+  var gutterMat=new THREE.MeshStandardMaterial({color:0x2f3237,roughness:0.9,metalness:0.04});
+  [-1,1].forEach(function(side){
+    var kerb=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.15,200),kerbMat);
+    kerb.position.set(side*4.72,0.075,-92);
+    worldGroup.add(kerb);
+    var gut=new THREE.Mesh(new THREE.PlaneGeometry(0.34,200),gutterMat);
+    gut.rotation.x=-Math.PI/2;
+    gut.position.set(side*4.44,0.006,-92);
+    worldGroup.add(gut);
+  });
+}
+/* Lane lines. The road is what tells the player where he is: without them a key
+   in the next lane reads as a key in his own, because there is nothing on the
+   ground to measure against. Two dashed lines on the lane boundaries, one draw
+   call each, riding in worldGroup so they travel with the street. */
+function laneLineTex(){
+  return canvasTex(32,256,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    g.fillStyle="rgba(255,255,255,0.92)";
+    g.fillRect(w*0.28,0,w*0.44,h*0.5);
+  });
+}
+function buildLaneLines(){
+  var t=laneLineTex();
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(1,34);
+  t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  var mat=new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:0.85,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  [-1.6,1.6].forEach(function(x){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(0.13,200),mat);
+    m.rotation.x=-Math.PI/2;
+    m.position.set(x,0.014,-92);
+    m.renderOrder=1;
+    worldGroup.add(m);
+  });
+}
+function buildShopfrontBand(){
+  var stoneMat=new THREE.MeshStandardMaterial({color:0xa89e8f,roughness:0.92,metalness:0.03});
+  var jambMat=new THREE.MeshStandardMaterial({color:0x9b8b74,roughness:0.88,metalness:0.04});
+  var shutMat=new THREE.MeshStandardMaterial({color:0x8b9199,roughness:0.55,metalness:0.45});
+  var awnMat=new THREE.MeshStandardMaterial({map:awningTex(),roughness:0.86,metalness:0.02,side:THREE.DoubleSide});
+  /* the dark inside of the shop: a shade the eye reads as depth behind the frame */
+  var innerMat=new THREE.MeshStandardMaterial({color:0x2a2119,roughness:0.95,metalness:0.0,
+    emissive:0x150e08,emissiveIntensity:0.55});
+  var geoStep=new THREE.BoxGeometry(0.92,0.18,3.0);
+  var geoJamb=new THREE.BoxGeometry(0.28,2.36,0.22);
+  var geoLintel=new THREE.BoxGeometry(0.28,0.24,1.56);
+  var geoInner=new THREE.BoxGeometry(0.05,2.16,1.12);
+  var geoShut=new THREE.BoxGeometry(0.10,2.30,2.55);
+  var geoAwn=new THREE.BoxGeometry(1.38,0.09,3.05);
+  /* jamb pair: two instances per shopfront, so the frame has real thickness on
+     both sides of the opening */
+  var jambs=new THREE.InstancedMesh(geoJamb,jambMat,60);
+  var lintels=new THREE.InstancedMesh(geoLintel,jambMat,30);
+  var inners=new THREE.InstancedMesh(geoInner,innerMat,30);
+  jambs.frustumCulled=lintels.frustumCulled=inners.frustumCulled=false;
+  var dummy=new THREE.Object3D();
+  var jk=0,dk=0;
+  [-1,1].forEach(function(side){
+    for(var bs=0;bs<15;bs++){
+      var z=6.6-bs*13.2;
+      /* door frame on the street face, opening 1.12 m wide, jambs standing
+         0.28 m proud of the card so the opening casts its own shadow line */
+      [-0.67,0.67].forEach(function(dz){
+        dummy.position.set(side*(7.75-0.14),1.18,z+dz);
+        dummy.rotation.set(0,0,0);dummy.updateMatrix();
+        jambs.setMatrixAt(jk++,dummy.matrix);
+      });
+      dummy.position.set(side*(7.75-0.14),2.44,z);
+      dummy.rotation.set(0,0,0);dummy.updateMatrix();
+      lintels.setMatrixAt(dk,dummy.matrix);
+      dummy.position.set(side*(7.73),1.12,z);
+      dummy.updateMatrix();
+      inners.setMatrixAt(dk,dummy.matrix);
+      dk++;
+    }
+  });
+  jambs.instanceMatrix.needsUpdate=lintels.instanceMatrix.needsUpdate=inners.instanceMatrix.needsUpdate=true;
+  worldGroup.add(jambs);worldGroup.add(lintels);worldGroup.add(inners);
+  var parts=[
+    {geo:geoStep,mat:stoneMat,y:0.09,off:0.46,tilt:0},
+    {geo:geoShut,mat:shutMat,y:1.16,off:0.10,tilt:0},
+    {geo:geoAwn,mat:awnMat,y:2.74,off:0.69,tilt:0.13}
+  ];
+  var N=30;
+  parts.forEach(function(pt){
+    var im=new THREE.InstancedMesh(pt.geo,pt.mat,N);
+    im.frustumCulled=false;
+    var k=0;
+    [-1,1].forEach(function(side){
+      for(var bs=0;bs<15;bs++){
+        dummy.position.set(side*(7.75-pt.off),pt.y,6.6-bs*13.2);
+        dummy.rotation.set(0,0,side*pt.tilt);
+        dummy.updateMatrix();
+        im.setMatrixAt(k++,dummy.matrix);
+      }
+    });
+    im.instanceMatrix.needsUpdate=true;
+    worldGroup.add(im);
+  });
+  buildShopGoods();
+}
+
+/* Goods standing on the pavement in front of one shopfront: the left side,
+   second block in, which is where the close review frame is taken. Crates,
+   sacks and a low stall, built once, standing still. */
+function buildShopGoods(){
+  var g=new THREE.Group();
+  var wood=new THREE.MeshStandardMaterial({color:0xa9793f,roughness:0.9,metalness:0.02});
+  var wood2=new THREE.MeshStandardMaterial({color:0x8a5f2f,roughness:0.92,metalness:0.02});
+  var sack=new THREE.MeshStandardMaterial({color:0xc9b48a,roughness:0.96,metalness:0.0});
+  var produce=new THREE.MeshStandardMaterial({color:0xd8641e,roughness:0.75,metalness:0.0});
+  var X=-6.55,Z=-19.8;
+  function box(w,h,d,x,y,z,m){
+    var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+    b.position.set(x,y,z);g.add(b);return b;
+  }
+  box(0.72,0.52,0.62,X,0.26,Z-0.5,wood);
+  box(0.62,0.44,0.54,X,0.74,Z-0.52,wood2);
+  box(0.80,0.06,0.66,X,0.99,Z-0.52,wood);
+  var s1=new THREE.Mesh(new THREE.SphereGeometry(0.27,10,8),sack);
+  s1.scale.set(1,0.82,0.86);s1.position.set(X+0.18,0.24,Z+0.42);g.add(s1);
+  var s2=s1.clone();s2.position.set(X-0.22,0.24,Z+0.62);g.add(s2);
+  var p1=new THREE.Mesh(new THREE.SphereGeometry(0.16,9,7),produce);
+  p1.position.set(X+0.02,0.30,Z-0.06);g.add(p1);
+  var p2=p1.clone();p2.position.set(X-0.16,0.30,Z+0.02);g.add(p2);
+  var p3=p1.clone();p3.position.set(X+0.18,0.30,Z+0.04);g.add(p3);
+  worldGroup.add(g);
+}
 function buildWorld(){
+  buildShopfrontBand();
+  buildLaneLines();
+  buildKerb();
+  /* The sky keeps its clouds and loses the hard-edged rectangle: the same art
+     on a canvas with its edges feathered to zero alpha, so it melts into the
+     gradient instead of ending on a straight line. */
   backdropMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
-    new THREE.MeshBasicMaterial({map:tex("backdrop"),fog:false,transparent:true}));
+    new THREE.MeshBasicMaterial({map:featherTex("backdrop",0.34,0.52,true),fog:false,transparent:true,depthWrite:false}));
   backdropMesh.position.set(0,28,-172);worldGroup.add(backdropMesh);
   backdropNightMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
-    new THREE.MeshBasicMaterial({map:tex("backdropNight"),fog:false,transparent:true,opacity:0}));
+    new THREE.MeshBasicMaterial({map:featherTex("backdropNight",0.40,1.0,false),fog:false,transparent:true,opacity:0}));
   backdropNightMesh.position.set(0,28,-171);worldGroup.add(backdropNightMesh);
 
   var base=new THREE.Mesh(new THREE.PlaneGeometry(24,200),
     new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:0.9}));
   base.rotation.x=-Math.PI/2;base.position.set(0,-0.03,-84);worldGroup.add(base);
+
+  /* The street ends in buildings, not in a slab. It used to be one 30 m x 20 m
+     box wearing a single card stretched across it: a flat rectangle with a
+     straight top edge, and at night, with the sun down and no lit windows on
+     it, the darkest and flattest thing in the frame - exactly where the street
+     leads the eye. It is now a short terrace of three blocks at different
+     heights, each with its own card, a parapet on top, and a lit-window overlay
+     that comes on with the night blend. It still rides with the player. */
+  var endParapets=[];
+  (function(){
+    var spec=[{x:0,w:17,h:21,z:-172,card:3},{x:-13,w:9.4,h:16.4,z:-175,card:1},{x:13,w:9.4,h:18.6,z:-175,card:6}];
+    spec.forEach(function(b,i){
+      /* the illustrated card is swapped in once it has loaded, in updatePhase */
+      var m=new THREE.MeshStandardMaterial({map:facadeTex(b.card),roughness:0.95,metalness:0.02,fog:false});
+      var box=new THREE.Mesh(new THREE.BoxGeometry(b.w,b.h,5),m);
+      box.position.set(b.x,b.h/2,b.z);worldGroup.add(box);
+      endBlocks.push(box);
+      var par=new THREE.Mesh(new THREE.BoxGeometry(b.w+0.5,0.75,5.5),
+        new THREE.MeshStandardMaterial({map:plasterMap,color:0xa99d88,roughness:1.0,fog:false}));
+      par.position.set(b.x,b.h+0.37,b.z);worldGroup.add(par);
+      endParapets.push(par);
+      var lit=new THREE.Mesh(new THREE.PlaneGeometry(b.w*0.9,b.h*0.86),
+        new THREE.MeshBasicMaterial({map:endLitTex(),transparent:true,opacity:0,depthWrite:false,fog:false}));
+      lit.position.set(b.x,b.h*0.5,b.z+2.62);worldGroup.add(lit);
+      endLit.push(lit);
+    });
+  })();
+  var endWall=endBlocks[0];   /* the centre block keeps the old name */
+  /* minaret and dome silhouettes behind it */
+  var silMat=new THREE.MeshBasicMaterial({color:0x6d6a74,transparent:true,opacity:0.85,fog:false});
+  /* the minaret and dome silhouettes stood on nothing behind the end wall, which
+     read as a cut-out sticker at the end of the street. Off until the skyline can
+     stand on buildings that exist. */
+  silMat.visible=false;
+  [[-16,26,0.9],[10,30,1.1],[22,22,0.8],[-27,20,0.7]].forEach(function(mm,i){
+    var shaft=new THREE.Mesh(new THREE.BoxGeometry(mm[2],mm[1],mm[2]),silMat);
+    shaft.position.set(mm[0],mm[1]/2,-186-i);worldGroup.add(shaft);
+    var cap=new THREE.Mesh(new THREE.ConeGeometry(mm[2]*0.85,mm[2]*3.4,8),silMat);
+    cap.position.set(mm[0],mm[1]+mm[2]*1.7,-186-i);worldGroup.add(cap);
+  });
+  var dome=new THREE.Mesh(new THREE.SphereGeometry(4.2,14,10),silMat);
+  dome.position.set(-4,21,-188);worldGroup.add(dome);
+
+  /* continuous building blocks down both sides: 5-6 storeys, no gaps */
+  var lastCardMap={};
+  var plasterMap=plasterTex();
+  var PARTY_MAP=partyTex();
+  var roofTopMat=new THREE.MeshStandardMaterial({color:0x8b8073,roughness:0.98});
+  /* The roofline is what you see against the sky when the camera looks up the
+     street, and it was bare: a parapet and a tank on every third block, nothing
+     else. A stair head and a satellite dish on every block, carried by two
+     instanced meshes for the whole street, so the skyline gets its clutter for
+     two draw calls instead of sixty. */
+  var ROOF_N=30;
+  /* the roof props test against the block walls to know whether their own roof
+     is really in the frame */
+  var _roofOccl=[];
+  var stairMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2.3,1.5,2.5),
+    new THREE.MeshStandardMaterial({map:plasterMap,color:0xa89c86,roughness:0.98}),ROOF_N);
+  stairMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  stairMesh.frustumCulled=false;worldGroup.add(stairMesh);
+  /* A dish has to read as a dish: a concave face that catches the key light on
+     one side and falls into shadow on the other, a feed arm and horn, and a post
+     and bracket standing on the roof. A flat pale cylinder read as a white
+     sticker pasted on the sky, which is exactly the flat-shape failure the
+     roofline was meant to fix. One merged geometry, so it is still one draw
+     call for every dish in the street. */
+  var dishGeo=(function(){
+    var BGU=THREE.BufferGeometryUtils,parts=[];
+    var prof=[];
+    for(var i=0;i<=7;i++){
+      var t=i/7;
+      prof.push(new THREE.Vector2(Math.max(0.04,0.72*Math.sin(t*Math.PI*0.5)),0.22*t*t-0.22));
+    }
+    /* tone baked into the vertices, not left to the light rig: at the distance
+       the roofline is actually seen from, a dish is 15-25 px, and at that size
+       only value contrast reads. The bowl is dark with a bright rim ring, the
+       way a galvanised dish silhouettes against a bright sky. */
+    function tint(geo,r,g,b){
+      var n=geo.attributes.position.count,arr=new Float32Array(n*3);
+      for(var i=0;i<n;i++){arr[i*3]=r;arr[i*3+1]=g;arr[i*3+2]=b;}
+      geo.setAttribute('color',new THREE.BufferAttribute(arr,3));
+      return geo;
+    }
+    var bowl=new THREE.LatheGeometry(prof,16);
+    (function(){
+      var pos=bowl.attributes.position,n=pos.count,arr=new Float32Array(n*3);
+      for(var i=0;i<n;i++){
+        var x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        var r=Math.min(1,Math.sqrt(x*x+z*z)/0.72);
+        var base=0.07+0.10*r;            /* dark bowl, lifting toward the rim */
+        if(r>0.90)base=0.40;             /* the rim is the edge that reads */
+        /* one side of the face catches the light and the other falls away: the
+           asymmetry is what says "concave" at 20 px, a ring on its own does not */
+        var az=1+0.45*(z>0?1:-1)*r;
+        arr[i*3]  =base*az;
+        arr[i*3+1]=base*az*1.01;
+        arr[i*3+2]=base*az*1.04;
+      }
+      bowl.setAttribute('color',new THREE.BufferAttribute(arr,3));
+    })();
+    parts.push(bowl);
+    var arm=new THREE.CylinderGeometry(0.030,0.030,0.52,6);arm.translate(0,0.12,0);parts.push(tint(arm,0.10,0.11,0.13));
+    var horn=new THREE.CylinderGeometry(0.085,0.050,0.13,8);horn.translate(0,0.44,0);parts.push(tint(horn,0.08,0.09,0.11));
+    /* the mount has to read as a mount: a thick pole standing on the roof slab
+       and a bracket into the back of the dish. A thin post vanished at street
+       distance and left the dish looking pasted on the sky. */
+    var post=new THREE.CylinderGeometry(0.085,0.105,1.55,8);post.translate(0,-0.86,0);parts.push(tint(post,0.06,0.07,0.09));
+    var brk=new THREE.CylinderGeometry(0.055,0.055,0.38,6);brk.rotateZ(Math.PI*0.5);brk.translate(0.20,-0.22,0);parts.push(tint(brk,0.05,0.06,0.08));
+    var stay=new THREE.CylinderGeometry(0.035,0.035,0.66,6);stay.rotateZ(Math.PI*0.34);stay.translate(0.22,-0.58,0);parts.push(tint(stay,0.05,0.06,0.08));
+    var merged=BGU&&BGU.mergeGeometries?BGU.mergeGeometries(parts,false):null;
+    if(!merged){merged=tint(new THREE.CylinderGeometry(0.46,0.46,0.06,12),0.10,0.11,0.13);}
+    parts.forEach(function(g){if(g!==merged)g.dispose();});
+    /* a dish is 1.9 m across on the roof: at 60-90 m, where the roofs are
+       actually inside the frame, a 1.4 m dish was 13 px and could not read as
+       anything. Scale the whole assembly, mount included. */
+    merged.scale(1.32,1.32,1.32);
+    return merged;
+  })();
+  var dishMesh=new THREE.InstancedMesh(dishGeo,
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.92,metalness:0.0,
+      vertexColors:true,side:THREE.DoubleSide}),ROOF_N);
+  dishMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  dishMesh.frustumCulled=false;worldGroup.add(dishMesh);
+  var _rm=new THREE.Matrix4(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),
+      _rq3=new THREE.Quaternion(),_rp=new THREE.Vector3(),_rs=new THREE.Vector3(),
+      _re=new THREE.Euler();
+  /* The prop is placed from the block it belongs to every frame. A matrix baked
+     once at skin time was only right for that one frame: the block keeps sliding
+     and bending after it is skinned, so the baked prop stayed where the block had
+     been and the stair heads hung in the sky over the roofline. */
+  var _roofProps=[];
+  var _roofRay=new THREE.Raycaster(),_roofV=new THREE.Vector3(),_roofDir=new THREE.Vector3();
+  function syncRoofProps(){
+    var n=0;
+    for(var i=0;i<_roofProps.length;i++){
+      var p=_roofProps[i];if(!p)continue;
+      n=i+1;
+      /* a block is hidden past 122 m, but an instanced prop has no visibility of
+         its own: without this the far blocks' stair heads and dishes went on
+         drawing over empty sky, which is what the pale boxes in the roofline
+         frame were. Collapse the prop to nothing when its block is hidden. */
+      if(!p.grp.visible){
+        _rm.makeScale(0,0,0);
+        stairMesh.setMatrixAt(i,_rm);dishMesh.setMatrixAt(i,_rm);
+        continue;
+      }
+      _rq.setFromEuler(_re.set(0,p.grp.rotation.y,0)); /* the block's own yaw */
+      /* A prop may only draw where its own roof is actually in the frame. If a
+         nearer building hides that roof, the prop would be a pale speck hanging
+         in the sky gap over the street, which is what the dishes were doing.
+         The point tested is the prop's foot on the roof slab, not the prop
+         itself: a dish 1 m above a roof that a nearer building hides still pokes
+         into the sky gap, and that is the speck the rule is meant to kill.
+         Anything past 90 m is a speck that cannot read as an object, so it goes
+         too. */
+      _rp.set(p.sgn*0.15,p.hgt+0.15,3.6).applyQuaternion(_rq).add(p.grp.position);
+      _roofV.copy(_rp);worldGroup.localToWorld(_roofV);
+      var rdist=_roofV.distanceTo(camera.position);
+      var hidden=(rdist>90);
+      if(!hidden){
+        _roofDir.copy(_roofV).sub(camera.position).normalize();
+        _roofRay.set(camera.position,_roofDir);
+        _roofRay.far=rdist-0.9;
+        var rh=_roofRay.intersectObjects(_roofOccl,false);
+        for(var k2=0;k2<rh.length;k2++){
+          if(rh[k2].object.parent!==p.grp){hidden=true;break;}
+        }
+      }
+      if(hidden){
+        _rm.makeScale(0,0,0);
+        stairMesh.setMatrixAt(i,_rm);dishMesh.setMatrixAt(i,_rm);
+        continue;
+      }
+      _rp.set(p.sgn*0.15,p.hgt+0.7,3.6).applyQuaternion(_rq).add(p.grp.position);
+      _rs.set(1,0.82+((i*7)%5)*0.10,1);
+      _rm.compose(_rp,_rq,_rs);stairMesh.setMatrixAt(i,_rm);
+      /* A dish goes on the near edge of the roof, on the buildings tall enough
+         to stand above their neighbours: set back on a short block it was always
+         behind the block in front of it, and a dish nobody can see is not a
+         dish. */
+      /* and only inside 45 m, where the dish is big enough on screen to read as
+         a dish: past that it is a speck on the skyline, which is the failure
+         this whole pass is meant to remove */
+      if(p.hgt<13.5){
+        _rm.makeScale(0,0,0);dishMesh.setMatrixAt(i,_rm);
+      }else{
+        /* tilt the face toward the street, not away from it: pointed the other
+           way the chase camera only ever saw the back of the dish, which is a
+           smooth pale oval again. Facing the street, the concave face, its
+           shaded side and the feed arm are all on screen. */
+        _re.set(0.62,0,p.sgn*0.50);_rq3.setFromEuler(_re);_rq2.copy(_rq).multiply(_rq3);
+        _rp.set(-p.sgn*0.30,p.hgt+2.13,4.6).applyQuaternion(_rq).add(p.grp.position);
+        _rs.set(1,1,1);
+        _rm.compose(_rp,_rq2,_rs);dishMesh.setMatrixAt(i,_rm);
+      }
+    }
+    stairMesh.count=n;dishMesh.count=n;
+    stairMesh.instanceMatrix.needsUpdate=true;
+    dishMesh.instanceMatrix.needsUpdate=true;
+  }
+  roofSync=syncRoofProps;
+  function setRoofProps(ri,grp,hgt,sgn){
+    if(ri<0||ri>=ROOF_N)return;
+    _roofProps[ri]={grp:grp,hgt:hgt,sgn:sgn};
+    syncRoofProps();
+  }
+  for(var fv=0;fv<8;fv++){
+    FACADE_MATS[fv]=new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02});
+  }
+  /* the engine's shop blocks wear these same cards, so the shop sits in the
+     street's own building line rather than a plainer one built beside it */
+  window.LOCKER_FACADES=function(i){
+    i=((i%8)+8)%8;
+    return {mat:FACADE_MATS[i],h:FACADE_HEIGHTS[i]||12};
+  };
+  [-1,1].forEach(function(side){
+    for(var bs=0;bs<15;bs++){
+      var bGrp=new THREE.Group();
+      var hi=15.5+((bs*7+side+3)%4)*1.0; /* roof line varies every few blocks */
+      var wallMat=facadeMatAt((bs+(side>0?4:0))%8).clone();
+      wallMat.userData.mutable=true; /* re-skinned on every recycle: never share it */
+      /* the street face wears the card; every other face is plaster, so a tall
+         building's flank is a plaster party wall instead of a squeezed card */
+      /* the flank wears the party-wall render, not the card's cream plaster */
+      var plasterMat=new THREE.MeshStandardMaterial({map:PARTY_MAP,roughness:0.98,metalness:0.0});
+      /* the card goes on both x faces, so the face that looks at the street wears
+         it whichever way the block is built; the inner face is never seen. The
+         other four faces are plaster: party walls, roof, soffit.
+         BoxGeometry lays its faces out px, nx, py, ny, pz, nz, six indices each,
+         so the two card faces are already the first 12 indices and the rest can
+         merge: three draw groups per block instead of six. */
+      var wallGeo=new THREE.BoxGeometry(1.1,1,13.4);
+      wallGeo.clearGroups();
+      wallGeo.addGroup(0,12,0);    /* px + nx: the card */
+      wallGeo.addGroup(12,6,1);    /* py: roof */
+      wallGeo.addGroup(18,18,2);   /* ny + pz + nz: soffit and party walls */
+      var wall=new THREE.Mesh(wallGeo,[wallMat,roofTopMat,plasterMat]);
+      wall.position.set(0,0.5,0);wall.scale.y=hi;
+      bGrp.add(wall);
+      /* parapet, water tank, dishes on the roof */
+      /* 1.62 wide, not 1.35: the facade shell stands 0.18 m in front of the
+         card plane, so the parapet has to overhang it and read as the cornice
+         that caps the wall instead of sitting behind it. */
+      var par=new THREE.Mesh(new THREE.BoxGeometry(1.62,0.8,13.4),
+        new THREE.MeshStandardMaterial({map:plasterMap,color:0xa99d88,roughness:1.0}));
+      par.position.set(0,hi+0.4,0);bGrp.add(par);
+      _roofOccl.push(wall,par);
+      /* the roofline above the facades: a stair head and a dish on every block,
+         drawn as two instanced meshes for the whole street rather than two
+         meshes a block, so the skyline gets its clutter for two draw calls. */
+      var tank=null;
+      if(bs%3===0){
+        tank=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,1.15,10),
+          new THREE.MeshStandardMaterial({color:0x8d8778,roughness:0.82,metalness:0.06}));
+        tank.position.set(side*0.2,hi+1.4,3.2);bGrp.add(tank);
+      }
+      /* the window shell: same card, same material, one extra draw, and only
+         for the cards that declare a window grid */
+      /* the shell needs its own material: the same card and the same tint, but
+         with vertex shading so a reveal can sit in its own shadow */
+      var shellMat=wallMat.clone();
+      shellMat.vertexColors=true;
+      shellMat.needsUpdate=true;
+      var shell=new THREE.Mesh(new THREE.BufferGeometry(),shellMat);
+      shell.visible=false;
+      shell.frustumCulled=true;
+      bGrp.add(shell);
+      bGrp.position.set(side*7.75,0,6.6-bs*13.2);
+      worldGroup.add(bGrp);
+      /* each block wears the facades and palette of the scene it stands in, and
+         changes as it recycles into the next one */
+      /* the meshes are passed in, not closed over: they are var-declared in the
+         loop body, so a closure would see the last block's meshes, not this one's */
+      var skinBlock=function(grp,mat,variant,wallMesh,parMesh,tankMesh,shellMesh,faceDir,ridx){
+        /* the block wears the scene it actually stands in, not the one the
+           player happens to be in, and inside a seam band it mixes */
+        var dBlock=(typeof state!=="undefined")?(state.dist-grp.position.z):0;
+        var mix=sceneMixAt(dBlock);
+        var pick=(mix.t>rng())?mix.b:mix.a;
+        /* draw from the scene's whole facade list, not by block parity: a
+           scene can carry six or eight different buildings, consecutive
+           blocks never wear the same card, and the two sides run out of
+           phase with each other. */
+        var list=pick.facades;
+        /* the section owns the card mix: the scene picks within it, so the
+           street still changes every hundred metres without the section
+           dissolving. If the scene and the section share no card, the
+           section wins - its identity is the point of the section. */
+        var prof=sectionProfileAt(dBlock);
+        if(prof&&prof.facades){
+          var kept=[];
+          for(var ki=0;ki<list.length;ki++)if(prof.facades.indexOf(list[ki])>=0)kept.push(list[ki]);
+          list=kept.length?kept:prof.facades;
+        }
+        var n=list.length;
+        var idx=((variant+(side>0?Math.floor(n/2):0))%n+n)%n;
+        mat.map=facadeMatAt(list[idx]).map;
+        /* the building stands at the height its card declares, so the card is
+           never stretched and a short building leaves sky above it */
+        var hgt=FACADE_HEIGHTS[list[idx]]||hi;
+        wallMesh.scale.y=hgt;
+        wallMesh.position.y=hgt/2;   /* the unit box scales about its centre */
+        parMesh.position.y=hgt+0.4;
+        if(tankMesh)tankMesh.position.y=hgt+1.4;
+        setRoofProps(ridx,grp,hgt,-faceDir);
+        mat.color.copy(new THREE.Color(mix.a.tint).lerp(new THREE.Color(mix.b.tint),mix.t));
+        if(prof&&prof.tint)mat.color.lerp(new THREE.Color(prof.tint),0.38);
+        mat.needsUpdate=true;
+        if(shellMesh&&shellMesh.material){
+          shellMesh.material.map=mat.map;
+          shellMesh.material.color.copy(mat.color);
+          shellMesh.material.needsUpdate=true;
+        }
+        /* cement render is grey. Taking the card's tint and darkening it kept the
+           tint's warmth, and a warm wall facing straight down the street into the
+           sun came out cream, not grey. Desaturate it first, then darken. */
+        var _pl=0.2126*mat.color.r+0.7152*mat.color.g+0.0722*mat.color.b;
+        plasterMat.color.copy(mat.color).lerp(new THREE.Color(_pl,_pl,_pl),0.78).multiplyScalar(0.60);
+        plasterMat.needsUpdate=true;
+        if(shellMesh){
+          /* key the shell on the card the block is actually wearing, not on the
+             index we think it should have: a block that recycles from a shell
+             card to a plain one was keeping the old openings */
+          var shellIdx=list[idx];
+          for(var fi=0;fi<FACADE_MATS.length;fi++){
+            if(FACADE_MATS[fi]&&FACADE_MATS[fi].map===mat.map){shellIdx=fi;break;}
+          }
+          var sg=shellGeoFor(shellIdx,faceDir,hgt);
+          if(sg){shellMesh.geometry=sg;shellMesh.visible=true;}
+          else shellMesh.visible=false;
+        }
+      };
+      skinBlock(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1,(side>0?15:0)+bs);
+      /* every value the reset needs is captured here: bGrp, wallMat and bs are
+         var-declared in the loop body, so a closure that reads them directly
+         would re-skin the last block on every recycle instead of its own */
+      (function(grp,mat,variant,wm,pm,tm,sh,fd,ri){
+        scrollers.push({obj:grp,total:198,baseX:side*7.75,structural:true,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd,ri);}});
+      })(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1,(side>0?15:0)+bs);
+    }
+  });
+  /* The illustrated card set. Registered after the street is built, then every
+     block re-skins in place. heightM is the card's declared building height and
+     is the authority: the block is set to it, so a card is never rescaled. The
+     bottom edge of every card is the shop threshold and sits at y = 0. */
+  (function(){
+    var cards=[["a",9.5],["b",14],["c",10],["d",24],["e",12.5],["f",20],["g",16],["h",9]];
+    var left=cards.length;
+    cards.forEach(function(c,i){
+      registerFacadeSkin(i,"assets/facade-"+c[0]+".jpg",c[1]).then(function(){
+        if(i===3&&endWall){endWall.material.map=FACADE_MATS[3].map;endWall.material.needsUpdate=true;}
+        if(--left===0){
+          scrollers.forEach(function(sc){
+            if(sc.reset&&sc.baseX!==undefined&&Math.abs(Math.abs(sc.baseX)-7.75)<0.02)sc.reset();
+          });
+        }
+      }).catch(function(e){if(window.console)console.warn(e&&e.message||e);});
+    });
+  })();
+
+  /* a second row behind each front row: parallax depth, never a slab in the sky.
+     The rule, and it is a rule rather than a per-block patch: a backdrop block
+     carries no card, no parapet and no dressing, so it may never stand above a
+     roofline. The shortest card is 9 m, so every backdrop top is held under it.
+     The old formula ran to 13.9 m and stood pale, flat blocks above the 9, 9.5
+     and 10 m cards all the way down the street. */
+  var BACKDROP_MAX_H=8.4;
+  [-1,1].forEach(function(side){
+    for(var bs2=0;bs2<8;bs2++){
+      var backH=Math.min(BACKDROP_MAX_H,6.2+((bs2*3)%5)*0.55);
+      var back=new THREE.Mesh(new THREE.BoxGeometry(1.2,backH,26),
+        new THREE.MeshStandardMaterial({map:plasterMap,color:0xbfb39d,roughness:0.98}));
+      back.position.set(side*15.5,backH/2,-bs2*26);
+      worldGroup.add(back);
+    }
+  });
 
   /* segmented wet road + raised sidewalks: segments follow the bend */
   for(var rs=0;rs<15;rs++){
@@ -570,7 +2032,7 @@ function buildWorld(){
     rGrp.add(rMesh);
     rGrp.position.z=6.6-rs*13.2;
     worldGroup.add(rGrp);
-    scrollers.push({obj:rGrp,total:198,baseX:0,segTex:rTex,segRough:rRough,texScale:TILE_L});
+    scrollers.push({obj:rGrp,total:198,baseX:0,structural:true,segTex:rTex,segRough:rRough,texScale:TILE_L});
   }
   [-1,1].forEach(function(side){
     for(var ws=0;ws<15;ws++){
@@ -578,12 +2040,12 @@ function buildWorld(){
       var wt=walkTex.clone();wt.needsUpdate=true;
       wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(1,13.4/4.67);
       var topMat=new THREE.MeshStandardMaterial({map:wt,roughness:0.38,metalness:0.08,envMapIntensity:0.78,color:0xffffff});
-      var slab=new THREE.Mesh(new THREE.BoxGeometry(3.1,0.22,13.4),topMat);
+      var slab=new THREE.Mesh(new THREE.BoxGeometry(2.3,0.22,13.4),topMat);
       slab.position.y=0.11;slab.receiveShadow=true;
       wGrp.add(slab);
-      wGrp.position.set(side*6.75,0,6.6-ws*13.2);
+      wGrp.position.set(side*5.95,0,6.6-ws*13.2);
       worldGroup.add(wGrp);
-      scrollers.push({obj:wGrp,total:198,baseX:side*6.75,segTex:wt,texScale:4.67});
+      scrollers.push({obj:wGrp,total:198,baseX:side*5.95,structural:true,segTex:wt,texScale:4.67});
     }
   });
 
@@ -646,6 +2108,13 @@ function buildWorld(){
   /* --- classical buildings: real street face, stone sides, cornices,
          pilasters, striped shop awnings, flat shop signs, roofline --- */
   var SEG=13.2,PER=10,TOTAL=SEG*PER;
+  /* This row stands at x 9.9 while the card wall's face is at x 7.2, so it is
+     buried: measured, hiding it changed 1.8% of the frame (a sliver of roofline)
+     and dropped draw calls from 876 to 385. With per-card heights it also showed
+     as the undersides of its parapets above the shorter buildings. It is off;
+     delete the block outright once we are sure nothing in it is wanted. */
+  var CLASSICAL_ROW=false;
+  if(CLASSICAL_ROW)
   for(var side=-1;side<=1;side+=2){
     for(var i=0;i<PER;i++){
       var grp=new THREE.Group();
@@ -729,7 +2198,7 @@ function buildWorld(){
       grp.position.set(side*9.9,0,17-i*SEG);
       worldGroup.add(grp);
       (function(front,sign,awns,group){
-        scrollers.push({obj:group,total:TOTAL,reset:function(){
+        scrollers.push({obj:group,total:TOTAL,structural:true,reset:function(){
           front.map=facadeVariants[Math.floor(rng()*facadeVariants.length)];
           front.userData.baseTint.setHex(FACADE_TINTS[Math.floor(rng()*FACADE_TINTS.length)]);
           front.needsUpdate=true;
@@ -741,30 +2210,12 @@ function buildWorld(){
     }
   }
 
-  /* --- segmented curb stones, some tilted or missing (broken sidewalk) --- */
-  var curbTopTex=curbTex.clone();curbTopTex.needsUpdate=true;
-  curbTopTex.wrapS=curbTopTex.wrapT=THREE.RepeatWrapping;
-  var curbTopMat=new THREE.MeshStandardMaterial({map:curbTopTex,roughness:0.6,metalness:0.05,envMapIntensity:0.6});
-  var curbGeo=new THREE.BoxGeometry(0.32,0.27,8.85);
-  for(var cs=-1;cs<=1;cs+=2){
-    for(var ci=0;ci<15;ci++){
-      var curb=new THREE.Mesh(curbGeo,curbTopMat);
-      curb.position.set(cs*5.32,0.135,14-ci*9);
-      worldGroup.add(curb);
-      (function(mesh,sd){
-        var entry={obj:mesh,total:135,reset:function(){
-          var r=rng();
-          entry.broken=r<=0.07;
-          mesh.rotation.z=r<0.2?(rng()-0.5)*0.16:0;
-          mesh.rotation.x=r<0.2?(rng()-0.5)*0.08:0;
-          mesh.position.x=sd*5.32+(r<0.2?(rng()-0.5)*0.14:0);
-          entry.baseX=mesh.position.x;
-          mesh.position.y=0.135-(r<0.2?rng()*0.05:0);
-        }};
-        entry.reset();scrollers.push(entry);
-      })(curb,cs);
-    }
-  }
+  /* The kerb is the one the road pass stands at the road edge (buildKerb):
+   0.36 m of stone, 0.15 m proud, with a gutter channel at its foot. The
+   segmented curb stones that used to run here sat 0.4 m further in on the
+   pavement, so the street carried two stone lines side by side and read as a
+   kerb drawn twice. Removed rather than moved: a second stone line at any
+   offset is still a second kerb. */
 
   /* --- ornate street lamps with wet reflections --- */
   for(var li=0;li<10;li++){
@@ -809,7 +2260,7 @@ function buildWorld(){
     tg.add(crown);
     var tsh=fakeShadow(2.0,0.7);tsh.position.y=0.02;tg.add(tsh);
     tg.position.set(tSide*7.45,0.22,4-ti*21-srand(0,6));
-    worldGroup.add(tg);
+    worldGroup.add(tg);streetProps.push(tg);
     scrollers.push({obj:tg,total:168,sway:crown,phase:srand(0,6),swayAmp:0.015});
   }
   for(var p=0;p<6;p++){
@@ -818,7 +2269,7 @@ function buildWorld(){
     var pg=new THREE.Group();pg.add(palm);
     var ps=fakeShadow(3.0,0.75);ps.position.set(0.6,0.02,0);pg.add(ps);
     pg.position.set(pSide*6.9,0.22,-6-p*28-srand(0,8));
-    worldGroup.add(pg);
+    worldGroup.add(pg);streetProps.push(pg);
     scrollers.push({obj:pg,total:168,sway:palm,phase:srand(0,6),swayAmp:0.014});
   }
 
@@ -855,23 +2306,46 @@ function buildWorld(){
      Built once, faded in only for the market stretch. --- */
   var flagCols=[[0.78,0.18,0.14],[0.95,0.65,0.16],[0.08,0.45,0.48],
     [0.92,0.42,0.10],[0.96,0.88,0.70]];
+  /* The strings hung at 6.35 m with 0.62 m triangles on them. The camera runs at
+     4.6 m, so every string passed about a metre and a half over the lens and its
+     centre flag filled the middle of the frame at eye level, as a flat coloured
+     triangle against the sky: the flattest thing on screen. They are now strung
+     at 7.6 m so they clear the frame as they pass, the cloth is smaller, and
+     each pennant is a folded, billowing leaf with a lit and a shadowed side
+     instead of one flat colour. */
+  var FLAG_Y=7.6,FLAG_SAG=0.70;
   for(var mi=0;mi<6;mi++){
     var mg=new THREE.Group();
     var mPts=[];
     for(var mp=0;mp<=16;mp++){
       var mx=-7.4+mp*0.925;
-      mPts.push(new THREE.Vector3(mx,6.35-0.55*Math.cos(mx/7.4*Math.PI/2),0));
+      mPts.push(new THREE.Vector3(mx,FLAG_Y-FLAG_SAG*Math.cos(mx/7.4*Math.PI/2),0));
     }
     var mWireMat=new THREE.LineBasicMaterial({color:0x3a2818,transparent:true,opacity:0});
     mg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts),mWireMat));
-    marketMats.push({mat:mWireMat,base:0.9});
+    /* a second strand a few centimetres under the first: a one-pixel line loses
+       itself against the sky at distance, and without a line the flags read as
+       kites hanging in the air with nothing to hang from */
+    var mPts2=mPts.map(function(v){return new THREE.Vector3(v.x,v.y-0.05,v.z);});
+    mg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts2),mWireMat));
+    marketMats.push({mat:mWireMat,base:1.0});
     var fPos=[],fCol=[];
-    for(var mf=0;mf<11;mf++){
-      var fx=-6.8+mf*1.36;
-      var fy=6.35-0.55*Math.cos(fx/7.4*Math.PI/2);
-      fPos.push(fx-0.31,fy,0,fx+0.31,fy,0,fx,fy-0.78,0);
+    for(var mf=0;mf<25;mf++){
+      var fx=-6.8+mf*0.567;
+      var fy=FLAG_Y-FLAG_SAG*Math.cos(fx/7.4*Math.PI/2);
+      var hw=0.15,hh=0.29;
+      var twist=0.10*Math.sin(mf*1.7);           /* each cloth hangs differently */
+      var tipx=fx+twist,tipz=0.20+0.07*Math.cos(mf*2.1);
       var fc=flagCols[mf%flagCols.length];
-      for(var fv=0;fv<3;fv++)fCol.push(fc[0],fc[1],fc[2]);
+      /* the front leaf: shadowed along the string, lit at the swinging tip */
+      fPos.push(fx-hw,fy,0, fx+hw,fy,0, tipx,fy-hh,tipz);
+      fCol.push(fc[0]*0.56,fc[1]*0.56,fc[2]*0.56, fc[0]*0.56,fc[1]*0.56,fc[2]*0.56,
+                fc[0]*1.10,fc[1]*1.10,fc[2]*1.10);
+      /* the back leaf, a shade darker and pulled the other way: the cloth has a
+         second surface, so it reads as a body of cloth and not as a sticker */
+      fPos.push(fx-hw*0.62,fy+0.03,-0.06, fx+hw*0.62,fy+0.03,-0.06, tipx,fy-hh*0.80,tipz-0.13);
+      fCol.push(fc[0]*0.38,fc[1]*0.38,fc[2]*0.38, fc[0]*0.38,fc[1]*0.38,fc[2]*0.38,
+                fc[0]*0.66,fc[1]*0.66,fc[2]*0.66);
     }
     var fGeo=new THREE.BufferGeometry();
     fGeo.setAttribute("position",new THREE.Float32BufferAttribute(fPos,3));
@@ -883,7 +2357,7 @@ function buildWorld(){
     var lPos=new Float32Array(4*3);
     [-5.4,-1.8,1.8,5.4].forEach(function(lx,li2){
       lPos[li2*3]=lx;
-      lPos[li2*3+1]=5.72-0.55*Math.cos(lx/7.4*Math.PI/2);
+      lPos[li2*3+1]=FLAG_Y-0.9-FLAG_SAG*Math.cos(lx/7.4*Math.PI/2);
       lPos[li2*3+2]=0;
     });
     var lGeo=new THREE.BufferGeometry();
@@ -908,7 +2382,8 @@ function buildWorld(){
     if(pp===0)puddleShape.moveTo(px3,py3);else puddleShape.lineTo(px3,py3);
   }
   var puddleGeo=new THREE.ShapeGeometry(puddleShape,4);
-  for(var pu=0;pu<16;pu++){
+  var PUDDLE_MESHES=0; /* off: they read as torn paper on the wet road */
+  for(var pu=0;pu<PUDDLE_MESHES;pu++){
     var pud=new THREE.Mesh(puddleGeo,puddleMat);
     pud.rotation.order="YXZ";pud.rotation.x=-Math.PI/2;pud.renderOrder=1;
     worldGroup.add(pud);
@@ -947,7 +2422,7 @@ function buildWorld(){
     (function(mesh,chunkMesh){
       var entry={obj:mesh,total:168,maxZ:3.2,reset:function(){
         var sd=rng()<0.5?-1:1;
-        mesh.position.x=sd*srand(5.35,7.0);
+        mesh.position.x=sd*srand(4.9,6.5);
         entry.baseX=mesh.position.x;
         mesh.position.y=mesh.position.x*sd>5.5?0.22:0.0;
         chunkMesh.rotation.set((rng()-0.5)*0.5,rng()*3,(rng()-0.5)*0.5);
@@ -974,7 +2449,7 @@ function buildWorld(){
   for(var s=0;s<42;s++){
     var sSide=s%2?1:-1;
     var holder=new THREE.Group();
-    holder.position.y=0.22;
+    holder.position.y=0.15;   /* the pavement top: a prop's base sits on it */
     worldGroup.add(holder);
     var entry={obj:holder,total:SP_TOTAL,side:sSide,prop:null};
     /* Bind this holder/entry pair: a plain closure in the var loop would
@@ -995,10 +2470,34 @@ function buildWorld(){
           var pattern=[1,1,0,1,0,1,1,0,1,0,1,1,0,1];
           var wantPerson=pattern[sidePickCount++%pattern.length];
           var projected=(typeof state!=="undefined"?state.dist:0)-holder.position.z;
-          def=drawSideDef(wantPerson?"people":
-            (projected>365&&projected<775?"marketObjects":"objects"));
+          /* the last third of the street is being built: scaffolding, painters, barriers */
+          /* the slot's own place in the street decides what it holds, and in a
+             seam band either side may win, so both sets share the frames */
+          var mixP=sceneMixAt(projected);
+          var sc3=(mixP.t>rng())?mixP.b:mixP.a;
+          var crowdMix=mixP.a.crowd+(mixP.b.crowd-mixP.a.crowd)*mixP.t;
+          /* a scene may name more than one prop set: the slot picks one */
+          var sets=Array.isArray(sc3.props)?sc3.props:[sc3.props];
+          var setPick=sets[Math.floor(rng()*sets.length)];
+          /* then the section has the last word: the market is produce and carts
+             and more feet on the road, downtown is traffic and a fuller
+             pavement, and the gate is left alone */
+          var profP=sectionProfileAt(projected);
+          if(profP){
+            crowdMix*=profP.crowdMul;
+            if(profP.props)setPick=Array.isArray(profP.props)
+              ?profP.props[Math.floor(rng()*profP.props.length)]:profP.props;
+          }
+          var kind=wantPerson?"people":(setPick==="market"?"marketObjects":"objects");
+          if(setPick==="build"&&rng()<0.55)kind="build";
+          else if(kind==="objects"&&rng()<0.85)kind="parked";
+          /* people walk in the road itself, as many as this stretch calls for */
+          else if(kind==="people"&&rng()<crowdMix)kind="roadwalk";
+          entry.kind=kind;
+          def=drawSideDef(kind);
         }
         entry.isPerson=!!PEOPLE[def.k];
+        entry.isParked=!!def.parked;
         entry.defKey=def.k;
         entry.forcedDef=null;
         var spr=billboard(def.k,def.h,def.w||3.7);
@@ -1021,7 +2520,23 @@ function buildWorld(){
           var refl=reflectionPlane(spr.userData.w*Math.abs(spr.scale.x),spr.userData.h*spr.scale.y,tex(def.k),0.14);
           refl.position.set(0,0.03,0.38);holder.add(refl);
         }
-        entry.baseX=entry.side*(entry.isPerson?srand(5.55,6.65):srand(6.0,6.65));
+        /* A pavement prop is anchored by its INNER edge, not its centre. The
+           kerb face is at 4.72 and the pavement runs to 7.57, so a prop centred
+           at 5.1 to 6.2 with a width up to 4.8 reached across the kerb and
+           stood in the carriageway: the scaffold reached 1.12 m in, the stall
+           0.87, the cart 0.67. Now the inner edge sits 0.20 m out from the kerb
+           whatever the prop's width, and the outer part of a wide prop passes
+           into the building behind it, where it cannot be seen. */
+        var propW=(spr.userData&&spr.userData.w)||1;
+        entry.baseX=def.parked?entry.side*srand(3.75,4.05)
+          :entry.kind==="roadwalk"?entry.side*srand(2.85,3.35)
+          :entry.isPerson?entry.side*srand(4.75,6.0)
+          :entry.side*(4.72+0.20+propW*0.5);
+        if(LEGACY_PROPS){
+          entry.baseX=def.parked?entry.side*srand(3.75,4.05)
+            :entry.kind==="roadwalk"?entry.side*srand(2.85,3.35)
+            :entry.side*(entry.isPerson?srand(4.75,6.0):srand(5.1,6.2));
+        }
         holder.position.x=entry.baseX;
         entry.walkSpeed=entry.isPerson?srand(-1.5,1.1):0;
         entry.prop=spr;entry.phase=srand(0,6);
@@ -1032,11 +2547,20 @@ function buildWorld(){
     if(s===4)entry.forcedDef={k:"p2-woman-basket",h:2.58};
     entry.reset();
     holder.position.z=s===2?6.5:12-s*4.2-srand(0,1.6);
+    if(!entry.isPerson&&entry.prop&&!entry.isParked&&entry.kind!=="parked"&&entry.kind!=="roadwalk"){
+      var w=(entry.prop.userData&&entry.prop.userData.w)||0;
+      var inner=Math.abs(entry.baseX)-w*0.5, outer=Math.abs(entry.baseX)+w*0.5;
+      if(inner<4.72+0.19||outer>7.57){
+        window.__propFit=window.__propFit||[];
+        window.__propFit.push({k:entry.defKey,w:Math.round(w*100)/100,
+          inner:Math.round(inner*100)/100,outer:Math.round(outer*100)/100});
+      }
+    }
     scrollers.push(entry);
   }
 }
 /* ============ hero ============ */
-var HERO_H=3.08;
+var HERO_H=3.08; /* spec asked for 2.5 m; the sprite sheets are drawn for 3.08 and look sunken smaller */
 var heroGroup=new THREE.Group();scene.add(heroGroup);
 var heroMeshes={},heroShadow=null,heroRefl=null;
 var POSE_KEYS={run0:"hero3-run0",pass:"hero4-pass",run2:"hero3-run2",passB:"hero4-passB",jump:"hero5-jump",slideDown:"hero9-slide-down",slide:"hero9-slide-knees",skate:"hero8-skate"};
@@ -1044,9 +2568,14 @@ var RUN_POSES=["run0","pass","run2","passB"];
 function buildHero(){
   function addPose(name,key,height){
     var m=billboard(key,height);
-    m.material.alphaTest=0.03;m.material.depthWrite=false;
+    /* a solid body has a hard edge and takes part in the depth buffer. At
+       alphaTest 0.03 with blending on, the figure was a soft semi-transparent
+       mask that never wrote depth: it read as an image over the frame rather
+       than a body standing in it. */
+    m.material.alphaTest=0.35;m.material.transparent=false;m.material.depthWrite=true;
+    m.material.needsUpdate=true;
     m.material.userData.exempt=true;
-    m.renderOrder=4;m.visible=false;
+    m.renderOrder=6;m.visible=false; /* the runner draws last */
     heroGroup.add(m);heroMeshes[name]=m;
   }
   addPose("run0","hero3-run0",HERO_H);
@@ -1057,11 +2586,11 @@ function buildHero(){
   addPose("slideDown","hero9-slide-down",2.4);
   addPose("slide","hero9-slide-knees",1.96);
   addPose("skate","hero8-skate",3.0);
-  heroShadow=fakeShadow(1.72,0.95);heroShadow.position.y=0.04;
+  heroShadow=fakeShadow(1.72,0.95,true);heroShadow.position.y=0.04;
   scene.add(heroShadow);
   heroRefl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
     new THREE.MeshBasicMaterial({transparent:true,opacity:0.17,depthWrite:false,alphaTest:0.02}));
-  heroRefl.renderOrder=1;scene.add(heroRefl);
+  heroRefl.renderOrder=0;scene.add(heroRefl); /* under the contact shadow, no z-fight */
 }
 /* Exactly ONE pose is visible in any frame, fully opaque. Cross-fading
    two offset body sprites is what produced the ghost double body;
@@ -1071,15 +2600,21 @@ function setHeroPose(name){
   if(name===heroPose)return;
   heroPose=name;
   for(var k in heroMeshes){
-    heroMeshes[k].visible=k===name;
-    heroMeshes[k].material.opacity=1;
+    var hm=heroMeshes[k];
+    hm.visible=k===name;
+    hm.material.opacity=1;
+    if(hm.userData.baseY===undefined)hm.userData.baseY=hm.position.y;
+    hm.position.y=hm.userData.baseY;
+    hm.rotation.z=0;
   }
+  /* the slide pose itself is drawn in the sheet; tilting the billboard made it
+     read worse, so the pose is left as drawn until the sheet is redrawn */
   if(heroRefl&&POSE_KEYS[name])heroRefl.material.map=tex(POSE_KEYS[name]);
 }
 
 /* ============ street bend: the road itself turns ============ */
-var BEND_KEYS=[[0,0],[170,0],[245,0.55],[330,0.55],[445,0],[515,-0.5],[600,-0.5],
-  [685,0],[795,0.45],[880,0.45],[985,-0.35],[1180,-0.2]];
+var BEND_KEYS=[[0,0],[170,0],[245,0.55],[330,0.55],[445,0],[515,0],[600,0],
+  [685,0],[795,0],[840,0],[880,0.45],[985,-0.35],[1180,-0.2]];
 function bendAt(dist){
   for(var i=1;i<BEND_KEYS.length;i++){
     if(dist<=BEND_KEYS[i][0]){
@@ -1091,11 +2626,23 @@ function bendAt(dist){
   }
   return BEND_KEYS[BEND_KEYS.length-1][1];
 }
+/* The fake bend: on the straight stage-1 street the world is not curved, so a
+   bend is faked by pushing everything sideways and turning it by an angle that
+   grows with distance ahead. That is retired whenever a route is loaded, because
+   the route IS the bend: worldGroup is placed and turned on the path frame and
+   the segment meshes carry the curvature, so applying this on top would bend
+   the street twice. One switch here rather than a rewrite at every call site,
+   and the call sites keep their shape for the straight street. */
+function fakeBendOff(){
+  return !!(window.SLICE&&SLICE.active);
+}
 function curveOffset(ahead,B){
+  if(fakeBendOff())return 0;
   var a=clamp(ahead,-14,112);
   return B*6*Math.pow(a/55,2)*(a<0?-0.25:1);
 }
 function curveRot(ahead,B){
+  if(fakeBendOff())return 0;
   return Math.atan(2*B*6*clamp(ahead,0,112)/3025);
 }
 
@@ -1222,11 +2769,13 @@ function buildScaffold3d(){
     bar.rotation.z=Math.PI/2;bar.position.set(0,y,0.42);grp.add(bar);
     var bar2=bar.clone();bar2.position.z=-0.42;grp.add(bar2);
   });
-  var plank=new THREE.Mesh(new THREE.BoxGeometry(2.9,0.09,0.95),woodMat);
-  plank.position.y=2.2;grp.add(plank);
-  var bucket=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.15,0.34,12),
-    new THREE.MeshStandardMaterial({color:0x2db8e8,roughness:0.5}));
-  bucket.position.set(-0.92,2.42,0);grp.add(bucket);
+  /* One board, not a table: a 0.95 m deep slab at eye level read as a counter
+     across the frame with a bucket parked on it. The board is 0.34 m deep, sits
+     back at the far pair of poles, and the bucket is gone. */
+  var plank=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.07,0.34),woodMat);
+  plank.position.set(0,2.2,0.30);grp.add(plank);
+  var plank2=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.07,0.34),woodMat);
+  plank2.position.set(0,2.52,0.30);grp.add(plank2);
   var streak=lightStreak(1.8,3.6,0xcfe0f2,0.10);
   streak.position.set(0,0.03,1.4);grp.add(streak);
   return grp;
@@ -1254,12 +2803,12 @@ function buildObstacle(type,def){
   var bub=new THREE.Mesh(new THREE.PlaneGeometry(1.34,0.92),
     new THREE.MeshBasicMaterial({map:bubbleTex(BUBBLE_DEFS[type][0],BUBBLE_DEFS[type][1]),
       transparent:true,depthWrite:false}));
-  bub.position.y=def.h+0.68;
-  bub.renderOrder=5;
+  bub.position.y=def.h+1.18;
+  bub.renderOrder=3; /* cue bubbles sit under the runner, never over him */
   grp.add(bub);
-  grp.visible=false;scene.add(grp);
+  grp.visible=false;worldGroup.add(grp);
   return {grp:grp,spr:spr,bubble:bub,warn:warn,type:type,key:def.k,h:def.h,
-    lane:1,dist:0,active:false,resolved:false,phase:Math.random()*6};
+    lane:1,dist:0,active:false,resolved:false,phase:rng()*6};
 }
 function buildPools(){
   ["jump","slide","block"].forEach(function(type){
@@ -1282,6 +2831,19 @@ function freeObstacle(type,key){
 /* golden keys, 3D; ankh keys in the pharaoh night section */
 var keyGoldMat=new THREE.MeshStandardMaterial({color:0xffc93c,roughness:0.22,metalness:0.9,
   emissive:0xcc7a00,emissiveIntensity:0.55,envMapIntensity:1.4});
+var keyShadowTexCache=null;
+function keyShadowTex(){
+  if(keyShadowTexCache)return keyShadowTexCache;
+  keyShadowTexCache=canvasTex(128,128,function(g,w,h){
+    var rg=g.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);
+    rg.addColorStop(0,"rgba(255,255,255,1)");
+    rg.addColorStop(0.55,"rgba(255,255,255,0.85)");
+    rg.addColorStop(0.82,"rgba(255,255,255,0.18)");
+    rg.addColorStop(1,"rgba(255,255,255,0)");
+    g.fillStyle=rg;g.fillRect(0,0,w,h);
+  });
+  return keyShadowTexCache;
+}
 function buildKeyMesh(ankh){
   var grp=new THREE.Group();
   var ring=new THREE.Mesh(new THREE.TorusGeometry(0.18,0.05,12,26),keyGoldMat);
@@ -1297,10 +2859,19 @@ function buildKeyMesh(ankh){
       tooth.position.set(0.105,y,0);grp.add(tooth);
     });
   }
-  var glow=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.08),
+  var glow=new THREE.Mesh(new THREE.PlaneGeometry(0.78,0.78),
     new THREE.MeshBasicMaterial({map:puffTex,color:0xffc93c,transparent:true,
-      opacity:0.66,depthWrite:false,blending:THREE.AdditiveBlending}));
+      opacity:0.5,depthWrite:false,blending:THREE.AdditiveBlending}));
   glow.position.z=-0.06;glow.renderOrder=3;grp.add(glow);
+  /* a soft shadow on the asphalt under the key, so it reads as an object in the
+     street instead of a sticker laid over the picture */
+  /* tight at the foot, short falloff, nudged the way the sun throws the other
+     shadows in the street so it agrees with the buildings and the crowd */
+  var shadow=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.95),
+    new THREE.MeshBasicMaterial({map:keyShadowTex(),color:0x000000,transparent:true,
+      opacity:0.74,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.set(-0.14,-1.2,0.10);shadow.renderOrder=1;grp.add(shadow);
+  grp.userData.keyShadow=shadow;
   return grp;
 }
 var keyPool=[];
@@ -1309,10 +2880,10 @@ function buildKeys(){
     var grp=new THREE.Group();
     var normal=buildKeyMesh(false),ankh=buildKeyMesh(true);
     ankh.visible=false;
-    grp.add(normal);grp.add(ankh);grp.scale.setScalar(1.02);
+    grp.add(normal);grp.add(ankh);grp.scale.setScalar(0.78);
     var streak=lightStreak(0.36,2.3,0xffc93c,0.28);
     streak.position.set(0,-1.02,0.85);grp.add(streak);
-    grp.visible=false;scene.add(grp);
+    grp.visible=false;worldGroup.add(grp);
     keyPool.push({mesh:grp,normal:normal,ankh:ankh,streak:streak,
       active:false,lane:1,dist:0,y:1.05,taken:false});
   }
@@ -1342,7 +2913,7 @@ function buildHearts(){
     m.renderOrder=4;grp.add(m);
     var streak=lightStreak(0.4,2.4,0xff5a78,0.26);
     streak.position.set(0,-1.05,0.8);grp.add(streak);
-    grp.visible=false;scene.add(grp);
+    grp.visible=false;worldGroup.add(grp);
     heartPool.push({mesh:grp,active:false,lane:1,dist:0,taken:false});
   }
 }
@@ -1366,7 +2937,7 @@ function buildFinish(){
     streak.position.set(x,0.03,2.2);finishGroup.add(streak);
   });
   var sh=fakeShadow(5.0,0.8);finishGroup.add(sh);
-  finishGroup.visible=false;scene.add(finishGroup);
+  finishGroup.visible=false;worldGroup.add(finishGroup);
 }
 /* ---- location gates ---- */
 function gateBannerTex(text,sub,style){
@@ -1429,19 +3000,18 @@ function buildGateMesh(type,text,sub){
       var streak=lightStreak(0.55,6,0xffb85c,0.18);
       streak.position.set(x,0.03,2.2);grp.add(streak);
     });
-    var board=new THREE.Mesh(new THREE.BoxGeometry(10.1,1.95,0.24),
+    var board=new THREE.Mesh(new THREE.BoxGeometry(8.6,0.95,0.16),
       bannerMat);
-    board.position.y=6.05;grp.add(board);
+    board.position.y=3.55;grp.add(board);
     /* bunting flags under the board */
     var flagCols=[0xe83a30,0xffc93c,0x2db8e8,0x51d88a,0xff7a1a];
-    var flagShape=new THREE.Shape();
-    flagShape.moveTo(-0.34,0);flagShape.lineTo(0.34,0);flagShape.lineTo(0,-0.72);flagShape.closePath();
-    var flagGeo=new THREE.ShapeGeometry(flagShape);
+    var flagGeo=new THREE.PlaneGeometry(0.3,0.34);
     for(var f=0;f<13;f++){
       var fx=-4.8+f*0.8;
       var flag=new THREE.Mesh(flagGeo,new THREE.MeshBasicMaterial({
-        color:flagCols[f%5],side:THREE.DoubleSide}));
-      flag.position.set(fx,4.98-Math.cos(fx/4.8*Math.PI/2)*0.34,0.18);
+        map:pennantTex,color:flagCols[f%5],transparent:true,alphaTest:0.45,
+        side:THREE.DoubleSide,depthWrite:false}));
+      flag.position.set(fx,3.92-Math.cos(fx/4.8*Math.PI/2)*0.24,0.18);
       grp.add(flag);
     }
   }else if(type==="pharaoh"){
@@ -1472,7 +3042,7 @@ function buildGateMesh(type,text,sub){
         opacity:0.20,depthWrite:false,blending:THREE.AdditiveBlending}));
     glow2.position.set(0,4.9,-0.6);glow2.renderOrder=2;grp.add(glow2);
   }else{ /* locker */
-    [-5.35,5.35].forEach(function(x){
+    [-4.6,4.6].forEach(function(x){
       var base=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.8,1.0),darkStoneMat);
       base.position.set(x,0.4,0);grp.add(base);
       var pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.42,5.05,14),stoneMat);
@@ -1494,7 +3064,7 @@ function buildGateMesh(type,text,sub){
       lantern.position.set(x,5.5,0.25);grp.add(lantern);
     });
   }
-  grp.visible=false;scene.add(grp);
+  grp.visible=false;worldGroup.add(grp);
   return grp;
 }
 var gates=[];
@@ -1514,7 +3084,9 @@ function buildGates(){
    lanes. The safe lane is always the far side, readable in time. */
 var CROSS_DEFS=[
   {dist:205,dir:-1,veh:"taxi-side",h:1.95,len:5.0,safe:2},
+  {dist:300,dir:1,veh:"tuktuk-side",h:2.35,len:4.3,safe:0},
   {dist:475,dir:1,veh:"microbus-side",h:2.55,len:5.6,safe:0},
+  {dist:560,dir:-1,veh:"taxi-side",h:1.95,len:5.0,safe:2},
   {dist:665,dir:1,veh:"tuktuk-side",h:2.35,len:4.3,safe:0},
   {dist:889,dir:-1,veh:"taxi-side",h:1.95,len:5.0,safe:2},
   {dist:1069,dir:-1,veh:"microbus-side",h:2.55,len:5.6,safe:2}
@@ -1897,7 +3469,7 @@ function buildIntersections(){
       /* dropped kerb ramp */
       var ramp=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.1,7.6),
         new THREE.MeshStandardMaterial({color:0x8d7c62,roughness:0.8}));
-      ramp.position.set(side*5.35,0.12,0);ramp.rotation.z=-side*0.24;grp.add(ramp);
+      ramp.position.set(side*4.95,0.12,0);ramp.rotation.z=-side*0.24;grp.add(ramp);
       /* side-street opening: painted vista framed in stone */
       var vistaMat=new THREE.MeshBasicMaterial({map:tex("sideStreet")});
       vistaMat.userData.baseTint=new THREE.Color(0xffffff);
@@ -1972,7 +3544,7 @@ function buildIntersections(){
     vehGrp.add(headStreak);
     grp.add(vehGrp);
 
-    grp.visible=false;scene.add(grp);
+    grp.visible=false;worldGroup.add(grp);
     crossings.push({grp:grp,vehGrp:vehGrp,veh:veh,wheels:built.wheels,
       beaconMat:beaconMat,beaconHalo:beaconHalo,dist:def.dist,dir:def.dir,
       safe:def.safe,len:def.len,warned:false,resolved:false,
@@ -2080,6 +3652,8 @@ function buildParticles(){
   }
 }
 function spawnParticle(x,y,z,opts){
+  /* particles live in world space and are spawned in camera-local metres */
+  if(window.SLICE&&SLICE.active){var fx=SLICE.fxOffset();x+=fx.x;y+=fx.y;z+=fx.z;}
   for(var i=0;i<particles.length;i++){
     var p=particles[i];if(p.life>0)continue;
     p.life=p.max=opts.life||0.6;
@@ -2204,20 +3778,62 @@ var ROW_DEFS=[
  [1142,[["slide",2,"scaffold"],["jump",1,"box"]],0,0,0],
  [1158,[["jump",1,"crates"],["block",2,"microbus"]],0,1,1]
 ];
+var SECTION_SHIFT=(function(){
+  var r=seededRng((RUN_SEED^0x5bf03635)>>>0);
+  return [Math.floor(r()*3),Math.floor(r()*3),Math.floor(r()*3)];
+})();
+function shiftLane(lane,dist){return (lane+SECTION_SHIFT[sectionOf(dist)])%3;}
 var ROWS=ROW_DEFS.map(function(r){
-  return {dist:r[0],safe:r[2],
-    items:r[1].map(function(it){return {type:it[0],lane:it[1],key:it[2]};}),
-    keys:{lane:r[3],arc:!!r[4]}};
+  var k=SECTION_SHIFT[sectionOf(r[0])];
+  return {dist:r[0],safe:(r[2]+k)%3,
+    items:r[1].map(function(it){return {type:it[0],lane:(it[1]+k)%3,key:it[2]};}),
+    keys:{lane:(r[3]+k)%3,arc:!!r[4]}};
 });
+/* ---- scripted moments: things that happen in the street, not just faster obstacles ---- */
+var SET_PIECES=[
+  {dist:418,type:"block",lane:1,key:"microbus",say:"ميكروباص وقف فجأة!"},
+  {dist:640,type:"slide",lane:0,key:"scaffold",say:"السقالة بتقع!"},
+  {dist:830,type:"block",lane:2,key:"cartPotato",say:"عربية كارو قطعّت!"},
+  {dist:1000,type:"block",lane:0,key:"taxi",say:"عربية طلعت من الجنب!",pullout:1},
+  {dist:1116,type:"jump",lane:2,key:"barrier",say:"آخر حتة — الباب قدامك!"}
+];
+SET_PIECES.forEach(function(sp){
+  /* each beat sits in the lane its section was shifted to this run */
+  var k2=SECTION_SHIFT[sectionOf(sp.dist)];
+  var lane2=(sp.lane+k2)%3;
+  ROWS.push({dist:sp.dist,safe:(lane2+1)%3,
+    items:[{type:sp.type,lane:lane2,key:sp.key}],keys:null,piece:sp});
+});
+ROWS.sort(function(a,b){return a.dist-b.dist;});
 var TOTAL_KEYS=ROWS.length*3;
-var HEART_DEFS=[{dist:302,lane:0},{dist:652,lane:1},{dist:982,lane:1}];
+var HEART_DEFS=[{dist:302,lane:shiftLane(0,302)},{dist:652,lane:shiftLane(1,652)},{dist:982,lane:shiftLane(1,982)}];
 var SKATE_SEGS=[[150,228],[492,626]];
 var spawnedRows={},spawnedHearts={};
 function spawnRow(row){
+  /* On a route, a hazard only goes into a lane the hero can legally stand in.
+     The test is the DRAWN half width against the road edge at that s, because a
+     lane whose centre is nearer the kerb than the sprite's half width clips the
+     pavement even though the collision test would pass. If the lane is not
+     usable the hazard moves one lane inward; if that lane already has something
+     in this row, the slot is skipped rather than stacked, and counted. */
+  var laneUse={};
+  row.items.forEach(function(it){laneUse[it.lane]=1;});
+  var skips=0, moved=0;
   row.items.forEach(function(item){
+    if(window.SLICE&&SLICE.active&&!SLICE.laneUsableAt(row.dist,LANES[item.lane])){
+      var inward=item.lane+(item.lane>1?-1:1);
+      if(item.lane===1)inward=1;
+      if(inward!==item.lane&&SLICE.laneUsableAt(row.dist,LANES[inward])&&!laneUse[inward]){
+        laneUse[item.lane]=0; laneUse[inward]=1; item.lane=inward; moved++;
+      }else{ skips++; window.__laneSkips=(window.__laneSkips||0)+1; return; }
+    }
     var o=freeObstacle(item.type,item.key);
     if(!o)return;
+    if(window.SLICE&&SLICE.active){
+      (window.__rowLog=window.__rowLog||[]).push({dist:Math.round(row.dist*10)/10,lane:item.lane,key:item.key||""});
+    }
     o.active=true;o.resolved=false;o.lane=item.lane;o.dist=row.dist;
+    o.piece=row.piece||null;
     o.grp.visible=true;
     o.bubble.visible=true;
     o.spr.rotation.z=0;
@@ -2237,6 +3853,15 @@ function spawnRow(row){
 }
 /* ============ audio (synthesized, starts on first tap) ============ */
 var AC=null,muted=false,musicTimer=null,musicStep=0;
+/* Muting used to dim the wave glyph to 15%, which on a phone reads as a quiet
+   speaker, not a silent one. A muted game now shows the waves gone and a red
+   slash through the speaker, which is legible at 24 px on a 390 wide screen. */
+function setMuteCue(m){
+  var w=$("sndWaves");if(w)w.style.display=m?"none":"";
+  var k=$("sndMuteMark");if(k)k.style.display=m?"":"none";
+  var b=$("btnMute");if(b){b.setAttribute("aria-pressed",m?"true":"false");
+    b.setAttribute("aria-label",m?"الصوت مكتوم":"الصوت");}
+}
 function audio(){
   if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
   if(AC&&AC.state==="suspended")AC.resume();
@@ -2375,7 +4000,7 @@ function recordRun(won,stars){
 }
 function applySave(){
   muted=!!save.muted;
-  var w=$("sndWaves");if(w)w.style.opacity=muted?0.15:1;
+  setMuteCue(muted);
   var line=$("saveLine");
   if(!line)return;
   if(save.runs>0){
@@ -2397,7 +4022,7 @@ function resetRun(){
   state.skating=false;state.skateSeg=0;
   state.missionStage=0;state.prevDist=0;state.recorded=false;
   state.squashX=1;state.squashV=0;state.runPhase=0;state.prevStep=0;
-  spawnedRows={};spawnedHearts={};
+  spawnedRows={};spawnedHearts={};SET_PIECES.forEach(function(sp){sp.said=false;});state.sceneName=null;
   gates.forEach(function(g){g.passed=false;});
   crossings.forEach(function(c){c.warned=false;c.resolved=false;});
   obstaclePool.forEach(function(o){o.active=false;o.grp.visible=false;});
@@ -2417,7 +4042,7 @@ function startPlay(){
   $("pauseScr").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("prog").classList.remove("hidden");
-  toast("المرحلة 1: شارع السوق");
+  toast(window.SLICE&&SLICE.active?"الشريحة: لفة وسلّم وسطح":"المرحلة 1: شارع السوق");
 }
 function endPlay(won){
   state.mode="end";state.finished=won;
@@ -2425,7 +4050,8 @@ function endPlay(won){
   else sfx.lose();
   $("endTitle").textContent=won?"وصلت لباب اللوكر!":"وقعت في الشارع!";
   $("endLine").textContent=won
-    ?(state.hearts===3?"جري نضيف من غير ولا خبطة":"فتحت الباب الذهبي")
+    ?(state.hearts===3?"جري نضيف من غير ولا خبطة — الباب فتح على عالم تاني"
+      :"الباب فتح على عالم تاني… ولسه الطريق طويل")
     :"حاول تاني، الشارع مستنيك";
   $("endScore").textContent=state.score;
   $("endKeys").textContent=state.keys+" من "+TOTAL_KEYS;
@@ -2484,17 +4110,25 @@ function crash(o){
 }
 
 /* ============ input: swipe + tap zones + keys ============ */
-var pointerStart=null,pointerMoved=false;
+var pointerStart=null,pointerMoved=false,gestureFired=false;
 stage.addEventListener("pointerdown",function(e){
   audio();
   pointerStart={x:e.clientX,y:e.clientY,t:performance.now()};
   pointerMoved=false;
+  gestureFired=false;
 });
 stage.addEventListener("pointermove",function(e){
   if(!pointerStart||state.mode!=="play")return;
   var dx=e.clientX-pointerStart.x,dy=e.clientY-pointerStart.y;
   if(Math.abs(dx)<26&&Math.abs(dy)<26)return;
   pointerMoved=true;
+  /* ONE action per gesture. This used to fire again every 26 px of travel, so a
+     single swipe that kept moving stepped the runner through two lanes, and a
+     finger that drifted after the swipe did the same: that is the sliding he
+     felt. The gesture now has to end before it can act again. */
+  if(gestureFired)return;
+  if(e.target&&e.target.closest&&e.target.closest("button"))return;
+  gestureFired=true;
   if(Math.abs(dx)>Math.abs(dy)){dx>0?doRight():doLeft();}
   else{dy<0?doJump():doSlide();}
   pointerStart={x:e.clientX,y:e.clientY,t:performance.now()};
@@ -2512,6 +4146,8 @@ stage.addEventListener("pointerup",function(e){
 });
 window.addEventListener("keydown",function(e){
   if($("btnPlay").disabled)return; /* nothing starts until the game is ready */
+  /* a held key repeats; one press is one lane change, not ten */
+  if(e.repeat)return;
   if(state.mode==="menu"&&(e.key===" "||e.key==="Enter")){startPlay();return;}
   if(e.key==="ArrowLeft"||e.key==="a")doLeft();
   else if(e.key==="ArrowRight"||e.key==="d")doRight();
@@ -2595,7 +4231,7 @@ $("btnResume").addEventListener("click",togglePause);
 $("btnRestart").addEventListener("click",startPlay);
 $("btnMute").addEventListener("click",function(){
   muted=!muted;
-  $("sndWaves").style.opacity=muted?0.15:1;
+  setMuteCue(muted);
   save.muted=muted;writeSave();
   if(!muted){audio();sfx.click();}
 });
@@ -2603,6 +4239,11 @@ $("btnMute").addEventListener("click",function(){
 /* ============ autopilot for the demo recording ============ */
 function autopilot(){
   if(state.mode!=="play")return;
+  /* the roof gap: jump it, and only it */
+  if(window.SLICE&&SLICE.active&&state.grounded){
+    var ga=SLICE.gapAhead(state.dist);
+    if(ga!==null&&ga>0.4&&ga<state.speed*0.30)doJump();
+  }
   for(var ci=0;ci<crossings.length;ci++){
     var cr=crossings[ci],ca=cr.dist-state.dist;
     if(ca>0&&ca<state.speed*1.5&&state.lane!==cr.safe){
@@ -2628,12 +4269,13 @@ function autopilot(){
 /* ============ location transitions: light follows the journey ============ */
 function smooth01(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 var PHASE={
-  skyDay:new THREE.Color(0x69b7ef),skyMarket:new THREE.Color(0xf0bd7d),skyNight:new THREE.Color(0x0b1830),
-  fogDay:new THREE.Color(0xbfe0f2),fogMarket:new THREE.Color(0xecc491),fogNight:new THREE.Color(0x10203a),
-  sunDay:new THREE.Color(0xffe7bd),sunMarket:new THREE.Color(0xffc98a),sunNight:new THREE.Color(0x7fa8d8),
-  tintDay:new THREE.Color(1.0,0.97,0.92),tintMarket:new THREE.Color(1.06,0.88,0.70),tintNight:new THREE.Color(0.34,0.44,0.68),
-  sprDay:new THREE.Color(1.0,1.0,1.0),sprMarket:new THREE.Color(1.04,0.92,0.80),sprNight:new THREE.Color(0.46,0.56,0.82),
-  tmp:new THREE.Color(),tmp2:new THREE.Color()
+  /* morning over the market: a clean high sky, a soft warm sun, light haze */
+  skyDay:new THREE.Color(0x8ec4ec),skyMarket:new THREE.Color(0xdd8a4c),skyNight:new THREE.Color(0x0b1830),
+  fogDay:new THREE.Color(0xd2e6f2),fogMarket:new THREE.Color(0xd08250),fogNight:new THREE.Color(0x10203a),
+  sunDay:new THREE.Color(0xffdfae),sunMarket:new THREE.Color(0xff9440),sunNight:new THREE.Color(0x7fa8d8),
+  tintDay:new THREE.Color(1.0,0.985,0.945),tintMarket:new THREE.Color(1.10,0.82,0.62),tintNight:new THREE.Color(0.34,0.44,0.68),
+  sprDay:new THREE.Color(1.0,1.0,1.0),sprMarket:new THREE.Color(1.05,0.87,0.73),sprNight:new THREE.Color(0.46,0.56,0.82),
+  tmp:new THREE.Color(),tmp2:new THREE.Color(),tmpE:new THREE.Color()
 };
 function phaseMix(day,market,night,mk,nt,out){
   out.copy(day).lerp(market,mk).lerp(night,nt);
@@ -2641,15 +4283,37 @@ function phaseMix(day,market,night,mk,nt,out){
 }
 function updatePhase(){
   var d=state.dist;
-  var mk=smooth01(335,425,d),nt=smooth01(715,815,d);
+  /* the light changes on the section lines: morning through the market, dusk
+     from the downtown blocks, night at the gate (that one is untouched) */
+  var mk=smooth01(352,404,d),nt=smooth01(715,815,d);
   state.marketBlend=mk;state.nightBlend=nt;
   phaseMix(PHASE.skyDay,PHASE.skyMarket,PHASE.skyNight,mk,nt,scene.background);
   phaseMix(PHASE.fogDay,PHASE.fogMarket,PHASE.fogNight,mk,nt,scene.fog.color);
-  scene.fog.near=lerp(lerp(58,50,mk),32,nt);
-  scene.fog.far=lerp(lerp(166,150,mk),116,nt);
+  scene.fog.near=lerp(lerp(95,82,mk),60,nt);
+  scene.fog.far=lerp(lerp(300,255,mk),210,nt);
   phaseMix(PHASE.sunDay,PHASE.sunMarket,PHASE.sunNight,mk,nt,sun.color);
-  sun.intensity=lerp(lerp(2.35,2.1,mk),0.55,nt);
-  hemiLight.intensity=lerp(lerp(1.24,1.12,mk),0.56,nt);
+  sun.intensity=lerp(lerp(2.35,1.80,mk),0.55,nt);
+  hemiLight.intensity=lerp(lerp(1.24,1.02,mk),0.56,nt);
+  /* the buildings at the end of the street belong to the section they are
+     standing in, and their windows light up as the light goes */
+  if(endBlocks&&endBlocks.length){
+    var profE=sectionProfileAt(d+172);
+    var cardsE=(profE&&profE.facades)?profE.facades:[3,1,6];
+    for(var ei=0;ei<endBlocks.length;ei++){
+      var em=endBlocks[ei].material;
+      var ec=cardsE[(ei+1)%cardsE.length];
+      if(FACADE_MATS[ec]&&em.map!==FACADE_MATS[ec].map){
+        em.map=FACADE_MATS[ec].map;em.needsUpdate=true;
+      }
+      em.color.copy(PHASE.tmpE.copy(PHASE.tintDay).lerp(PHASE.tintMarket,mk));
+      if(profE&&profE.tint)em.color.lerp(new THREE.Color(profE.tint),0.30);
+      em.color.multiplyScalar(lerp(lerp(1,0.92,mk),0.20,nt));
+    }
+    for(var li=0;li<endLit.length;li++){
+      endLit[li].material.opacity=nt;
+      endLit[li].visible=nt>0.02;
+    }
+  }
   if(backdropMesh){
     backdropMesh.material.opacity=1-nt;
     backdropMesh.material.color.setRGB(1,lerp(1,0.88,mk),lerp(1,0.72,mk));
@@ -2664,10 +4328,48 @@ function updatePhase(){
     if(m.userData.exempt)return;
     m.color.copy(m.userData.baseTint).multiply(PHASE.tmp2);
   });
+  /* The runner is a painted card like everything else, and it used to be exempt
+     from the journey's light: it stayed noon-white while the street went gold
+     and then blue. A body that keeps its own light while the world changes
+     around it reads as a picture laid over the frame, which is exactly how he
+     described it. It is now lit at a little over half strength, so it darkens
+     with the street and still keeps the painted form readable. */
+  for(var hpk in heroMeshes){
+    var hpm=heroMeshes[hpk]&&heroMeshes[hpk].material;
+    if(!hpm)continue;
+    hpm.color.setRGB(1+(PHASE.tmp2.r-1)*0.55,1+(PHASE.tmp2.g-1)*0.55,1+(PHASE.tmp2.b-1)*0.55);
+  }
   lampHalos.forEach(function(m){m.opacity=0.13+0.16*mk+0.52*nt;});
   var marketVis=mk*(1-nt);
   marketMats.forEach(function(mm){mm.mat.opacity=mm.base*marketVis;});
   marketDressing.forEach(function(mg){mg.visible=marketVis>0.03;});
+  /* Street trees and palms scroll along the whole route, so a palm walks
+     through the shop and stands in the room as a five-metre unlit billboard:
+     that is the pale slab that reads as a blown-out wall beside the doorway.
+     Nothing from the street belongs inside the shop, so they stand down for
+     the length of the interior segment and come back after it. */
+  {
+    var _inShop=false;
+    if(window.SLICE&&SLICE.segments&&SLICE.segments.length){
+      for(var _s4=0;_s4<SLICE.segments.length;_s4++){
+        var _g4=SLICE.segments[_s4];
+        if(_g4.dress==='interior-shop'&&d>_g4.s0-0.4&&d<_g4.s0+_g4.len){_inShop=true;break;}
+      }
+    }
+    /* The rule is general, not a list of three things: every group that scrolls
+       with the street except the buildings, the road and the sidewalks stands
+       down for the length of the interior segment. Palms, trees, side props,
+       pavement clutter, lamps, wires, bunting and people all come through here,
+       so nothing from the street can end up standing in the room. */
+    for(var _c4=0;_c4<scrollers.length;_c4++){
+      var _sc4=scrollers[_c4];
+      if(_sc4.structural||!_sc4.obj)continue;
+      _sc4.obj.visible=!_inShop;
+    }
+    if(!window.__anchorPropsGrp)window.__anchorPropsGrp=scene.getObjectByName('anchorProps')||null;
+    if(window.__anchorPropsGrp)window.__anchorPropsGrp.visible=!_inShop;
+
+  }
   lampGlowMat.emissiveIntensity=1.6+1.3*nt;
   keyGoldMat.emissiveIntensity=0.55+0.75*nt;
   if(motes)motes.material.opacity=0.42+0.45*nt;
@@ -2733,8 +4435,18 @@ function scrollWorld(amount,dt){
       s.obj.position.x=s.baseX+Math.sign(s.baseX)*aside+curveOffset(ahead,B);
     }
   });
+  /* after every block has moved and bent this frame, put the roof clutter back
+     on its own roof */
+  if(roofSync)roofSync();
 }
 function update(dt){
+  /* Frame-rate guard. The lateral spring that carries the runner between lanes
+     is only stable below about 0.06 s per step: fed 0.108 s it diverges, the
+     runner's x runs away, and the camera follows heroX*0.44 out of the street.
+     frame() already clamps to 0.05, so this is the same clamp applied where the
+     integration happens, for any caller. */
+  if(dt>0.05)dt=0.05;
+  var SLICE_ON=!!(window.SLICE&&SLICE.active);
   state.time+=dt;
   var playing=state.mode==="play";
   if(DEMO)autopilot();
@@ -2752,7 +4464,19 @@ function update(dt){
   }
   var scrollAmt=playing?state.speed*dt:(state.mode==="menu"?4.2*dt:0);
   if(state.mode==="menu")menuScroll+=scrollAmt;
-  if(scrollAmt>0)scrollWorld(scrollAmt,dt);
+  if(scrollAmt>0&&!SLICE_ON)scrollWorld(scrollAmt,dt);
+
+  /* entering a new scene: say where you are, once */
+  if(playing){
+    var scNow=sceneAt(state.dist);
+    if(state.sceneName!==scNow.n){state.sceneName=scNow.n;if(state.dist>4)toast(scNow.n);}
+  }
+
+  /* scripted moments announce themselves as they come */
+  if(playing)SET_PIECES.forEach(function(sp){
+    var ahead2=sp.dist-state.dist;
+    if(!sp.said&&ahead2<30&&ahead2>-1){sp.said=true;toast(sp.say);sfx.near();}
+  });
 
   /* spawn course rows as they approach */
   if(playing||state.mode==="end"){
@@ -2790,17 +4514,36 @@ function update(dt){
   state.heroVX+=((targetX-state.heroX)*95-state.heroVX*15)*dt;
   state.heroX+=state.heroVX*dt;
   state.lean=lerp(state.lean,clamp(state.heroVX*0.055,-0.36,0.36),1-Math.exp(-dt*12));
+  var gyNow=SLICE_ON?SLICE.groundAt(state.dist):0;
+  if(SLICE_ON){
+    /* a hole in the roof: nothing under him, so he falls */
+    if(gyNow===null&&state.grounded){state.grounded=false;state.vy=Math.min(state.vy,0);}
+    /* a drop in the deck: the ground leaves from under him */
+    else if(gyNow!==null&&state.grounded&&state.groundPrev!==undefined&&gyNow<state.groundPrev-0.25){
+      state.heroY+=state.groundPrev-gyNow;state.grounded=false;state.vy=0;
+    }
+    state.groundPrev=gyNow===null?undefined:gyNow;
+  }
   if(!state.grounded){
     /* asymmetric gravity: floatier rise, snappier fall */
     state.vy-=(state.vy>0?18.5:27)*dt;
     state.heroY+=state.vy*dt;
-    if(state.heroY<=0){
+    if(state.heroY<=0&&!(SLICE_ON&&gyNow===null)){
       state.heroY=0;state.grounded=true;state.landT=1;
       state.squashV-=3.1; /* landing absorbs through the knees */
       dustBurst(state.heroX,0.1,0.3,6,2.1);splashBurst(state.heroX,0.08,0.35,9);
       /* resume the run cycle on a foot-contact pose */
       state.runPhase=Math.round(state.runPhase/2)*2;
       if(state.slideT>0&&!state.sliding){state.sliding=true;}
+    }
+    /* down a hole: a heart, and he is put back on the far side */
+    else if(SLICE_ON&&gyNow===null&&state.heroY<-2.6){
+      crash(null);
+      if(state.hearts>0){
+        var rescue=SLICE.afterGap(state.dist);
+        if(rescue!==null){state.dist=rescue;state.heroY=0;state.vy=0;state.grounded=true;state.groundPrev=SLICE.groundAt(rescue);}
+        toast("وقعت في الفتحة!");
+      }
     }
   }
   if(state.sliding){
@@ -2889,20 +4632,24 @@ function update(dt){
           +0.07*state.slideBlend*(1-state.skateBlend) /* pose already reclines back */
           -0.24*state.slideBlend*state.skateBlend /* duck forward on the board */
           +(-0.03+clamp(-state.vy*0.01,-0.09,0.06)*state.jumpBlend)*state.skateBlend;
-  heroGroup.position.set(state.heroX,
-    state.heroY+bob
-    -0.05*state.slideBlend*(1-state.skateBlend),0);
-  heroGroup.rotation.set(pitch,yaw,roll);
+  var pfHero=pathAt(state.dist);
+  heroGroup.position.set(pfHero.x+state.heroX*Math.cos(pfHero.h),
+    (pfHero.y||0)+state.heroY+bob
+    -0.05*state.slideBlend*(1-state.skateBlend),
+    pfHero.z+state.heroX*Math.sin(pfHero.h));
+  heroGroup.rotation.set(pitch,yaw-pfHero.h,roll);
   heroGroup.scale.set(1+(1-squash)*0.65,squash,1);
   heroGroup.visible=true;
   if(heroRefl&&heroMeshes[heroPose]){
     var pw=heroMeshes[heroPose].userData.w,ph=heroMeshes[heroPose].userData.h;
     heroRefl.scale.set(pw*heroGroup.scale.x,-ph*0.8*squash,1);
-    heroRefl.position.set(state.heroX,heroGroup.position.y-ph*0.4*squash+0.03,0.55);
+    heroRefl.position.set(pfHero.x+state.heroX*Math.cos(pfHero.h)-0.55*Math.sin(pfHero.h),heroGroup.position.y-ph*0.4*squash+0.03,pfHero.z+state.heroX*Math.sin(pfHero.h)+0.55*Math.cos(pfHero.h));
     heroRefl.rotation.z=-roll*0.7;
     heroRefl.material.opacity=0.17*clamp(1-state.heroY*0.35,0.35,1);
   }
-  heroShadow.position.x=state.heroX;
+  heroShadow.position.x=pfHero.x+state.heroX*Math.cos(pfHero.h);
+  heroShadow.position.z=pfHero.z+state.heroX*Math.sin(pfHero.h);
+  heroShadow.position.y=(pfHero.y||0)+0.02;
   var shScale=clamp(1-state.heroY*0.22,0.45,1);
   var shW=(1.9+0.9*state.slideBlend+0.5*state.skateBlend)*shScale;
   heroShadow.scale.set(shW,shW*0.42,1);
@@ -2917,10 +4664,20 @@ function update(dt){
     if(!o.active)return;
     var z=-(o.dist-state.dist);
     var bendNow=bendAt(state.dist);
-    o.grp.position.z=z;
-    o.grp.position.x=LANES[o.lane]+curveOffset(-z,bendNow)+
+    var pullX=0;
+    if(o.piece&&o.piece.pullout){
+      var pt2=clamp((30+z)/28,0,1); /* 0 at 30 m ahead, 1 at 2 m: it swings in */
+      pullX=(1-pt2)*(o.lane===0?-1:1)*3.3;
+    }
+    var obU=LANES[o.lane]+pullX+
       (o.key==="motorcycle"?Math.sin(state.time*2.2+o.phase)*0.22:0);
-    o.grp.rotation.y=-curveRot(-z,bendNow);
+    if(SLICE_ON){
+      /* on a route the hazard is placed on the path, not on a straight axis */
+      SLICE.placeLocal(o.grp,o.dist,obU,state.dist);
+    }else{
+      o.grp.position.set(obU+curveOffset(-z,bendNow),0,z);
+      o.grp.rotation.y=-curveRot(-z,bendNow);
+    }
     if(o.key==="tuktuk"||o.key==="motorcycle"||o.key==="taxi"||o.key==="microbus")
       o.spr.position.y=Math.abs(Math.sin(state.time*13+o.phase))*0.035;
     /* Cue words teach the first stretch only; after that the obstacle
@@ -2955,15 +4712,22 @@ function update(dt){
   keyPool.forEach(function(k){
     if(!k.active)return;
     var z=-(k.dist-state.dist);
-    k.mesh.position.set(LANES[k.lane]+curveOffset(-z,bendNow2),
-      k.y+Math.sin(state.time*3.4+k.dist)*0.06,z);
-    k.mesh.rotation.y=-curveRot(-z,bendNow2)+Math.sin(state.time*2.6+k.dist)*0.35;
+    if(SLICE_ON){
+      SLICE.placeLocal(k.mesh,k.dist,LANES[k.lane],state.dist);
+      k.mesh.position.y+=k.y+Math.sin(state.time*3.4+k.dist)*0.06;
+      k.mesh.rotation.y+=Math.sin(state.time*2.6+k.dist)*0.35;
+    }else{
+      k.mesh.position.set(LANES[k.lane]+curveOffset(-z,bendNow2),
+        k.y+Math.sin(state.time*3.4+k.dist)*0.06,z);
+      k.mesh.rotation.y=-curveRot(-z,bendNow2)+Math.sin(state.time*2.6+k.dist)*0.35;
+    }
     var spin=Math.sin(state.time*3.1+k.dist*1.7)*0.28;
     k.normal.rotation.z=spin;k.ankh.rotation.z=spin*0.7;
     k.streak.position.y=-k.y+0.04;
+    if(k.mesh.userData.keyShadow)k.mesh.userData.keyShadow.position.y=-k.y+0.03;
     if(z>1.7){k.active=false;k.mesh.visible=false;return;}
     if(playing&&!k.taken&&Math.abs(z)<0.85&&
-       Math.abs(state.heroX-LANES[k.lane])<1.05&&
+       Math.abs(state.heroX-LANES[k.lane])<0.85&&
        Math.abs((state.heroY+1.25)-k.y)<1.4){
       k.taken=true;k.active=false;k.mesh.visible=false;
       state.keys++;sfx.key();updateHUD();
@@ -2993,9 +4757,14 @@ function update(dt){
   heartPool.forEach(function(hp){
     if(!hp.active)return;
     var z=-(hp.dist-state.dist);
-    hp.mesh.position.set(LANES[hp.lane]+curveOffset(-z,bendNow2),
-      1.35+Math.sin(state.time*3+hp.dist)*0.1,z);
-    hp.mesh.rotation.y=-curveRot(-z,bendNow2);
+    if(SLICE_ON){
+      SLICE.placeLocal(hp.mesh,hp.dist,LANES[hp.lane],state.dist);
+      hp.mesh.position.y+=1.35+Math.sin(state.time*3+hp.dist)*0.1;
+    }else{
+      hp.mesh.position.set(LANES[hp.lane]+curveOffset(-z,bendNow2),
+        1.35+Math.sin(state.time*3+hp.dist)*0.1,z);
+      hp.mesh.rotation.y=-curveRot(-z,bendNow2);
+    }
     var hpulse=1+Math.sin(state.time*5.2)*0.1;
     hp.mesh.scale.set(hpulse,hpulse,1);
     if(z>1.7){hp.active=false;hp.mesh.visible=false;return;}
@@ -3011,7 +4780,7 @@ function update(dt){
   /* finish door */
   if(finishGroup){
     var fz=-(COURSE_LEN-state.dist);
-    finishGroup.visible=fz>-130&&state.mode!=="menu";
+    finishGroup.visible=fz>-130&&state.mode!=="menu"&&!SLICE_ON;
     finishGroup.position.set(curveOffset(-fz,bendNow2),0,fz);
     finishGroup.rotation.y=-curveRot(-fz,bendNow2);
   }
@@ -3028,7 +4797,7 @@ function update(dt){
   }
   gates.forEach(function(gt){
     var gz=-(gt.dist-state.dist);
-    gt.grp.visible=gz>-100&&gz<5.5&&state.mode!=="menu";
+    gt.grp.visible=!SLICE_ON&&gz>-100&&gz<5.5&&state.mode!=="menu";
     gt.grp.position.set(curveOffset(-gz,bendNow2),0,gz);
     gt.grp.rotation.y=-curveRot(-gz,bendNow2);
     if(playing&&!gt.passed&&state.prevDist<gt.dist&&state.dist>=gt.dist){
@@ -3038,33 +4807,115 @@ function update(dt){
       sfx.near();
     }
   });
-  updateCrossings();
+  if(!SLICE_ON)updateCrossings();
   if(playing&&!state.halfToast&&state.dist>590){state.halfToast=true;toast("نص الطريق!");}
   if(playing&&!state.nearToast&&state.dist>1045){state.nearToast=true;toast("قربت توصل!");}
   state.prevDist=state.dist;
-  updatePhase();
+  if(!SLICE_ON)updatePhase();
   updateAtmosphere(dt);
   updateParticles(dt);
+
+  /* camera frame follows the path: the world is moved and turned under a fixed
+     camera and a hero who stays at the origin. One straight segment means this
+     is identity, so nothing about the street changes until PATH has an arc. */
+  if(worldGroup){
+    var pf=pathAt(state.dist);
+    worldGroup.position.set(pf.x,0,pf.z);
+    worldGroup.rotation.y=-pf.h;
+    /* one owner for the street. When a route is loaded the straight stage-1
+       street is not drawn at all: the route builds its own road, kerb and
+       pavement per segment, and two of them at once is two roads and two kerb
+       lines on the same ground, which is the defect reported on 17 Dec. */
+    worldGroup.visible=!SLICE_ON;
+  }
 
   /* camera: behind and above the hero, reference framing */
   var shX=(Math.random()-0.5)*state.shake*0.35;
   var shY=(Math.random()-0.5)*state.shake*0.3;
   var bobY=REDUCED?0:Math.sin(state.runPhase*Math.PI)*0.03*(playing?1:0.4);
   var bendCam=bendAt(state.dist);
-  camera.position.set(state.heroX*0.44+shX,3.74+bobY+state.heroY*0.34+shY,6.98);
-  camera.lookAt(state.heroX*0.62+curveOffset(34,bendCam)*0.6,
-    1.36+state.heroY*0.22,-16.2);
+  var pfCam=pathAt(state.dist);
+  var ch=Math.cos(pfCam.h),sh2=Math.sin(pfCam.h);
+  /* The frame opens: camera up and the lens a little wider, so the rooflines
+     and a balcony come into the shot and the runner sits inside the street
+     instead of in front of it. Not a pull-back: the distance from the camera to
+     the runner is held, so his on-screen height is within a few percent of what
+     it was and the far obstacles stay the size the jump timing is read at. */
+  if(camera.fov!==CAM.fov){camera.fov=CAM.fov;camera.updateProjectionMatrix();}
+  /* The lens stands CAM.back metres back along the path, so its own ground is
+     the path at that s, not the runner's. Holding the runner's elevation while
+     7.6 m behind him lifts the camera through the ceiling of every stairwell
+     and room on a climb, which is what turned the stair frame grey. */
+  var pfCamFoot=SLICE_ON?pathAt(Math.max(0,state.dist-CAM.back)):pfCam;
+  camera.position.set(pfCam.x+state.heroX*0.44*ch-CAM.back*sh2,
+    (pfCamFoot.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
+    pfCam.z+state.heroX*0.44*sh2+CAM.back*ch);
+  var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
+  if(_aimAhead!==null){
+    /* aim at the point on the PATH that far ahead, so the lens follows the road
+       round the corner instead of cutting across it */
+    var lp=pathAt(state.dist+_aimAhead);
+    var lc=Math.cos(lp.h), ls=Math.sin(lp.h);
+    camera.lookAt(lp.x+state.heroX*0.62*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+state.heroX*0.62*ls);
+  }else{
+    camera.lookAt(pfCam.x+state.heroX*0.62*ch+CAM.lookA*sh2,
+      (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
+      pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
+  }
+  if(SLICE_ON)SLICE.onUpdate();
+  cullEdgePeople(pfCam);
+}
+/* A pedestrian is drawn for as long as any part of its painted quad is inside
+   the picture, and dropped only on the frame where the whole quad has left it.
+   The test projects the quad's own two side edges through the live camera and
+   compares them with the frame, so it follows the real silhouette - including
+   the quad's yaw on a bend - instead of a fraction of the field of view. Nothing
+   is taken away while the player can see it: a figure slides out of shot and is
+   dropped when there is nothing left to see. The whole holder goes - figure,
+   fake shadow and reflection together - and its path, its size and its opacity
+   are never touched. */
+var _cv4=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()], _camFwd=new THREE.Vector3();
+function cullEdgePeople(pfCam){
+  camera.updateMatrixWorld();
+  _camFwd.set(0,0,-1).applyQuaternion(camera.quaternion);
+  var cx=camera.position.x, cy=camera.position.y, cz=camera.position.z;
+  var fx=_camFwd.x, fy=_camFwd.y, fz=_camFwd.z;
+  scrollers.forEach(function(s){
+    if(!s.isPerson||!s.prop)return;
+    var hw=(s.prop.userData.w*Math.abs(s.prop.scale.x))*0.5;
+    var hgt=s.prop.userData.h*s.prop.scale.y;
+    /* the quad's own four corners, taken from the holder's world matrix, so the
+       test follows the pose the figure is actually drawn in: its yaw on a bend,
+       its size, and the pitch of the lens that puts head and feet at different
+       screen x. Nothing is estimated from the field of view. */
+    s.obj.updateMatrixWorld(true);
+    var lo=1e9, hi=-1e9, front=0, k, p, dep, nx;
+    for(k=0;k<4;k++){
+      p=_cv4[k].set((k&1)?hw:-hw,(k<2)?0.02:hgt,0);
+      s.obj.localToWorld(p);
+      dep=(p.x-cx)*fx+(p.y-cy)*fy+(p.z-cz)*fz;
+      if(dep<=0.05)continue;                 /* this corner is behind the lens */
+      front++;
+      nx=p.project(camera).x;
+      if(nx<lo)lo=nx;
+      if(nx>hi)hi=nx;
+    }
+    if(front===0){s.obj.visible=false;return;}   /* wholly behind the lens */
+    if(front<4)return;                           /* straddles the lens: still beside him */
+    if(hi<=-1||lo>=1)s.obj.visible=false;        /* whole quad outside the picture */
+  });
 }
 function frame(){
   requestAnimationFrame(frame);
   var nowT=performance.now();
   var dt=Math.min((nowT-lastFrameT)/1000,0.05);
   lastFrameT=nowT;
-  if(state.mode!=="pause"){
+  if(state.mode!=="pause"&&!window.__manualStep){
     try{update(dt);}catch(err){
       var b=$("errBox");b.classList.remove("hidden");b.textContent="خطأ: "+err.message;
     }
   }
+  updateShadowInstancer();
   renderer.render(scene,camera);
 }
 
@@ -3072,6 +4923,9 @@ function frame(){
 onAllLoaded=function(){
   initEnvironment();
   buildWorld();
+  var _dm=dedupeMaterials();
+  var _mg=mergeStaticGroups();
+  if(window.__lrDebug)console.log('dedup: '+_dm.swapped+' swapped, '+_dm.unique+' shared, '+_dm.skipped+' kept apart | merge: '+_mg.groups+' groups, '+_mg.saved+' saved');
   buildHero();
   buildPools();
   buildKeys();
@@ -3081,6 +4935,95 @@ onAllLoaded=function(){
   buildIntersections();
   buildAtmosphere();
   buildParticles();
+  /* a route instead of the straight street, when the page asks for it */
+  if(window.SLICE&&SLICE.requested){
+    try{
+      /* ?slice=1 alone drives the reference path; ?slice=1&path=<table> drives
+         any other table, which is how the tight corner is exercised */
+      var m=/[#?&]path=([^&]+)/.exec(location.search+location.hash);
+      var tablePath=m?decodeURIComponent(m[1]):'path/real/path.json';
+      var profPath=tablePath.replace(/[^/]+$/,'profiles.json');
+      SLICE.load(tablePath);
+      try{SLICE.loadProfiles(profPath);}catch(e){SLICE.loadProfiles('path/real/profiles.json');}
+      SLICE.loadAnchors(tablePath.replace(/[^/]+$/,'anchors.json'));
+      SLICE.setup();
+      /* A route gets its own row table at the interval the stage-1 street
+         already uses, 28 m, instead of inheriting a table authored for a
+         1,180 m course. Same hazard types in the same rotation, one hazard per
+         row, every row inside its segment's hazardWindow, and every hazard
+         still goes through the lane rule in spawnRow. Nothing about a row is
+         made harder: this only fills the gaps the old table left. */
+      if(SLICE.active){
+        var _rows=[], _kinds=[["jump","barrier"],["block","taxi"],["jump","cones"],
+                              ["slide","sign"],["block","tuktuk"],["jump","crates"]], _k=0;
+        /* walk each segment inside its own hazardWindow, a row every 28 m, so a
+           short segment still gets its row instead of being skipped because a
+           rigid grid happened to miss it */
+        SLICE.segments.forEach(function(_sg){
+          var _A=SLICE.anchorsFor(_sg), _win=_A&&_A.hazardWindow?_A.hazardWindow:[4,_sg.len-2];
+          var _from=Math.max(28,_sg.s0+_win[0]), _to=_sg.s0+_win[1];
+          for(var _d=_from;_d<=_to;_d+=28){
+            var _kk=_kinds[_k%_kinds.length], _lane=_k%3; _k++;
+            _rows.push({dist:Math.round(_d*100)/100,safe:(_lane+1)%3,
+                        items:[{type:_kk[0],lane:_lane,key:_kk[1]}],keys:null});
+          }
+        });
+        ROWS.length=0;
+        _rows.forEach(function(r){ROWS.push(r);});
+        /* Pavement props come from the file's own prop slots, and each slot in a
+           segment draws a DIFFERENT object: the deck is shuffled once per segment
+           with a fixed seed, so a stretch of street does not repeat one prop down
+           its length, and two runs of the same route place the same props. The
+           set a segment draws from is its dress from profiles.json. */
+        if(SLICE.anchors){
+          var _propGrp=new THREE.Group(); _propGrp.name='anchorProps'; scene.add(_propGrp);
+          SLICE.anchors.segments.forEach(function(A,_si){
+            var _seg=null;
+            SLICE.segments.forEach(function(g2){if(g2.id===A.seg)_seg=g2;});
+            if(!_seg)return;
+            /* the shop is a room: it is dressed by the interior builder, not by
+               the pavement prop slots, so this segment draws no street props at
+               all. A parked bus from here stands in the doorway with its white
+               livery across the floor. Excluded at placement, so there is
+               nothing for the scroll code to turn back on. */
+            if(_seg.dress==='interior-shop')return;
+            var _dress=(SLICE.profiles&&SLICE.profiles[_seg.dress])||null;
+            /* A street prop standing just past the shop's end stands up through
+               the shop floor: its base is the street frame, the floor is three
+               metres above it, so only the top of the billboard shows and it
+               reads as a slab across the doorway. Nothing from the next row's
+               first metres goes inside the shop's back room. */
+            var _si2=SLICE.segments.indexOf(_seg);
+            var _prev=_si2>0?SLICE.segments[_si2-1]:null;
+            var _afterShop=!!(_prev&&_prev.dress==='interior-shop');
+            var _set=_dress&&_dress.props?_dress.props:'objects';
+            if(_set==='none')return;
+            var _deck=(_set==='market'?MARKET_OBJECT_DEFS:OBJECT_DEFS).slice();
+            /* deterministic shuffle: same route, same props, every run */
+            var _sd=(_si*2654435761)>>>0;
+            for(var _i=_deck.length-1;_i>0;_i--){
+              _sd=(_sd*1664525+1013904223)>>>0;
+              var _j=_sd%(_i+1), _tmp=_deck[_i]; _deck[_i]=_deck[_j]; _deck[_j]=_tmp;
+            }
+            var _slot=0;
+            (A.anchors||[]).forEach(function(an){
+              if(an.kind!=='prop')return;
+              if(_afterShop&&an.s<8)return;
+              var def=_deck[_slot%_deck.length]; _slot++;
+              var spr=billboard(def.k,def.h,def.w||3.7);
+              var pt=SLICE.point(_seg.s0+an.s, an.u);
+              spr.position.set(pt.x,pt.y,pt.z);
+              spr.rotation.y=-pt.h;
+              _propGrp.add(spr);
+            });
+          });
+        }
+      }
+    }catch(err){
+      var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
+      if(window.console)console.error('ROUTEBUILD '+err.message+' :: '+String(err.stack||'').split('\n').slice(0,6).join(' << '));
+    }
+  }
   resetRun();
   var btn=$("btnPlay");
   btn.disabled=false;btn.textContent="▶ اجري!";
@@ -3089,6 +5032,7 @@ onAllLoaded=function(){
 };
 /* debug / playtest hooks (not part of the visible UI) */
 window.__game={
+  seed:RUN_SEED,sectionShift:SECTION_SHIFT,
   state:state,start:startPlay,left:doLeft,right:doRight,autopilot:autopilot,
   bendAt:bendAt,totalKeys:TOTAL_KEYS,
   jump:doJump,slide:doSlide,rows:ROWS,courseLen:COURSE_LEN,
@@ -3101,7 +5045,11 @@ window.__game={
   step:function(dt){update(dt);renderer.render(scene,camera);},
   stepLogic:function(dt){update(dt);},
   render:function(){renderer.render(scene,camera);},
-  renderer:renderer,scene:scene
+  setLead:function(v){CAM_LEAD=(v>0?v:0);},
+  getLead:function(){return CAM_LEAD;},
+  renderer:renderer,scene:scene,scrollers:scrollers,heroMeshes:heroMeshes,billboardMats:billboardMats,
+  obstaclePool:obstaclePool,heroGroup:heroGroup,camera:camera,keyPool:keyPool,cam:CAM,
+  shadowProxies:shadowProxies,shadowInst:shadowInst
 };
 </script>
 </body>

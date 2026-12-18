@@ -1,0 +1,189 @@
+{
+ "contract": "PATH-CONTRACT v3",
+ "role": "fragment",
+ "origin": {
+  "x": 0,
+  "y": 0,
+  "z": 0
+ },
+ "units": "metres",
+ "totalLen": 318.8496,
+ "segments": [
+  {
+   "id": "s01",
+   "kind": "street",
+   "type": "straight",
+   "len": 150,
+   "start": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "dirIn": 0,
+   "dirOut": 0,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 9.6,
+   "wOut": 9.6,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "dress": "old-quarter",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "step": null,
+   "stairs": null,
+   "end": {
+    "x": 0,
+    "y": 0,
+    "z": -150
+   }
+  },
+  {
+   "id": "s02",
+   "kind": "lane",
+   "type": "arc",
+   "len": 18.8496,
+   "start": {
+    "x": 0,
+    "y": 0,
+    "z": -150
+   },
+   "dirIn": 0,
+   "dirOut": 1.5708,
+   "r": 12,
+   "arcDir": 1,
+   "wIn": 9.6,
+   "wOut": 7,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "dress": "junction",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "step": null,
+   "stairs": null,
+   "end": {
+    "x": 12,
+    "y": 0,
+    "z": -162
+   }
+  },
+  {
+   "id": "s03",
+   "kind": "lane",
+   "type": "straight",
+   "len": 90,
+   "start": {
+    "x": 12,
+    "y": 0,
+    "z": -162
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 7,
+   "wOut": 10.5,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "dress": "junction",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "step": null,
+   "stairs": null,
+   "note": "widens progressively 7.0 to 10.5 along the whole 90 m",
+   "end": {
+    "x": 102,
+    "y": 0,
+    "z": -161.9997
+   }
+  },
+  {
+   "id": "s04",
+   "kind": "interior",
+   "type": "straight",
+   "len": 60,
+   "start": {
+    "x": 102,
+    "y": 0,
+    "z": -161.9997
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 10.5,
+   "wOut": 6.4,
+   "yIn": 0,
+   "yOut": 0.15,
+   "surface": "floor-A",
+   "dress": "interior-shop",
+   "pavement": "none",
+   "clearance": 7,
+   "enclosed": true,
+   "gap": null,
+   "drop": null,
+   "step": {
+    "s": 1.5,
+    "rise": 0.15
+   },
+   "stairs": null,
+   "note": "opening is the FULL 10.5 m road width at the entry: no jambs inside the lane band. Floor 0.15 m above datum, riser face at s=1.5, ceiling and portal top at y=7.15. Shopfront returns either side, entrance bay 1.15 m proud of the 6.0 m street buildings.",
+   "end": {
+    "x": 162,
+    "y": 0.15,
+    "z": -161.9995
+   }
+  }
+ ]
+}
