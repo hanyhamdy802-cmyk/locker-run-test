@@ -31,6 +31,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1428;font-family:"C
 #hearts{gap:1px;padding:8px 7px}
 #hearts svg{width:17px;height:17px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
 #hearts .off{opacity:.22;filter:grayscale(1)}
+/* The finish card is read on a phone: at 390 px the title wrapped to two lines
+   and the keys total to a third, so the card read as a paragraph instead of a
+   result. The title holds one line and the score line holds one line at every
+   width down to 320. */
+#endScr .panel h2{white-space:nowrap}
+#endScr .panel>p{white-space:nowrap}
+@media (max-width:430px){
+  #endTitle{font-size:clamp(19px,5.6vw,25px);letter-spacing:0}
+  #endScr .panel>p{font-size:clamp(11px,3.2vw,14px)}
+  #endScr .panel>p b{font-size:clamp(12px,3.6vw,16px)}
+  #endScr .panel{padding:18px 12px}
+}
 #hud .sp{flex:1 1 2px;min-width:0}
 .iconBtn{pointer-events:auto;width:38px;flex:none;border-radius:14px;border:1.5px solid rgba(255,201,60,.75);background:linear-gradient(180deg,rgba(13,30,70,.94),rgba(6,16,44,.94));color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 16px rgba(0,0,0,.45)}
 .iconBtn svg{width:20px;height:20px}
@@ -2677,6 +2689,21 @@ var barrierTex=canvasTex(512,224,function(g,w,h){
   g.restore();
   g.strokeStyle="rgba(40,30,20,.55)";g.lineWidth=5;g.stroke();
 });
+var barrierStripeTex=canvasTex(256,128,function(g,w,h){
+  /* the board's own face: opaque white with the red diagonals, no silhouette,
+     because the board is now a box carried on legs */
+  g.fillStyle="#e8e2d4";g.fillRect(0,0,w,h);
+  g.fillStyle="#c62f2f";
+  for(var x=-h;x<w+h;x+=64){
+    g.beginPath();g.moveTo(x,h);g.lineTo(x+30,h);
+    g.lineTo(x+30+h*0.72,0);g.lineTo(x+h*0.72,0);g.closePath();g.fill();
+  }
+  var sh=g.createLinearGradient(0,0,0,h);
+  sh.addColorStop(0,"rgba(255,255,255,.22)");sh.addColorStop(0.6,"rgba(0,0,0,0)");
+  sh.addColorStop(1,"rgba(20,16,10,.34)");
+  g.fillStyle=sh;g.fillRect(0,0,w,h);
+  speckle(g,w,h,260,["#5a4a38","#ffffff"],1.8);
+});
 var stripeBoardTex=canvasTex(512,192,function(g,w,h){
   /* LOCKER slide board: deep navy + gold hazard stripes + orange edge,
      replacing the old rainbow board. */
@@ -2713,14 +2740,38 @@ function reflectionPlane(w,h,map,opacity){
   return m;
 }
 function buildBarrier3d(){
+  /* A striped board carried on two legs with a concrete kerb block under it.
+     The old build was one solid box the same colour as the board with the
+     striped texture laid over its whole face: from the runner's camera the
+     board's own base and the road met in one flat line and the barrier read as
+     a board hanging in the air, with the lane dash running on underneath it.
+     Legs on the tarmac, a base that overlaps the road and a board lifted clear
+     of both make it read as standing at any distance. The hit height is still
+     def.h = 1.18, so the jump over it is unchanged. */
   var grp=new THREE.Group();
-  var body=new THREE.Mesh(new THREE.BoxGeometry(2.78,1.08,0.58),
-    new THREE.MeshStandardMaterial({color:0xb9b0a0,roughness:0.85}));
-  body.position.y=0.54;body.position.z=-0.09;grp.add(body);
-  var face=new THREE.Mesh(new THREE.PlaneGeometry(2.9,1.18),
-    new THREE.MeshBasicMaterial({map:barrierTex,transparent:true,alphaTest:0.05}));
-  face.position.y=0.59;face.position.z=0.21;grp.add(face);
-  var refl=reflectionPlane(2.9,1.18,barrierTex,0.20);refl.position.z=0.55;grp.add(refl);
+  var metal=new THREE.MeshStandardMaterial({color:0x6d6a63,roughness:0.62,metalness:0.35});
+  var concrete=new THREE.MeshStandardMaterial({color:0xa9a294,roughness:0.92});
+  /* kerb block: sits on the road and overlaps it, so there is never a line of
+     tarmac visible between the barrier and the ground */
+  var kerb=new THREE.Mesh(new THREE.BoxGeometry(2.72,0.16,0.62),concrete);
+  kerb.position.y=0.06;grp.add(kerb);
+  /* the two legs, planted in the kerb */
+  [-1.06,1.06].forEach(function(lx){
+    var leg=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.72,0.15),metal);
+    leg.position.set(lx,0.44,0);grp.add(leg);
+    var foot=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.07,0.34),metal);
+    foot.position.set(lx,0.035,0);grp.add(foot);
+  });
+  /* the board itself, on the legs */
+  var board=new THREE.Mesh(new THREE.BoxGeometry(2.9,0.62,0.09),
+    new THREE.MeshStandardMaterial({map:barrierStripeTex,roughness:0.7}));
+  board.position.y=0.98;grp.add(board);
+  var cap=new THREE.Mesh(new THREE.BoxGeometry(2.96,0.05,0.13),metal);
+  cap.position.y=1.31;grp.add(cap);
+  /* no striped reflection under it: mirrored stripes on the tarmac made the
+     base read as a second striped board, so the whole prop looked like a
+     striped table standing on the road. The obstacle's own soft shadow does
+     the grounding instead, and the foot stays plain concrete and metal. */
   return grp;
 }
 function buildCones3d(){
@@ -2874,6 +2925,21 @@ function buildKeyMesh(ankh){
   grp.userData.keyShadow=shadow;
   return grp;
 }
+/* On a route the world group is held at the origin, so everything on it lives
+   in route world coordinates and must be placed absolutely. SLICE.placeLocal
+   writes camera-relative metres, which only lands when the group carries the
+   camera's own frame - so on the route every hazard, key and heart was parked
+   near the route origin instead of on the road. That is why the road read as
+   empty with twelve hazards alive: the nearest crates at 631 m measured 585 m
+   behind the lens with every visible flag true. */
+function placeOnPath(obj,s,u){
+  if(!(window.SLICE&&SLICE.active))return false;
+  var pw=SLICE.point(s,u), fw=SLICE.frame(s);
+  if(!pw)return false;
+  obj.position.set(pw.x,pw.y,pw.z);
+  obj.rotation.y=fw?-fw.h:0;
+  return true;
+}
 var keyPool=[];
 function buildKeys(){
   for(var i=0;i<40;i++){
@@ -2906,7 +2972,9 @@ var heartTex=canvasTex(192,192,function(g){
 });
 var heartPool=[];
 function buildHearts(){
-  for(var i=0;i<3;i++){
+  /* twelve, not three: the street carries three hearts, the round carries one
+     every 393 m - eight of them - and the pool has to hold every one */
+  for(var i=0;i<12;i++){
     var grp=new THREE.Group();
     var m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.9),
       new THREE.MeshBasicMaterial({map:heartTex,transparent:true,depthWrite:false}));
@@ -3466,10 +3534,15 @@ function buildIntersections(){
           metalness:0.10,envMapIntensity:0.7}));
       ext.rotation.x=-Math.PI/2;
       ext.position.set(side*9.35,0.235,0);grp.add(ext);
-      /* dropped kerb ramp */
-      var ramp=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.1,7.6),
-        new THREE.MeshStandardMaterial({color:0x8d7c62,roughness:0.8}));
-      ramp.position.set(side*4.95,0.12,0);ramp.rotation.z=-side*0.24;grp.add(ramp);
+      /* Dropped kerb at the mouth of the side street. This was a bare cream
+         wedge lying across the tarmac, jutting into the carriageway at an
+         angle: it read as a slab of cheese on the road rather than a street
+         mouth. It is now the street's own kerb stone, turned down at the
+         opening and kept on the kerb line, so the pavement steps down into the
+         side street instead of a plain wedge sitting in the road. */
+      var ramp=new THREE.Mesh(new THREE.BoxGeometry(0.40,0.13,7.6),
+        new THREE.MeshStandardMaterial({map:kerbTex(),roughness:0.93,metalness:0.02}));
+      ramp.position.set(side*4.70,0.065,0);ramp.rotation.z=-side*0.11;grp.add(ramp);
       /* side-street opening: painted vista framed in stone */
       var vistaMat=new THREE.MeshBasicMaterial({map:tex("sideStreet")});
       vistaMat.userData.baseTint=new THREE.Color(0xffffff);
@@ -3566,12 +3639,24 @@ function crossVehicleX(c,rel){
 }
 function updateCrossings(){
   var bendNow=bendAt(state.dist);
+  var ON=!!(window.SLICE&&SLICE.active);
   crossings.forEach(function(c){
     var z=-(c.dist-state.dist);
-    c.grp.visible=z>-118&&z<15&&state.mode!=="menu";
-    if(!c.grp.visible)return;
-    c.grp.position.set(curveOffset(-z,bendNow),0,z);
-    c.grp.rotation.y=-curveRot(-z,bendNow);
+    if(ON){
+      /* On a route the world group sits at the origin, so a crossing is placed
+         in route-world metres like every other object on the course; the same
+         relative-metres maths the straight street uses would park it near the
+         route origin and nothing would ever be seen crossing. */
+      var ahead=c.dist-state.dist;
+      c.grp.visible=ahead>-18&&ahead<120&&state.mode!=="menu";
+      if(!c.grp.visible)return;
+      placeOnPath(c.grp,c.dist,0);
+    }else{
+      c.grp.visible=z>-118&&z<15&&state.mode!=="menu";
+      if(!c.grp.visible)return;
+      c.grp.position.set(curveOffset(-z,bendNow),0,z);
+      c.grp.rotation.y=-curveRot(-z,bendNow);
+    }
     var rel=state.dist-c.dist;
     c.x=crossVehicleX(c,rel);
     var localDx=(c.x-c.prevX)*(c.dir>0?-1:1);c.prevX=c.x;
@@ -4578,7 +4663,14 @@ function update(dt){
       var dens=densFor[fs.seg.id]!==undefined?densFor[fs.seg.id]:0.50;
       if(s.__r>dens/0.62){ s.obj.visible=false; return; }
       var u=s.baseX;
-      if(s.isPerson&&ahead>-9&&ahead<3)u+=Math.sign(s.baseX)*Math.sin(clamp((ahead+9)/12,0,1)*Math.PI)*0.55;
+      /* Nobody walks in the carriageway on the route. His crowd is pavement
+         crowd, and a figure standing in the road reads as a hazard that is not
+         one of his seventeen - the child in the green shirt the reviewer found
+         at 900 m was exactly this. Anyone whose own lane puts them inside the
+         road is carried out to the pavement line instead of being deleted, so
+         the street keeps its crowd and loses the mistake. */
+      if(s.isPerson&&Math.abs(u)<fs.w/2+0.5)u=(u<=0?-1:1)*(fs.w/2+0.9);
+      if(s.isPerson&&ahead>-9&&ahead<3)u+=Math.sign(s.baseX||1)*Math.sin(clamp((ahead+9)/12,0,1)*Math.PI)*0.55;
       var p2=SLICE.point(state.dist+ahead,u);
       s.obj.visible=true;
       s.obj.position.set(p2.x,fs.y,p2.z);
@@ -4810,8 +4902,8 @@ function update(dt){
     var obU=LANES[o.lane]+pullX+
       (o.key==="motorcycle"?Math.sin(state.time*2.2+o.phase)*0.22:0);
     if(SLICE_ON){
-      /* on a route the hazard is placed on the path, not on a straight axis */
-      SLICE.placeLocal(o.grp,o.dist,obU,state.dist);
+      /* on a route the hazard is placed on the path in route world metres */
+      placeOnPath(o.grp,o.dist,obU);
     }else{
       o.grp.position.set(obU+curveOffset(-z,bendNow),0,z);
       o.grp.rotation.y=-curveRot(-z,bendNow);
@@ -4851,16 +4943,28 @@ function update(dt){
     if(!k.active)return;
     var z=-(k.dist-state.dist);
     if(SLICE_ON){
-      SLICE.placeLocal(k.mesh,k.dist,LANES[k.lane],state.dist);
-      k.mesh.position.y+=k.y+Math.sin(state.time*3.4+k.dist)*0.06;
-      k.mesh.rotation.y+=Math.sin(state.time*2.6+k.dist)*0.35;
+      /* one height and one facing on the route: the key sits at its collect
+         height and faces down the route, so what is drawn is where the collect
+         test reads, and no key hangs at a different level from the one beside
+         it. */
+      placeOnPath(k.mesh,k.dist,LANES[k.lane]);
+      k.mesh.position.y+=k.y;
     }else{
       k.mesh.position.set(LANES[k.lane]+curveOffset(-z,bendNow2),
         k.y+Math.sin(state.time*3.4+k.dist)*0.06,z);
       k.mesh.rotation.y=-curveRot(-z,bendNow2)+Math.sin(state.time*2.6+k.dist)*0.35;
     }
-    var spin=Math.sin(state.time*3.1+k.dist*1.7)*0.28;
-    k.normal.rotation.z=spin;k.ankh.rotation.z=spin*0.7;
+    if(SLICE_ON){
+      /* a single rotation about the key's own upright axis, instead of the
+         tilt-and-wobble the street keys use, which at speed read as keys
+         hanging at different angles */
+      var ky=state.time*1.6+k.dist;
+      k.normal.rotation.z=0;k.ankh.rotation.z=0;
+      k.normal.rotation.y=ky;k.ankh.rotation.y=ky;
+    }else{
+      var spin=Math.sin(state.time*3.1+k.dist*1.7)*0.28;
+      k.normal.rotation.z=spin;k.ankh.rotation.z=spin*0.7;
+    }
     k.streak.position.y=-k.y+0.04;
     if(k.mesh.userData.keyShadow)k.mesh.userData.keyShadow.position.y=-k.y+0.03;
     if(z>1.7){k.active=false;k.mesh.visible=false;return;}
@@ -4896,7 +5000,7 @@ function update(dt){
     if(!hp.active)return;
     var z=-(hp.dist-state.dist);
     if(SLICE_ON){
-      SLICE.placeLocal(hp.mesh,hp.dist,LANES[hp.lane],state.dist);
+      placeOnPath(hp.mesh,hp.dist,LANES[hp.lane]);
       hp.mesh.position.y+=1.35+Math.sin(state.time*3+hp.dist)*0.1;
     }else{
       hp.mesh.position.set(LANES[hp.lane]+curveOffset(-z,bendNow2),
@@ -4938,14 +5042,19 @@ function update(dt){
     gt.grp.visible=!SLICE_ON&&gz>-100&&gz<5.5&&state.mode!=="menu";
     gt.grp.position.set(curveOffset(-gz,bendNow2),0,gz);
     gt.grp.rotation.y=-curveRot(-gz,bendNow2);
-    if(playing&&!gt.passed&&state.prevDist<gt.dist&&state.dist>=gt.dist){
+    /* The gate's confetti belongs to his street, where the gate is drawn. On a
+       route the gate is not drawn at all, so the burst fired at a point in the
+       road with nothing under it: a rainbow smear of 70 live particles parked
+       9 m ahead of the lens, the same shape in every frame, because it was
+       being re-fired as the runner passed the invisible gate line. */
+    if(playing&&!SLICE_ON&&!gt.passed&&state.prevDist<gt.dist&&state.dist>=gt.dist){
       gt.passed=true;
       if(gt.toast)toast(gt.toast);
       confettiBurst(state.heroX,4.2,-2.5);
       sfx.near();
     }
   });
-  if(!SLICE_ON)updateCrossings();
+  updateCrossings();
   if(playing&&!state.halfToast&&state.dist>590){state.halfToast=true;toast("نص الطريق!");}
   if(playing&&!state.nearToast&&state.dist>1045){state.nearToast=true;toast("قربت توصل!");}
   state.prevDist=state.dist;
@@ -5231,13 +5340,33 @@ onAllLoaded=function(){
         /* walk each segment inside its own hazardWindow, a row every 28 m, so a
            short segment still gets its row instead of being skipped because a
            rigid grid happened to miss it */
+        /* The window used to be the anchors' hazardWindow alone, and that
+           window was authored when s01 was 150 m long: it still says [4,148].
+           So the opening street carried hazards to 148 m and then nothing for
+           2,750 m, which is the empty road he played. On a street or a lane the
+           window now runs to the segment's own end, and the row interval is his
+           own median gap of 19 m with his own ~2 hazards per row, so the round
+           carries his density instead of one hazard every 28 m. */
         SLICE.segments.forEach(function(_sg){
           var _A=SLICE.anchorsFor(_sg), _win=_A&&_A.hazardWindow?_A.hazardWindow:[4,_sg.len-2];
-          var _from=Math.max(28,_sg.s0+_win[0]), _to=_sg.s0+_win[1];
-          for(var _d=_from;_d<=_to;_d+=28){
-            var _kk=_kinds[_k%_kinds.length], _lane=_k%3; _k++;
-            _rows.push({dist:Math.round(_d*100)/100,safe:(_lane+1)%3,
-                        items:[{type:_kk[0],lane:_lane,key:_kk[1]}],keys:null});
+          var _lo=Math.max(4,_win[0]);
+          var _open=(_sg.kind==='street'||_sg.kind==='lane');
+          var _hi=_open?Math.max(_win[1],_sg.len-2):Math.min(_win[1],_sg.len-2);
+          var _from=_sg.s0+_lo, _to=_sg.s0+_hi;
+          for(var _d=_from;_d<=_to;_d+=19){
+            var _pair=(_k%2===0);
+            var _a=_kinds[_k%_kinds.length], _lane=_k%3; _k++;
+            var _items=[{type:_a[0],lane:_lane,key:_a[1]}];
+            var _safe=(_lane+1)%3;
+            if(_pair){
+              var _b=_kinds[_k%_kinds.length], _lane2=(_lane+2)%3; _k++;
+              _items.push({type:_b[0],lane:_lane2,key:_b[1]});
+              _safe=_lane+1; if(_safe>2)_safe=0;
+              /* two hazards, one lane left clear, and it is the one the pair
+                 does not stand in */
+              if(_lane2===_safe)_safe=(_safe+1)%3; if(_safe===_lane)_safe=(_safe+1)%3;
+            }
+            _rows.push({dist:Math.round(_d*100)/100,safe:_safe,items:_items,keys:null});
           }
         });
         /* Keys. The old table hung three keys off every hazard row, and the
@@ -5247,11 +5376,71 @@ onAllLoaded=function(){
            is 5.96 m between keys over the market's 1,180 m — laid only on the
            street segments, where the runner can actually reach them, and each
            cluster's lane checked against the segment's usable width. */
+        /* ---- set pieces: his own five beats, nothing added ---- */
+        var _beats=[
+          {type:"block",key:"microbus",say:"ميكروباص وقف فجأة!"},
+          {type:"slide",key:"scaffold",say:"السقالة بتقع!"},
+          {type:"block",key:"cartPotato",say:"عربية كارو قطعّت!"},
+          {type:"block",key:"taxi",say:"عربية طلعت من الجنب!",pullout:1}
+        ];
+        var _doorD=(typeof COURSE_LEN==='number'&&COURSE_LEN>0?COURSE_LEN:SLICE.total)-14;
+        var _spD=230,_spI=0,_spOut=[];
+        /* four beats cycling on his spacing - one every 230 m, which is his five
+           over 1,180 m carried onto the round - and then his last line once, at
+           the door, where it belongs, instead of wherever a multiple of 230
+           happened to land */
+        while(_spD<_doorD-140){
+          var _b=_beats[_spI%_beats.length];
+          _spOut.push({dist:Math.round(_spD*100)/100,type:_b.type,lane:_spI%3,
+                       key:_b.key,say:_b.say,pullout:_b.pullout});
+          _spI++;_spD+=230;
+        }
+        _spOut.push({dist:Math.round(_doorD*100)/100,type:"jump",lane:1,
+                     key:"barrier",say:"آخر حتة — الباب قدامك!"});
+        _spOut.forEach(function(sp){
+          /* A set piece must not land on top of a hazard row. Two rows at the
+             same distance each leave a different lane clear, so the pair has no
+             clear lane at all: the runner is asked to be in two places at once
+             and the cue for one contradicts the other. Shift the beat forward
+             until it has its own window. */
+          var _tries=0;
+          while(_tries++<8){
+            var _clash=false;
+            for(var _i=0;_i<_rows.length;_i++){
+              var _r=_rows[_i];
+              if(_r.items&&_r.items.length&&Math.abs(_r.dist-sp.dist)<7.5){_clash=true;break;}
+            }
+            if(!_clash)break;
+            sp.dist=Math.round((sp.dist+5.5)*100)/100;
+          }
+          _rows.push({dist:sp.dist,safe:(sp.lane+1)%3,
+            items:[{type:sp.type,lane:sp.lane,key:sp.key}],keys:null,piece:sp});
+        });
+        window.__lrSetPieces=_spOut.map(function(sp){return {d:sp.dist,say:sp.say};});
+        /* Clearance against the hazards. A key cluster used to take the next
+           lane in rotation with no knowledge of what was standing near it, so
+           a cluster could land in the lane of a tuk-tuk or a bus a metre away
+           and be drawn inside its bodywork: a key that cannot be collected and
+           that reads as a bug. Within 4.6 m of a hazard row the cluster takes
+           that row's safe lane - the one lane the row leaves clear - so a key
+           is never inside a prop, and the hazard's cue bubble never has a key
+           hanging under its tail instead of the hazard itself. */
+        var _hazRows=_rows.filter(function(r){return r.items&&r.items.length;});
+        function _hazNear(_d){
+          var best=null,bd=99;
+          _hazRows.forEach(function(r){
+            var dd=Math.abs(r.dist-_d);
+            if(dd<bd){bd=dd;best=r;}
+          });
+          return bd<=4.6?best:null;
+        }
         var _keyLane=0;
         SLICE.segments.forEach(function(_sg){
           if(_sg.kind!=='street'&&_sg.kind!=='lane')return;
           for(var _kd=_sg.s0+6;_kd<=_sg.s0+_sg.len-4;_kd+=18){
             var _kl=_keyLane%3; _keyLane++;
+            var _hr=_hazNear(_kd);
+            if(_hr)_kl=_hr.safe;
             if(!SLICE.laneUsableAt(_kd,LANES[_kl]))_kl=1;
             if(!SLICE.laneUsableAt(_kd,LANES[_kl]))continue;
             _rows.push({dist:Math.round(_kd*100)/100,safe:(_kl+1)%3,
@@ -5261,7 +5450,71 @@ onAllLoaded=function(){
         _rows.sort(function(a,b){return a.dist-b.dist;});
         ROWS.length=0;
         _rows.forEach(function(r){ROWS.push(r);});
-        TOTAL_KEYS=ROWS.length*3;
+        /* Only the rows that carry keys count. This used to be ROWS.length*3,
+           which counted every hazard row as if it held three keys: the card
+           read 1,023 against his 16 keys per 100 m, which is 516 here. */
+        TOTAL_KEYS=ROWS.filter(function(r){return !!r.keys;}).length*3;
+        /* Side streets and crossing traffic. The straight street authored seven
+           crossings for 1,180 m; the round is three times that and the route
+           carried none at all, so nothing ever crossed it and no horn ever
+           sounded. Same grammar as his street - a side street with a vehicle
+           that pulls out across the carriageway, a horn and a beacon a third of
+           a second before it blocks the line - carried onto the round's streets
+           and lanes only, never on a stair, a roof or inside the shop, and
+           never within 80 m of the door. Spacing is his own: 90 to 190 m
+           between crossings, median 110. */
+        var _crossSpans=[];
+        SLICE.segments.forEach(function(_sg){
+          if(_sg.kind==='street'||_sg.kind==='lane')
+            _crossSpans.push([_sg.s0+10,_sg.s0+_sg.len-10]);
+        });
+        function _onStreetAt(_d){
+          for(var _i=0;_i<_crossSpans.length;_i++){
+            if(_d>=_crossSpans[_i][0]&&_d<=_crossSpans[_i][1])return true;
+          }
+          return false;
+        }
+        var _cSteps=[110,90,190,130,100,170,120,150], _cs=0, _cD=140, _cDefs=[];
+        var _cKinds=[["taxi-side",1.95,5.0,2],["tuktuk-side",2.35,4.3,0],
+                     ["microbus-side",2.55,5.6,0]];
+        while(_cD<SLICE.total-80){
+          /* the whole crossing footprint has to sit on drivable street, or the
+             side street would open out of a stair or a shop wall */
+          if(_onStreetAt(_cD-9)&&_onStreetAt(_cD)&&_onStreetAt(_cD+9)){
+            var _ck=_cKinds[_cDefs.length%3];
+            var _cdir=(_cDefs.length%2?-1:1);
+            /* the safe lane follows the direction the vehicle comes from: at
+               the crossing moment its nose is at dir*1.18, so the lane it
+               leaves clear is the one on the far side. The template's fixed
+               safe value was carried over without the direction and told the
+               runner to step into the vehicle on half the crossings. */
+            _cDefs.push({dist:Math.round(_cD*100)/100,
+                         dir:_cdir,veh:_ck[0],h:_ck[1],len:_ck[2],
+                         safe:(_cdir>0?0:2)});
+          }
+          _cD+=_cSteps[_cs%_cSteps.length]; _cs++;
+        }
+        /* Hearts: one every 393 m, which is his rate over the round, instead
+           of the three the 1,180 m street carries. */
+        HEART_DEFS.length=0;
+        var _hcount=0;
+        for(var _hd=393;_hd<SLICE.total-60;_hd+=393){
+          HEART_DEFS.push({dist:Math.round(_hd*100)/100,lane:_hcount%3});
+          _hcount++;
+        }
+        window.__lrHearts=HEART_DEFS.map(function(h){return h.dist;});
+        /* Skateboard stretches: both on the opening street, where the checklist
+           puts them, at ~900 m and ~2,100 m. */
+        SKATE_SEGS.length=0;
+        SKATE_SEGS.push([900,980],[2100,2180]);
+        crossings.forEach(function(_c){
+          if(_c.grp&&_c.grp.parent)_c.grp.parent.remove(_c.grp);
+        });
+        crossings.length=0;
+        CROSS_DEFS.length=0;
+        _cDefs.forEach(function(_d){CROSS_DEFS.push(_d);});
+        buildIntersections();
+        window.__lrCrossings=_cDefs.map(function(_d){return _d.dist;});
         /* Pavement props come from the file's own prop slots, and each slot in a
            segment draws a DIFFERENT object: the deck is shuffled once per segment
            with a fixed seed, so a stretch of street does not repeat one prop down
