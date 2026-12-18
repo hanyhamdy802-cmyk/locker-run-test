@@ -425,12 +425,34 @@
     }
     /* lane lines: a dashed strip each side of the middle lane */
     var lines = new Batch();
-    [-1.6, 1.6].forEach(function (u) {
-      var b = sweep(seg, function () { return [[u - 0.07, 0.012], [u + 0.07, 0.012], [u + 0.07, 0.008], [u - 0.07, 0.008]]; });
-      lines.pos = lines.pos.concat(b.pos); lines.uv = lines.uv.concat(b.uv);
-      lines.idx = lines.idx.concat(b.idx.map(function (v) { return v + lines.n; }));
-      lines.n += b.n;
-    });
+    if (seg.kind === 'street') {
+      /* dashed lane lines and a zebra at the mouth, not two clean solid rules
+         down the whole street: solid lines were the last test-track tell */
+      [-1.6, 1.6].forEach(function (u) {
+        for (var d0 = 4; d0 < seg.len - 4; d0 += 9) {
+          var d1 = Math.min(seg.len - 4, d0 + 3.2);
+          var b = sweep(seg, function () { return [[u - 0.07, 0.012], [u + 0.07, 0.012], [u + 0.07, 0.008], [u - 0.07, 0.008]]; }, d0, d1);
+          lines.pos = lines.pos.concat(b.pos); lines.uv = lines.uv.concat(b.uv);
+          lines.idx = lines.idx.concat(b.idx.map(function (v) { return v + lines.n; }));
+          lines.n += b.n;
+        }
+      });
+      /* a zebra across the carriageway near the start of the segment */
+      var zs = Math.min(18, seg.len * 0.2);
+      for (var zz = -2.6; zz <= 2.6; zz += 0.85) {
+        var zb = sweep(seg, function () { return [[zz - 0.22, 0.013], [zz + 0.22, 0.013], [zz + 0.22, 0.009], [zz - 0.22, 0.009]]; }, zs, zs + 3.4);
+        lines.pos = lines.pos.concat(zb.pos); lines.uv = lines.uv.concat(zb.uv);
+        lines.idx = lines.idx.concat(zb.idx.map(function (v) { return v + lines.n; }));
+        lines.n += zb.n;
+      }
+    } else {
+      [-1.6, 1.6].forEach(function (u) {
+        var b = sweep(seg, function () { return [[u - 0.07, 0.012], [u + 0.07, 0.012], [u + 0.07, 0.008], [u - 0.07, 0.008]]; });
+        lines.pos = lines.pos.concat(b.pos); lines.uv = lines.uv.concat(b.uv);
+        lines.idx = lines.idx.concat(b.idx.map(function (v) { return v + lines.n; }));
+        lines.n += b.n;
+      });
+    }
     addMesh(grp, lines, M.line, 'lanelines', [1, 1]);
     /* Kerbside clutter on the street segments: awnings over the shopfronts and
        palms on the pavement, using the market street's own cards. Nothing stands
@@ -603,6 +625,40 @@
 
   /* the buildings either side: solid blocks, 13.2 m apart, so the street reads
      as a street and the turn is a turn. One draw call for the whole side. */
+  /* A soft cloud layer over the route. The market street reads as a place partly
+     because its sky has depth; the route had a flat lid. One inverted sphere with
+     a painted cloud band, unlit and fog-free, so it costs one draw call and never
+     fights the phase lighting. */
+  function buildSkyDome(grp) {
+    var c = document.createElement('canvas');
+    c.width = 1024; c.height = 512;
+    var g = c.getContext('2d');
+    g.clearRect(0, 0, 1024, 512);
+    for (var i = 0; i < 150; i++) {
+      var x = Math.random() * 1024, y = 175 + Math.random() * 110;
+      var rx = 55 + Math.random() * 150, ry = 14 + Math.random() * 26;
+      var rg = g.createRadialGradient(x, y, 2, x, y, rx);
+      rg.addColorStop(0, 'rgba(255,255,255,' + (0.55 + Math.random() * 0.40).toFixed(2) + ')');
+      rg.addColorStop(0.6, 'rgba(255,252,246,0.16)');
+      rg.addColorStop(1, 'rgba(255,250,240,0)');
+      g.fillStyle = rg;
+      g.save(); g.translate(x, y); g.scale(1, ry / rx);
+      g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    var mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, opacity: 0.95 });
+    var m = new THREE.Mesh(new THREE.SphereGeometry(240, 24, 16), mat);
+    /* centred on the route, not on the world origin: the route sits about 200 m
+       from origin, so a dome at 0,0,0 put the camera near its own edge */
+    var c0 = point(SEG[0].s0, 0), c1 = point(SEG[SEG.length - 1].s1 - 1, 0);
+    m.position.set((c0.x + c1.x) / 2, 0, (c0.z + c1.z) / 2);
+    m.name = 'skydome';
+    m.renderOrder = -2;
+    m.frustumCulled = false;
+    grp.add(m);
+  }
+
   /* A unit box cut down to a subset of its faces, for instancing: the card faces
      (px + nx, indices 0-11) and the rest (roof, soffit, party walls, 12-35). */
   function subBoxGeo(from, count) {
@@ -619,12 +675,24 @@
   function buildBlocks(grp, seg, M, seed) {
     /* lane lines: a dashed strip each side of the middle lane */
     var lines = new Batch();
-    [-1.6, 1.6].forEach(function (u) {
-      var b = sweep(seg, function () { return [[u - 0.07, 0.012], [u + 0.07, 0.012], [u + 0.07, 0.008], [u - 0.07, 0.008]]; });
-      lines.pos = lines.pos.concat(b.pos); lines.uv = lines.uv.concat(b.uv);
-      lines.idx = lines.idx.concat(b.idx.map(function (v) { return v + lines.n; }));
-      lines.n += b.n;
-    });
+    if (seg.kind === 'street') {
+      [-1.6, 1.6].forEach(function (u) {
+        for (var d0 = 4; d0 < seg.len - 4; d0 += 9) {
+          var d1 = Math.min(seg.len - 4, d0 + 3.2);
+          var b = sweep(seg, function () { return [[u - 0.07, 0.012], [u + 0.07, 0.012], [u + 0.07, 0.008], [u - 0.07, 0.008]]; }, d0, d1);
+          lines.pos = lines.pos.concat(b.pos); lines.uv = lines.uv.concat(b.uv);
+          lines.idx = lines.idx.concat(b.idx.map(function (v) { return v + lines.n; }));
+          lines.n += b.n;
+        }
+      });
+    } else {
+      [-1.6, 1.6].forEach(function (u) {
+        var b = sweep(seg, function () { return [[u - 0.07, 0.012], [u + 0.07, 0.012], [u + 0.07, 0.008], [u - 0.07, 0.008]]; });
+        lines.pos = lines.pos.concat(b.pos); lines.uv = lines.uv.concat(b.uv);
+        lines.idx = lines.idx.concat(b.idx.map(function (v) { return v + lines.n; }));
+        lines.n += b.n;
+      });
+    }
     addMesh(grp, lines, M.line, 'lanelines', [1, 1]);
     if (!seg.pavement) return;
     var b = new Batch();
@@ -1956,6 +2024,9 @@
       eB.box(eP.x, eF.y + 7.0, eP.z, 46, 14, 18, -eF.h);
       eB.box(eP.x, eF.y + 14.4, eP.z, 46, 0.8, 18, -eF.h);
       addMesh(SLICE.group, eB, wallMatFor(SEG[SEG.length - 1]), 'endblock', [0.085, 0.062]);
+    /* sky dome left out: the market street's clouds come from a backdrop painting
+       at the end of its straight street, and the dome only put a bright disc in
+       the sky band over the route. The backdrop approach comes next. */
       scene.add(SLICE.group);
       SLICE.active = true;
       /* the street keeps its own straight street; in slice mode it is hidden
