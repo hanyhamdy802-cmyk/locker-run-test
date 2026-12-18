@@ -4888,9 +4888,10 @@ function update(dt){
     var hf=pathAt(state.dist);
     camBaseY=Math.max(camBaseY,(hf.y||0));
   }
-  camera.position.set(pfCam.x+camFollow*ch-camBack*sh2,
-    camBaseY+CAM.h+bobY+state.heroY*0.34+shY,
-    pfCam.z+camFollow*sh2+camBack*ch);
+  var poseX=pfCam.x+camFollow*ch-camBack*sh2;
+  var poseY=camBaseY+CAM.h+bobY+state.heroY*0.34+shY;
+  var poseZ=pfCam.z+camFollow*sh2+camBack*ch;
+  var aimX=0,aimY=0,aimZ=0;
   var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
   if(_aimAhead!==null){
     /* aim at the point on the PATH that far ahead, so the lens follows the road
@@ -4900,12 +4901,44 @@ function update(dt){
     var alim=camLim;
     if(SLICE_ON&&lp&&lp.w)alim=Math.max(0.5,lp.w/2-1.6);
     var aimFollow=clamp(state.heroX,-alim,alim);
-    camera.lookAt(lp.x+aimFollow*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+aimFollow*ls);
+    aimX=lp.x+aimFollow*lc; aimY=(lp.y||0)+CAM.lookH+state.heroY*0.22; aimZ=lp.z+aimFollow*ls;
   }else{
-    camera.lookAt(pfCam.x+camFollow*ch+CAM.lookA*sh2,
-      (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
-      pfCam.z+camFollow*sh2-CAM.lookA*ch);
+    aimX=pfCam.x+camFollow*ch+CAM.lookA*sh2;
+    aimY=(pfCam.y||0)+CAM.lookH+state.heroY*0.22;
+    aimZ=pfCam.z+camFollow*sh2-CAM.lookA*ch;
   }
+  /* A chase 7.6 m back and 5.4 m up does not fit in a stairwell: clamped one way
+     it sits in a wall, another way behind a tread. So a flight gets its own
+     camera: 3.4 m behind him along the flight and 2.2 m above his feet, aimed a
+     little above his chest so it pitches about 12 degrees down, blended in over
+     the last 3 m before the flight and out over the first 3 m after it. */
+  var stairW=0;
+  if(SLICE_ON){
+    if(window.__stairSeg===undefined){
+      window.__stairSeg=null;
+      for(var sd=0;sd<600;sd++){var ps=SLICE.frame(sd);if(ps.seg&&ps.seg.kind==='stair'){window.__stairSeg=ps.seg;break;}}
+    }
+    var ST=window.__stairSeg;
+    if(ST){
+      var sa=ST.s0-3.0, sb=ST.s1+3.0;
+      if(state.dist>sa&&state.dist<sb){
+        stairW=Math.min((state.dist-sa)/3.0,(sb-state.dist)/3.0);
+        stairW=Math.max(0,Math.min(1,stairW));
+      }
+    }
+  }
+  if(stairW>0){
+    var sp=pathAt(Math.max(0,state.dist-3.4));
+    var shp=Math.cos(sp.h), shs=Math.sin(sp.h);
+    var sX=sp.x+camFollow*shp, sZ=sp.z+camFollow*shs, sY=(sp.y||0)+2.2;
+    var hp2=pathAt(state.dist);
+    var hX=hp2.x+camFollow*Math.cos(hp2.h), hZ=hp2.z+camFollow*Math.sin(hp2.h), hY=(hp2.y||0);
+    var tX=hX, tY=hY+1.55, tZ=hZ;
+    poseX=poseX*(1-stairW)+sX*stairW; poseY=poseY*(1-stairW)+sY*stairW; poseZ=poseZ*(1-stairW)+sZ*stairW;
+    aimX=aimX*(1-stairW)+tX*stairW; aimY=aimY*(1-stairW)+tY*stairW; aimZ=aimZ*(1-stairW)+tZ*stairW;
+  }
+  camera.position.set(poseX,poseY,poseZ);
+  camera.lookAt(aimX,aimY,aimZ);
   if(SLICE_ON)SLICE.onUpdate();
   cullEdgePeople(pfCam);
 }
