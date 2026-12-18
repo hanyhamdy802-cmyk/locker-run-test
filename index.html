@@ -187,6 +187,18 @@ function initEnvironment(){
    pull-back shrinks the runner and the far obstacles and makes jump timing
    harder to read. */
 var CAM={fov:65,back:7.6,h:5.40,lookH:3.30,lookA:16.0};
+/* camera aim: 'cur' aims along the player's tangent, 'a' aims at the path point
+   16 m ahead. Query ?cam=a picks the second; nothing else changes. */
+var CAM_AIM=(function(){var m=/[?&]cam=([a-z]+)/.exec(location.search);return m?m[1]:'cur';})();
+/* The lens now aims at the point on the PATH 4 m ahead instead of along the
+   runner's tangent. On a straight the two are the same line, so nothing changes
+   there; on the corner the tangent aimed the lens into the inside wall and the
+   player could not see the bend. 4 m is the lead that keeps road in front of him
+   and clearance on every edge of the frame (0 put half the screen on a facade,
+   8 put him one pixel off the left edge).
+   ?lead=<m> overrides it for review, and ?lead=0 gives the old tangent frame, so
+   nobody has to rebuild the build to look at the other two. */
+var CAM_LEAD=(function(){var m=/[?&]lead=([0-9.]+)/.exec(location.search);return m?parseFloat(m[1]):4;})();
 var camera=new THREE.PerspectiveCamera(CAM.fov,0.5625,0.1,360);
 var hemiLight=new THREE.HemisphereLight(0xd8efff,0x8a6a44,1.24);
 scene.add(hemiLight);
@@ -676,7 +688,7 @@ var manholeTex=canvasTex(256,256,function(g,w,h){
     g.beginPath();g.arc(128+Math.cos(a)*90,128+Math.sin(a)*90,9,0,7);g.fill();}
   speckle(g,w,h,500,["#565d66","#1c1e22","#6e6250"],2.4);
 });
-var backdropMesh=null,backdropNightMesh=null,marketMats=[],marketDressing=[];
+var backdropMesh=null,backdropNightMesh=null,marketMats=[],marketDressing=[],streetProps=[];
 var lampHalos=[],frontMats=[];
 var SIGN_DEFS=[["LOCKER","#0a1e4a","#ffc93c"],["ملابس","#6e1b26","#ffe9c9"],
   ["مجوهرات","#4d0e2b","#ffe3ee"],["عطور","#21384c","#e6f4ff"],
@@ -1628,7 +1640,7 @@ function buildWorld(){
     new THREE.MeshBasicMaterial({map:featherTex("backdrop",0.34,0.52,true),fog:false,transparent:true,depthWrite:false}));
   backdropMesh.position.set(0,28,-172);worldGroup.add(backdropMesh);
   backdropNightMesh=new THREE.Mesh(new THREE.PlaneGeometry(152,81),
-    new THREE.MeshBasicMaterial({map:tex("backdropNight"),fog:false,transparent:true,opacity:0}));
+    new THREE.MeshBasicMaterial({map:featherTex("backdropNight",0.40,1.0,false),fog:false,transparent:true,opacity:0}));
   backdropNightMesh.position.set(0,28,-171);worldGroup.add(backdropNightMesh);
 
   var base=new THREE.Mesh(new THREE.PlaneGeometry(24,200),
@@ -1844,6 +1856,12 @@ function buildWorld(){
   for(var fv=0;fv<8;fv++){
     FACADE_MATS[fv]=new THREE.MeshStandardMaterial({map:facadeTex(fv),roughness:0.92,metalness:0.02});
   }
+  /* the engine's shop blocks wear these same cards, so the shop sits in the
+     street's own building line rather than a plainer one built beside it */
+  window.LOCKER_FACADES=function(i){
+    i=((i%8)+8)%8;
+    return {mat:FACADE_MATS[i],h:FACADE_HEIGHTS[i]||12};
+  };
   [-1,1].forEach(function(side){
     for(var bs=0;bs<15;bs++){
       var bGrp=new THREE.Group();
@@ -1966,7 +1984,7 @@ function buildWorld(){
          var-declared in the loop body, so a closure that reads them directly
          would re-skin the last block on every recycle instead of its own */
       (function(grp,mat,variant,wm,pm,tm,sh,fd,ri){
-        scrollers.push({obj:grp,total:198,baseX:side*7.75,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd,ri);}});
+        scrollers.push({obj:grp,total:198,baseX:side*7.75,structural:true,reset:function(){skinBlock(grp,mat,variant,wm,pm,tm,sh,fd,ri);}});
       })(bGrp,wallMat,bs,wall,par,tank,shell,side>0?-1:1,(side>0?15:0)+bs);
     }
   });
@@ -2020,7 +2038,7 @@ function buildWorld(){
     rGrp.add(rMesh);
     rGrp.position.z=6.6-rs*13.2;
     worldGroup.add(rGrp);
-    scrollers.push({obj:rGrp,total:198,baseX:0,segTex:rTex,segRough:rRough,texScale:TILE_L});
+    scrollers.push({obj:rGrp,total:198,baseX:0,structural:true,segTex:rTex,segRough:rRough,texScale:TILE_L});
   }
   [-1,1].forEach(function(side){
     for(var ws=0;ws<15;ws++){
@@ -2033,7 +2051,7 @@ function buildWorld(){
       wGrp.add(slab);
       wGrp.position.set(side*5.95,0,6.6-ws*13.2);
       worldGroup.add(wGrp);
-      scrollers.push({obj:wGrp,total:198,baseX:side*5.95,segTex:wt,texScale:4.67});
+      scrollers.push({obj:wGrp,total:198,baseX:side*5.95,structural:true,segTex:wt,texScale:4.67});
     }
   });
 
@@ -2186,7 +2204,7 @@ function buildWorld(){
       grp.position.set(side*9.9,0,17-i*SEG);
       worldGroup.add(grp);
       (function(front,sign,awns,group){
-        scrollers.push({obj:group,total:TOTAL,reset:function(){
+        scrollers.push({obj:group,total:TOTAL,structural:true,reset:function(){
           front.map=facadeVariants[Math.floor(rng()*facadeVariants.length)];
           front.userData.baseTint.setHex(FACADE_TINTS[Math.floor(rng()*FACADE_TINTS.length)]);
           front.needsUpdate=true;
@@ -2248,7 +2266,7 @@ function buildWorld(){
     tg.add(crown);
     var tsh=fakeShadow(2.0,0.7);tsh.position.y=0.02;tg.add(tsh);
     tg.position.set(tSide*7.45,0.22,4-ti*21-srand(0,6));
-    worldGroup.add(tg);
+    worldGroup.add(tg);streetProps.push(tg);
     scrollers.push({obj:tg,total:168,sway:crown,phase:srand(0,6),swayAmp:0.015});
   }
   for(var p=0;p<6;p++){
@@ -2257,7 +2275,7 @@ function buildWorld(){
     var pg=new THREE.Group();pg.add(palm);
     var ps=fakeShadow(3.0,0.75);ps.position.set(0.6,0.02,0);pg.add(ps);
     pg.position.set(pSide*6.9,0.22,-6-p*28-srand(0,8));
-    worldGroup.add(pg);
+    worldGroup.add(pg);streetProps.push(pg);
     scrollers.push({obj:pg,total:168,sway:palm,phase:srand(0,6),swayAmp:0.014});
   }
 
@@ -2311,12 +2329,17 @@ function buildWorld(){
     }
     var mWireMat=new THREE.LineBasicMaterial({color:0x3a2818,transparent:true,opacity:0});
     mg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts),mWireMat));
-    marketMats.push({mat:mWireMat,base:0.9});
+    /* a second strand a few centimetres under the first: a one-pixel line loses
+       itself against the sky at distance, and without a line the flags read as
+       kites hanging in the air with nothing to hang from */
+    var mPts2=mPts.map(function(v){return new THREE.Vector3(v.x,v.y-0.05,v.z);});
+    mg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts2),mWireMat));
+    marketMats.push({mat:mWireMat,base:1.0});
     var fPos=[],fCol=[];
-    for(var mf=0;mf<11;mf++){
-      var fx=-6.8+mf*1.36;
+    for(var mf=0;mf<25;mf++){
+      var fx=-6.8+mf*0.567;
       var fy=FLAG_Y-FLAG_SAG*Math.cos(fx/7.4*Math.PI/2);
-      var hw=0.26,hh=0.50;
+      var hw=0.15,hh=0.29;
       var twist=0.10*Math.sin(mf*1.7);           /* each cloth hangs differently */
       var tipx=fx+twist,tipz=0.20+0.07*Math.cos(mf*2.1);
       var fc=flagCols[mf%flagCols.length];
@@ -2609,11 +2632,23 @@ function bendAt(dist){
   }
   return BEND_KEYS[BEND_KEYS.length-1][1];
 }
+/* The fake bend: on the straight stage-1 street the world is not curved, so a
+   bend is faked by pushing everything sideways and turning it by an angle that
+   grows with distance ahead. That is retired whenever a route is loaded, because
+   the route IS the bend: worldGroup is placed and turned on the path frame and
+   the segment meshes carry the curvature, so applying this on top would bend
+   the street twice. One switch here rather than a rewrite at every call site,
+   and the call sites keep their shape for the straight street. */
+function fakeBendOff(){
+  return !!(window.SLICE&&SLICE.active);
+}
 function curveOffset(ahead,B){
+  if(fakeBendOff())return 0;
   var a=clamp(ahead,-14,112);
   return B*6*Math.pow(a/55,2)*(a<0?-0.25:1);
 }
 function curveRot(ahead,B){
+  if(fakeBendOff())return 0;
   return Math.atan(2*B*6*clamp(ahead,0,112)/3025);
 }
 
@@ -2779,7 +2814,7 @@ function buildObstacle(type,def){
   grp.add(bub);
   grp.visible=false;worldGroup.add(grp);
   return {grp:grp,spr:spr,bubble:bub,warn:warn,type:type,key:def.k,h:def.h,
-    lane:1,dist:0,active:false,resolved:false,phase:Math.random()*6};
+    lane:1,dist:0,active:false,resolved:false,phase:rng()*6};
 }
 function buildPools(){
   ["jump","slide","block"].forEach(function(type){
@@ -3781,9 +3816,28 @@ var HEART_DEFS=[{dist:302,lane:shiftLane(0,302)},{dist:652,lane:shiftLane(1,652)
 var SKATE_SEGS=[[150,228],[492,626]];
 var spawnedRows={},spawnedHearts={};
 function spawnRow(row){
+  /* On a route, a hazard only goes into a lane the hero can legally stand in.
+     The test is the DRAWN half width against the road edge at that s, because a
+     lane whose centre is nearer the kerb than the sprite's half width clips the
+     pavement even though the collision test would pass. If the lane is not
+     usable the hazard moves one lane inward; if that lane already has something
+     in this row, the slot is skipped rather than stacked, and counted. */
+  var laneUse={};
+  row.items.forEach(function(it){laneUse[it.lane]=1;});
+  var skips=0, moved=0;
   row.items.forEach(function(item){
+    if(window.SLICE&&SLICE.active&&!SLICE.laneUsableAt(row.dist,LANES[item.lane])){
+      var inward=item.lane+(item.lane>1?-1:1);
+      if(item.lane===1)inward=1;
+      if(inward!==item.lane&&SLICE.laneUsableAt(row.dist,LANES[inward])&&!laneUse[inward]){
+        laneUse[item.lane]=0; laneUse[inward]=1; item.lane=inward; moved++;
+      }else{ skips++; window.__laneSkips=(window.__laneSkips||0)+1; return; }
+    }
     var o=freeObstacle(item.type,item.key);
     if(!o)return;
+    if(window.SLICE&&SLICE.active){
+      (window.__rowLog=window.__rowLog||[]).push({dist:Math.round(row.dist*10)/10,lane:item.lane,key:item.key||""});
+    }
     o.active=true;o.resolved=false;o.lane=item.lane;o.dist=row.dist;
     o.piece=row.piece||null;
     o.grp.visible=true;
@@ -4295,6 +4349,33 @@ function updatePhase(){
   var marketVis=mk*(1-nt);
   marketMats.forEach(function(mm){mm.mat.opacity=mm.base*marketVis;});
   marketDressing.forEach(function(mg){mg.visible=marketVis>0.03;});
+  /* Street trees and palms scroll along the whole route, so a palm walks
+     through the shop and stands in the room as a five-metre unlit billboard:
+     that is the pale slab that reads as a blown-out wall beside the doorway.
+     Nothing from the street belongs inside the shop, so they stand down for
+     the length of the interior segment and come back after it. */
+  {
+    var _inShop=false;
+    if(window.SLICE&&SLICE.segments&&SLICE.segments.length){
+      for(var _s4=0;_s4<SLICE.segments.length;_s4++){
+        var _g4=SLICE.segments[_s4];
+        if(_g4.dress==='interior-shop'&&d>_g4.s0-0.4&&d<_g4.s0+_g4.len){_inShop=true;break;}
+      }
+    }
+    /* The rule is general, not a list of three things: every group that scrolls
+       with the street except the buildings, the road and the sidewalks stands
+       down for the length of the interior segment. Palms, trees, side props,
+       pavement clutter, lamps, wires, bunting and people all come through here,
+       so nothing from the street can end up standing in the room. */
+    for(var _c4=0;_c4<scrollers.length;_c4++){
+      var _sc4=scrollers[_c4];
+      if(_sc4.structural||!_sc4.obj)continue;
+      _sc4.obj.visible=!_inShop;
+    }
+    if(!window.__anchorPropsGrp)window.__anchorPropsGrp=scene.getObjectByName('anchorProps')||null;
+    if(window.__anchorPropsGrp)window.__anchorPropsGrp.visible=!_inShop;
+
+  }
   lampGlowMat.emissiveIntensity=1.6+1.3*nt;
   keyGoldMat.emissiveIntensity=0.55+0.75*nt;
   if(motes)motes.material.opacity=0.42+0.45*nt;
@@ -4747,6 +4828,11 @@ function update(dt){
     var pf=pathAt(state.dist);
     worldGroup.position.set(pf.x,0,pf.z);
     worldGroup.rotation.y=-pf.h;
+    /* one owner for the street. When a route is loaded the straight stage-1
+       street is not drawn at all: the route builds its own road, kerb and
+       pavement per segment, and two of them at once is two roads and two kerb
+       lines on the same ground, which is the defect reported on 17 Dec. */
+    worldGroup.visible=!SLICE_ON;
   }
 
   /* camera: behind and above the hero, reference framing */
@@ -4762,12 +4848,26 @@ function update(dt){
      the runner is held, so his on-screen height is within a few percent of what
      it was and the far obstacles stay the size the jump timing is read at. */
   if(camera.fov!==CAM.fov){camera.fov=CAM.fov;camera.updateProjectionMatrix();}
+  /* The lens stands CAM.back metres back along the path, so its own ground is
+     the path at that s, not the runner's. Holding the runner's elevation while
+     7.6 m behind him lifts the camera through the ceiling of every stairwell
+     and room on a climb, which is what turned the stair frame grey. */
+  var pfCamFoot=SLICE_ON?pathAt(Math.max(0,state.dist-CAM.back)):pfCam;
   camera.position.set(pfCam.x+state.heroX*0.44*ch-CAM.back*sh2,
-    (pfCam.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
+    (pfCamFoot.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
     pfCam.z+state.heroX*0.44*sh2+CAM.back*ch);
-  camera.lookAt(pfCam.x+state.heroX*0.62*ch+CAM.lookA*sh2,
-    (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
-    pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
+  var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
+  if(_aimAhead!==null){
+    /* aim at the point on the PATH that far ahead, so the lens follows the road
+       round the corner instead of cutting across it */
+    var lp=pathAt(state.dist+_aimAhead);
+    var lc=Math.cos(lp.h), ls=Math.sin(lp.h);
+    camera.lookAt(lp.x+state.heroX*0.62*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+state.heroX*0.62*ls);
+  }else{
+    camera.lookAt(pfCam.x+state.heroX*0.62*ch+CAM.lookA*sh2,
+      (pfCam.y||0)+CAM.lookH+state.heroY*0.22,
+      pfCam.z+state.heroX*0.62*sh2-CAM.lookA*ch);
+  }
   if(SLICE_ON)SLICE.onUpdate();
   cullEdgePeople(pfCam);
 }
@@ -4847,13 +4947,87 @@ onAllLoaded=function(){
       /* ?slice=1 alone drives the reference path; ?slice=1&path=<table> drives
          any other table, which is how the tight corner is exercised */
       var m=/[#?&]path=([^&]+)/.exec(location.search+location.hash);
-      var tablePath=m?decodeURIComponent(m[1]):'path/example/path.json';
+      var tablePath=m?decodeURIComponent(m[1]):'path/real/path.json';
       var profPath=tablePath.replace(/[^/]+$/,'profiles.json');
       SLICE.load(tablePath);
-      try{SLICE.loadProfiles(profPath);}catch(e){SLICE.loadProfiles('path/example/profiles.json');}
+      try{SLICE.loadProfiles(profPath);}catch(e){SLICE.loadProfiles('path/real/profiles.json');}
+      SLICE.loadAnchors(tablePath.replace(/[^/]+$/,'anchors.json'));
       SLICE.setup();
+      /* A route gets its own row table at the interval the stage-1 street
+         already uses, 28 m, instead of inheriting a table authored for a
+         1,180 m course. Same hazard types in the same rotation, one hazard per
+         row, every row inside its segment's hazardWindow, and every hazard
+         still goes through the lane rule in spawnRow. Nothing about a row is
+         made harder: this only fills the gaps the old table left. */
+      if(SLICE.active){
+        var _rows=[], _kinds=[["jump","barrier"],["block","taxi"],["jump","cones"],
+                              ["slide","sign"],["block","tuktuk"],["jump","crates"]], _k=0;
+        /* walk each segment inside its own hazardWindow, a row every 28 m, so a
+           short segment still gets its row instead of being skipped because a
+           rigid grid happened to miss it */
+        SLICE.segments.forEach(function(_sg){
+          var _A=SLICE.anchorsFor(_sg), _win=_A&&_A.hazardWindow?_A.hazardWindow:[4,_sg.len-2];
+          var _from=Math.max(28,_sg.s0+_win[0]), _to=_sg.s0+_win[1];
+          for(var _d=_from;_d<=_to;_d+=28){
+            var _kk=_kinds[_k%_kinds.length], _lane=_k%3; _k++;
+            _rows.push({dist:Math.round(_d*100)/100,safe:(_lane+1)%3,
+                        items:[{type:_kk[0],lane:_lane,key:_kk[1]}],keys:null});
+          }
+        });
+        ROWS.length=0;
+        _rows.forEach(function(r){ROWS.push(r);});
+        /* Pavement props come from the file's own prop slots, and each slot in a
+           segment draws a DIFFERENT object: the deck is shuffled once per segment
+           with a fixed seed, so a stretch of street does not repeat one prop down
+           its length, and two runs of the same route place the same props. The
+           set a segment draws from is its dress from profiles.json. */
+        if(SLICE.anchors){
+          var _propGrp=new THREE.Group(); _propGrp.name='anchorProps'; scene.add(_propGrp);
+          SLICE.anchors.segments.forEach(function(A,_si){
+            var _seg=null;
+            SLICE.segments.forEach(function(g2){if(g2.id===A.seg)_seg=g2;});
+            if(!_seg)return;
+            /* the shop is a room: it is dressed by the interior builder, not by
+               the pavement prop slots, so this segment draws no street props at
+               all. A parked bus from here stands in the doorway with its white
+               livery across the floor. Excluded at placement, so there is
+               nothing for the scroll code to turn back on. */
+            if(_seg.dress==='interior-shop')return;
+            var _dress=(SLICE.profiles&&SLICE.profiles[_seg.dress])||null;
+            /* A street prop standing just past the shop's end stands up through
+               the shop floor: its base is the street frame, the floor is three
+               metres above it, so only the top of the billboard shows and it
+               reads as a slab across the doorway. Nothing from the next row's
+               first metres goes inside the shop's back room. */
+            var _si2=SLICE.segments.indexOf(_seg);
+            var _prev=_si2>0?SLICE.segments[_si2-1]:null;
+            var _afterShop=!!(_prev&&_prev.dress==='interior-shop');
+            var _set=_dress&&_dress.props?_dress.props:'objects';
+            if(_set==='none')return;
+            var _deck=(_set==='market'?MARKET_OBJECT_DEFS:OBJECT_DEFS).slice();
+            /* deterministic shuffle: same route, same props, every run */
+            var _sd=(_si*2654435761)>>>0;
+            for(var _i=_deck.length-1;_i>0;_i--){
+              _sd=(_sd*1664525+1013904223)>>>0;
+              var _j=_sd%(_i+1), _tmp=_deck[_i]; _deck[_i]=_deck[_j]; _deck[_j]=_tmp;
+            }
+            var _slot=0;
+            (A.anchors||[]).forEach(function(an){
+              if(an.kind!=='prop')return;
+              if(_afterShop&&an.s<8)return;
+              var def=_deck[_slot%_deck.length]; _slot++;
+              var spr=billboard(def.k,def.h,def.w||3.7);
+              var pt=SLICE.point(_seg.s0+an.s, an.u);
+              spr.position.set(pt.x,pt.y,pt.z);
+              spr.rotation.y=-pt.h;
+              _propGrp.add(spr);
+            });
+          });
+        }
+      }
     }catch(err){
       var eb=$("errBox");eb.classList.remove("hidden");eb.textContent="مسار: "+err.message;
+      if(window.console)console.error('ROUTEBUILD '+err.message+' :: '+String(err.stack||'').split('\n').slice(0,6).join(' << '));
     }
   }
   resetRun();
@@ -4877,6 +5051,8 @@ window.__game={
   step:function(dt){update(dt);renderer.render(scene,camera);},
   stepLogic:function(dt){update(dt);},
   render:function(){renderer.render(scene,camera);},
+  setLead:function(v){CAM_LEAD=(v>0?v:0);},
+  getLead:function(){return CAM_LEAD;},
   renderer:renderer,scene:scene,scrollers:scrollers,heroMeshes:heroMeshes,billboardMats:billboardMats,
   obstaclePool:obstaclePool,heroGroup:heroGroup,camera:camera,keyPool:keyPool,cam:CAM,
   shadowProxies:shadowProxies,shadowInst:shadowInst
