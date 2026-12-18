@@ -4041,7 +4041,7 @@ var state={
   skateIn:false,skateOut:false,squashX:1,squashV:0,prevStep:0
 };
 var toastTimer=null;
-function toast(msg){
+function toast(msg,holdMs){
   /* The box sizes to its text and the text wraps inside it: with a clamped
      max-width the old rule let a long line run out of its own border. The hold
      is long enough to read a line, and the fade is a real fade so a screenshot
@@ -4052,7 +4052,7 @@ function toast(msg){
   void t.offsetWidth;           /* restart the fade when a second line lands */
   t.style.opacity=1;
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(function(){t.style.opacity=0;},1400);
+  toastTimer=setTimeout(function(){t.style.opacity=0;},holdMs||1400);
 }
 var hudCache={};
 function updateHUD(){
@@ -4723,7 +4723,11 @@ function update(dt){
   /* scripted moments announce themselves as they come */
   if(playing)SET_PIECES.forEach(function(sp){
     var ahead2=sp.dist-state.dist;
-    if(!sp.said&&ahead2<30&&ahead2>-1){sp.said=true;toast(sp.say);sfx.near();}
+    /* A set piece's line is read at 10.7 m/s. At 30 m with a 1.4 s hold it was
+       gone before he reached the piece, which is a line he never reads. It goes
+       up at 55 m and holds 3.4 s, so the words are on screen from about five
+       seconds out and still there as the piece arrives. */
+    if(!sp.said&&ahead2<55&&ahead2>-1){sp.said=true;toast(sp.say,3400);sfx.near();}
   });
 
   /* spawn course rows as they approach */
