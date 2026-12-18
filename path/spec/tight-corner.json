@@ -1,0 +1,152 @@
+{
+ "contract": "PATH-CONTRACT v3",
+ "role": "fragment",
+ "origin": {
+  "x": 0,
+  "y": 0,
+  "z": 0
+ },
+ "units": "metres",
+ "totalLen": 95.708,
+ "segments": [
+  {
+   "id": "t01",
+   "kind": "street",
+   "type": "straight",
+   "len": 40,
+   "start": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "dirIn": 0,
+   "dirOut": 0,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 7,
+   "wOut": 7,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "dress": "old-quarter",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "step": null,
+   "stairs": null,
+   "end": {
+    "x": 0,
+    "y": 0,
+    "z": -40
+   }
+  },
+  {
+   "id": "t02",
+   "kind": "lane",
+   "type": "arc",
+   "len": 15.708,
+   "start": {
+    "x": 0,
+    "y": 0,
+    "z": -40
+   },
+   "dirIn": 0,
+   "dirOut": 1.5708,
+   "r": 10,
+   "arcDir": 1,
+   "wIn": 7,
+   "wOut": 7,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "dress": "side-street",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "step": null,
+   "stairs": null,
+   "note": "the side-street corner: 90 degrees right on a 10 m radius over a 7 m road; inner pavement radius 10 - 3.5 - 2.85 = 3.65 m",
+   "end": {
+    "x": 10,
+    "y": 0,
+    "z": -50
+   }
+  },
+  {
+   "id": "t03",
+   "kind": "lane",
+   "type": "straight",
+   "len": 40,
+   "start": {
+    "x": 10,
+    "y": 0,
+    "z": -50
+   },
+   "dirIn": 1.5708,
+   "dirOut": 1.5708,
+   "r": 0,
+   "arcDir": 0,
+   "wIn": 7,
+   "wOut": 7,
+   "yIn": 0,
+   "yOut": 0,
+   "surface": "asphalt-A",
+   "dress": "side-street",
+   "pavement": {
+    "left": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    },
+    "right": {
+     "wIn": 2.85,
+     "wOut": 2.85,
+     "h": 0.15,
+     "profile": "pav-A"
+    }
+   },
+   "clearance": 0,
+   "enclosed": false,
+   "gap": null,
+   "drop": null,
+   "step": null,
+   "stairs": null,
+   "end": {
+    "x": 50,
+    "y": 0,
+    "z": -49.9999
+   }
+  }
+ ]
+}
