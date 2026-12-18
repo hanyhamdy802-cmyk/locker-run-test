@@ -636,9 +636,9 @@
       for (var rr = 0; rr < seg.len - 1; rr += 2) {
         var rl = Math.min(2, seg.len - 1 - rr);
         var rm = at2(seg.s0 + rr + rl / 2, 0);
-        runner.box(rm.x, rm.y + 0.014, rm.z, 2.9, 0.028, rl + 0.02, -rm.h);
+        runner.box(rm.x, rm.y + 0.014, rm.z, 5.7, 0.028, rl + 0.02, -rm.h);
         for (var re = -1; re <= 1; re += 2) {
-          var em = at2(seg.s0 + rr + rl / 2, re * 1.50);
+          var em = at2(seg.s0 + rr + rl / 2, re * 2.85);
           runnerEdge.box(em.x, em.y + 0.016, em.z, 0.10, 0.02, rl + 0.02, -em.h);
         }
       }
@@ -880,7 +880,11 @@
     for (var fs = 5; fs < seg.len - 4; fs += 5) {
       for (var fgn = -1; fgn <= 1; fgn += 2) {
         var ff = frame(seg.s0 + fs);
-        var uu = fgn * Math.max(2.15, ff.w / 2 - 1.6);
+        /* the outer lane runs at u 2.35 and the runner is half a metre wide, so
+           a table has to start beyond 2.95; where the room has narrowed to 6.4
+           there is no room left for one and the floor stays clear */
+        var uu = fgn * (ff.w / 2 - 1.6);
+        if (Math.abs(uu) < 2.95) continue;
         var clash = false;
         for (var kk = 0; kk < keepS.length; kk++) if (Math.abs(keepS[kk] - fs) < 2.8) clash = true;
         if (clash) continue;
@@ -1763,6 +1767,16 @@
       });
       var below = buildBelow();
       if (below.children.length) SLICE.group.add(below);
+      /* The finish is painted on the road, not built over it. The run ends at
+         the line and the road carries on six metres past it, so the lens always
+         has road behind the runner and nothing runs out of world. */
+      var finAt = TOTAL - 6;
+      var finB = new Batch(), finG = new Batch();
+      var finP = point(finAt, 0), finF = frame(finAt);
+      finB.box(finP.x, finF.y + 0.014, finP.z, finF.w, 0.02, 0.62, -finF.h);
+      finG.box(finP.x, finF.y + 0.017, finP.z, finF.w, 0.02, 0.10, -finF.h);
+      addMesh(SLICE.group, finB, M.line || M.concrete, 'finishline', [1, 1]);
+      addMesh(SLICE.group, finG, M.gold || M.lamp, 'finishgold', [1, 1]);
       scene.add(SLICE.group);
       SLICE.active = true;
       /* the street keeps its own straight street; in slice mode it is hidden
@@ -1781,7 +1795,7 @@
          and let the renderer skip the whole subtree instead of walking it */
       if (!worldGroup.children.some(function (c) { return c.visible; })) worldGroup.visible = false;
       /* the game's course becomes this route */
-      COURSE_LEN = TOTAL;
+      COURSE_LEN = TOTAL - 6;
       ROWS = rowsFor(TABLE);
       TOTAL_KEYS = ROWS.filter(function (r) { return r.keys; }).length * 3;
       HEART_DEFS = [{ dist: 160, lane: 1 }, { dist: 330, lane: 0 }, { dist: 540, lane: 2 }];
