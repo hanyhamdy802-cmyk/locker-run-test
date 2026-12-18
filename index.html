@@ -4870,6 +4870,10 @@ function update(dt){
   if(SLICE_ON){
     var cw=(pfCamFoot&&pfCamFoot.w)?pfCamFoot.w:9.6;
     camLim=Math.max(0.5,cw/2-1.6);
+    /* in the lanes and the rooms the follow swings him to the edge of the frame;
+       holding it tighter keeps his bbox inside the 8 percent margin */
+    var ck=pfCamFoot&&pfCamFoot.seg&&pfCamFoot.seg.kind;
+    if(ck==='lane'||ck==='interior') camLim=Math.min(camLim,1.1);
   }
   var camFollow=clamp(state.heroX,-camLim,camLim);
   /* On a flight the lens takes its height from his own feet up the slope, not
@@ -4914,10 +4918,15 @@ function update(dt){
     }
     var ST=window.__stairSeg;
     if(ST){
-      var sa=ST.s0-3.0, sb=ST.s1+3.0;
+      /* in over 3 m before the flight, out over 6 m after it: the hand-over to
+         the chase happens out on the roof deck, where there is room for it */
+      var _q2=(location.search||''); var _mi=_q2.match(/[?&]si=([-0-9.]+)/); var _sIn=_mi?parseFloat(_mi[1]):6.0;
+      var sa=ST.s0-_sIn, sb=ST.s1+6.0;
       if(state.dist>sa&&state.dist<sb){
-        stairW=Math.min((state.dist-sa)/3.0,(sb-state.dist)/3.0);
-        stairW=Math.max(0,Math.min(1,stairW));
+        var wIn=Math.min(1,(state.dist-sa)/_sIn);
+        var wOut=Math.min(1,(sb-state.dist)/6.0);
+        stairW=Math.max(0,Math.min(1,Math.min(wIn,wOut)));
+        if(wOut<1) stairW=Math.pow(stairW,1.6);
       }
     }
   }
@@ -4935,14 +4944,27 @@ function update(dt){
        about two metres apart and the path height put the lens below him, which
        pushed his head out of the top of the frame */
     var hY=(typeof heroGroup!=='undefined'&&heroGroup)?heroGroup.position.y:(hp2.y||0);
-    var hX=hp2.x+camFollow*Math.cos(hp2.h), hZ=hp2.z+camFollow*Math.sin(hp2.h);
+    /* the stair camera tracks his real lane, not the clamped follow: the clamp
+       is what the chase lens needs in the corridor, and using it here left him
+       pinned to the left edge of the frame through the hand-over */
+    var sFollow=(typeof state.heroX==='number')?state.heroX:camFollow;
+    var hX=hp2.x+sFollow*Math.cos(hp2.h), hZ=hp2.z+sFollow*Math.sin(hp2.h);
     /* normal = up minus its component along the flight */
     var nX=-dy*dx, nY=1-dy*dy, nZ=-dy*dz;
     var nl=Math.sqrt(nX*nX+nY*nY+nZ*nZ)||1; nX/=nl; nY/=nl; nZ/=nl;
-    var sX=hX-dx*3.4+nX*2.2, sY=hY-dy*3.4+nY*2.2, sZ=hZ-dz*3.4+nZ*2.2;
-    var tX=hX, tY=hY+1.55, tZ=hZ;  /* chest height above his own feet */
+    /* tunables, read from the URL so the mask sweep can try a set without a rebuild */
+    var _q=(location.search||''); function _qp(k,dv){var m=_q.match(new RegExp('[?&]'+k+'=([-0-9.]+)'));return m?parseFloat(m[1]):dv;}
+    var _sB=_qp('sb',3.6), _sU=_qp('su',3.3), _sA=_qp('sa',2.0);
+    var sX=hX-dx*_sB+nX*_sU, sY=hY-dy*_sB+nY*_sU, sZ=hZ-dz*_sB+nZ*_sU;  /* along the flight, from his own lane */
+    /* aim a little under his chest so the lens pitches about 8 degrees down and
+       keeps him and the treads below him in frame */
+    var tX=hX, tY=hY+_sA, tZ=hZ;
     poseX=poseX*(1-stairW)+sX*stairW; poseY=poseY*(1-stairW)+sY*stairW; poseZ=poseZ*(1-stairW)+sZ*stairW;
-    aimX=aimX*(1-stairW)+tX*stairW; aimY=aimY*(1-stairW)+tY*stairW; aimZ=aimZ*(1-stairW)+tZ*stairW;
+    /* through the whole hand-over the lens keeps looking at him: the chase aims
+       16 m up the road, and blending that aim with a chest-height aim swung him
+       out of the frame at the middle of the transition */
+    var aW=Math.min(1,stairW*1.6);
+    aimX=aimX*(1-aW)+tX*aW; aimY=aimY*(1-aW)+tY*aW; aimZ=aimZ*(1-aW)+tZ*aW;
   }
   camera.position.set(poseX,poseY,poseZ);
   camera.lookAt(aimX,aimY,aimZ);
