@@ -1536,6 +1536,12 @@
       gold.box(dl.x, dl.y + 0.07, dl.z, fd.w, 0.14, 0.8, -fd.h);
       var dh = point(seg.s0 + Math.max(0, seg.drop.s - 3.2), 0);
       gold.box(dh.x, dh.y + 0.035, dh.z, fd.w, 0.07, 0.5, -fd.h);
+      /* a shadow thrown on the deck just before the lip, and a lit rim on the
+         lower street where it meets the wall, so the eye reads height */
+      var ds = point(seg.s0 + Math.max(0, seg.drop.s - 1.3), 0);
+      pit.box(ds.x, ds.y + 0.02, ds.z, fd.w, 0.04, 0.9, -fd.h);
+      var dr = point(seg.s0 + Math.min(seg.len, seg.drop.s + 0.5), 0);
+      rimB.box(dr.x, fd.y - seg.drop.height + 0.06, dr.z, fd.w, 0.12, 0.9, -fd.h);
     }
     addMesh(grp, slabs, M.roof, 'deck', [0.18, 0.18]);
     /* parapets: a cream body with a navy cap, so the roof edge is a line the
@@ -1546,6 +1552,9 @@
       /* the edge line has to break at the hole: a cap rail running straight
          across it is the biggest reason the gap read as continuous deck */
       if (seg.gap && t1 > seg.gap.sStart - 0.5 && t0 < seg.gap.sEnd + 0.5) continue;
+      /* and it has to break at the drop for the same reason: a cap rail running
+         straight across the step down is what made the drop read as deck */
+      if (seg.drop && t1 > seg.drop.s - 0.6 && t0 < seg.drop.s + 0.6) continue;
       var f0 = frame(seg.s0 + t0), f1 = frame(seg.s0 + t1);
       for (var s2 = -1; s2 <= 1; s2 += 2) {
         var p0 = point(seg.s0 + t0, s2 * (f0.w / 2 - 0.15)), p1 = point(seg.s0 + t1, s2 * (f1.w / 2 - 0.15));
