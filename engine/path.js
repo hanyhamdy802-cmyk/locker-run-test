@@ -1321,14 +1321,19 @@
     dw.box(jambR.x, fe.y + 2.06, jambR.z, 0.10, 0.06, 0.10, -fe.h);
     addMesh(grp, dw, M.floor, 'door', [1, 1]);
     addMesh(grp, dt, M.lamp, 'threshold', [1, 1]);
-    /* a lamp over the door, so the opening is warm rather than a hole */
-    var gp = point(seg.s0 + seg.len - 1.1, 0);
-    dl.box(gp.x, fe.y + dh + 0.62, gp.z, 0.80, 0.09, 0.30, -fe.h);
+    /* a lamp over the door, so the opening is warm rather than a hole. It hangs
+       beside the opening and not on the centreline at +0.62: the chase lens rides 5.40 m up and 7.6 m
+       back, so at the moment the runner is on the stair the lens is exactly at
+       3.34 m on this centreline and the housing at +0.62 sat 0.30 m in front of
+       it - a dark slab across the whole frame with the lit lamp under it. The
+       camera does not move; the lamp goes up over it. */
+    var gp = point(seg.s0 + seg.len - 1.1, -(hw + 0.34));
+    dl.box(gp.x, fe.y + dh - 0.02, gp.z, 0.30, 0.09, 0.72, -fe.h);
     /* a dark housing around it: bare, the lit slab reads as a stray white sliver
        on the wall above the opening */
     var lampHous = new Batch();
-    lampHous.box(gp.x, fe.y + dh + 0.70, gp.z, 0.96, 0.08, 0.40, -fe.h);
-    lampHous.box(gp.x, fe.y + dh + 0.56, gp.z, 0.96, 0.04, 0.40, -fe.h);
+    lampHous.box(gp.x, fe.y + dh + 0.06, gp.z, 0.40, 0.08, 0.86, -fe.h);
+    lampHous.box(gp.x, fe.y + dh - 0.08, gp.z, 0.40, 0.04, 0.86, -fe.h);
     addMesh(grp, lampHous, M.dark, 'doorlamphousing', [1, 1]);
     addMesh(grp, dl, M.lamp, 'doorlamp', [1, 1]);
 
