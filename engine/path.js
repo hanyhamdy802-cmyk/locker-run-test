@@ -832,6 +832,11 @@
        inner faces at 2.87 m and the counter's at 2.23, inside the 2.85 m rug half
        width, which is what crossed him at the hips at 28.2 s. Nothing here moves
        further out than the wall. */
+    /* Even set back against the wall the counter crossed him for three frames:
+       he runs the rug at up to 2.3 m off centre and its near end still overlaps
+       him from the chase lens. Taken out of this stretch entirely, before
+       anything reads it. */
+    counter = null;
     shelfList.forEach(function (an) {
       var inner = Math.abs(an.u) - (an.halfWidth || 0.45);
       if (inner < 3.15) an.u = (an.u < 0 ? -1 : 1) * (3.15 + (an.halfWidth || 0.45));
@@ -842,10 +847,6 @@
          at 28.2 s even with him held on the rug. It is shallower and set back
          against the wall instead: inner edge at 2.95, back face inside the 4.2 m
          half-width, so it clears the rug without going through the wall. */
-      /* Even set back against the wall it crossed him for three frames: he runs
-         the rug at up to 2.3 m off centre and the counter's near end still
-         overlaps him from the chase lens. Taken out of this stretch entirely. */
-      counter = null;
       var cu = counter.u + (counter.u < 0 ? counter.halfWidth : -counter.halfWidth);
       var cy = counter.y || 0, cw = counter.halfWidth * 2;
       /* body stands on a kick, so there is a shadow line at the floor */
