@@ -458,7 +458,7 @@
        palms on the pavement, using the market street's own cards. Nothing stands
        inside the carriageway: every card sits at least 0.35 m outside the kerb
        face, well clear of the lane he can reach. */
-    if (seg.kind === 'street' && typeof IMGS !== 'undefined' && typeof THREE !== 'undefined') {
+    if (seg.kind === 'street' && seg.id !== 's01' && typeof IMGS !== 'undefined' && typeof THREE !== 'undefined') {
       /* Two instanced cards per street segment, one per texture: awnings over the
          shopfronts and palms on the pavement. Every card stands at least 0.35 m
          outside the kerb face, well clear of the lane he can reach. */
@@ -732,7 +732,7 @@
            walls keep plaster, which is what a real block looks like from above.
            Interior, lane, stair and roof segments keep the plain wall. */
         var carded = false;
-        if (seg.kind === 'street' && typeof facadeMatAt === 'function' && typeof FACADE_HEIGHTS !== 'undefined') {
+        if (seg.kind === 'street' && seg.id !== 's01' && typeof facadeMatAt === 'function' && typeof FACADE_HEIGHTS !== 'undefined') {
           var ci = ((seed + i * 3 + (s2 > 0 ? 4 : 0)) % 8 + 8) % 8;
           var card = facadeMatAt(ci);
           if (card && card.map) {

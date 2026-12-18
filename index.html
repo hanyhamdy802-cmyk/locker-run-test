@@ -4509,6 +4509,26 @@ function update(dt){
       if(s.baseX===undefined)s.baseX=s.obj.position.x;
       var ahead=-s.__z;
       var fs=SLICE.frame(state.dist+ahead);
+      /* His street is drawn by his own generator: the building blocks at 7.75 m
+         from the centreline are the blocks of the game he sent, and they stand
+         on the opening street only, because s01 is 9.6 m wide, his street's own
+         width to the centimetre. The lanes are 7.0 and 10.5, so his blocks would
+         stand off the pavement on one and inside the road on the other; they stay
+         off there. His ground — the road tiles at the axis, the pavement slabs at
+         5.95 — never draws in path mode: the route draws the road, and two roads
+         on the same ground is the defect fixed on 17 Dec. */
+      var _structural=!!s.structural;
+      var _isBlock=_structural&&s.baseX!==undefined&&Math.abs(Math.abs(s.baseX)-7.75)<0.02;
+      if(_structural&&!_isBlock){ s.obj.visible=false; return; }
+      if(_isBlock){
+        if(!fs||!fs.seg||fs.seg.id!=='s01'||s.broken){ s.obj.visible=false; return; }
+        var pB=SLICE.point(state.dist+ahead,s.baseX);
+        s.obj.visible=true;
+        s.obj.position.set(pB.x,fs.y,pB.z);
+        s.obj.rotation.y=-fs.h;
+        if(s.sway)s.sway.rotation.z=Math.sin(state.time*1.15+s.phase)*(s.swayAmp||0.02);
+        return;
+      }
       if(!fs||!fs.seg||(fs.seg.kind!=='street'&&fs.seg.kind!=='lane')||s.broken||
          (s.maxZ!==undefined&&s.__z>=s.maxZ)){ s.obj.visible=false; return; }
       if(s.__r===undefined)s.__r=Math.random();
@@ -4890,7 +4910,10 @@ function update(dt){
   if(playing&&!state.halfToast&&state.dist>590){state.halfToast=true;toast("نص الطريق!");}
   if(playing&&!state.nearToast&&state.dist>1045){state.nearToast=true;toast("قربت توصل!");}
   state.prevDist=state.dist;
-  if(!SLICE_ON)updatePhase();
+  /* His blocks carry his street's tint, so the phase runs in path mode too.
+     Without it the blocks that come back on s01 are lit flat while everything
+     around them follows the street's light. */
+  updatePhase();
   updateAtmosphere(dt);
   updateParticles(dt);
 
