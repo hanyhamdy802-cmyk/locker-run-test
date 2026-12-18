@@ -3663,6 +3663,11 @@ function updateCrossings(){
       c.grp.visible=ahead>-18&&ahead<120&&state.mode!=="menu";
       if(!c.grp.visible)return;
       placeOnPath(c.grp,c.dist,0);
+      /* the chase lens trails 7.6 m behind him, so a crossing vehicle he has
+         just passed is drawn around the camera and fills the frame with its
+         roof. The side street stays; only the vehicle goes, and only once it is
+         behind the lens. */
+      c.vehGrp.visible=ahead>-3.2;
     }else{
       c.grp.visible=z>-118&&z<15&&state.mode!=="menu";
       if(!c.grp.visible)return;
