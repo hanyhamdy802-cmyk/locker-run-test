@@ -1770,13 +1770,22 @@
       /* The finish is painted on the road, not built over it. The run ends at
          the line and the road carries on six metres past it, so the lens always
          has road behind the runner and nothing runs out of world. */
-      var finAt = TOTAL - 6;
+      var finAt = TOTAL - 36;
       var finB = new Batch(), finG = new Batch();
       var finP = point(finAt, 0), finF = frame(finAt);
       finB.box(finP.x, finF.y + 0.014, finP.z, finF.w, 0.02, 0.62, -finF.h);
       finG.box(finP.x, finF.y + 0.017, finP.z, finF.w, 0.02, 0.10, -finF.h);
       addMesh(SLICE.group, finB, M.line || M.concrete, 'finishline', [1, 1]);
       addMesh(SLICE.group, finG, M.gold || M.lamp, 'finishgold', [1, 1]);
+      /* The street carries on past the line and a block closes the far end, so
+         no frame of the run shows the edge of the world: the road runs out of
+         frame behind a building instead of ending in sky. */
+      var eB = new Batch();
+      var eAt = TOTAL + 9;
+      var eP = point(eAt, 0), eF = frame(eAt);
+      eB.box(eP.x, eF.y + 7.0, eP.z, 46, 14, 18, -eF.h);
+      eB.box(eP.x, eF.y + 14.4, eP.z, 46, 0.8, 18, -eF.h);
+      addMesh(SLICE.group, eB, wallMatFor(SEG[SEG.length - 1]), 'endblock', [0.085, 0.062]);
       scene.add(SLICE.group);
       SLICE.active = true;
       /* the street keeps its own straight street; in slice mode it is hidden
@@ -1795,7 +1804,7 @@
          and let the renderer skip the whole subtree instead of walking it */
       if (!worldGroup.children.some(function (c) { return c.visible; })) worldGroup.visible = false;
       /* the game's course becomes this route */
-      COURSE_LEN = TOTAL - 6;
+      COURSE_LEN = TOTAL - 36;
       ROWS = rowsFor(TABLE);
       TOTAL_KEYS = ROWS.filter(function (r) { return r.keys; }).length * 3;
       HEART_DEFS = [{ dist: 160, lane: 1 }, { dist: 330, lane: 0 }, { dist: 540, lane: 2 }];
