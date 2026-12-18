@@ -176,7 +176,8 @@
         "y": 0.15,
         "z": -162.0
       },
-      "shop": true
+      "shop": true,
+      "openOut": true
     },
     {
       "id": "s05",
