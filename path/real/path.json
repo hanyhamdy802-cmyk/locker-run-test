@@ -200,7 +200,7 @@
    "surface": "concrete-A",
    "pavement": "none",
    "dress": "stairwell",
-   "clearance": 7,
+   "clearance": 8.8,
    "enclosed": true,
    "gap": null,
    "drop": null,
