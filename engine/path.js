@@ -1122,8 +1122,14 @@
        so the room does not read as a white box through the doorway */
     var bwall = (M.shopwall || M.concrete).clone();
     bwall.color = new THREE.Color(0x9c8a6c);
-    addMesh(grp, shell, bwall, 'backroom', [1, 1]);
-    addMesh(grp, bfloor, M.floor, 'backroomfloor', [1, 1]);
+    /* When the route carries on, there is no back room: its end wall stands at
+       the door plane and, with the room's depth at zero, it becomes a full
+       height wall across the opening - the tan slab that filled the frame at
+       324 m while the lens came out of the shop behind the runner. */
+    if (!seg.openOut) {
+      addMesh(grp, shell, bwall, 'backroom', [1, 1]);
+      addMesh(grp, bfloor, M.floor, 'backroomfloor', [1, 1]);
+    }
     var bfit = new Batch(), blit = new Batch();
     q = bp(RL * 0.45, RW * 0.74, 0.5); bfit.box(q.x, q.y, q.z, 0.7, 1.0, 1.8, -h);
     q = bp(RL * 0.62, -RW * 0.76, 0.95); bfit.box(q.x, q.y, q.z, 0.7, 1.9, 1.6, -h);
@@ -1167,7 +1173,7 @@
     var wq = bp(RL - 0.42, 0, 1.95);
     var signWall = new Batch();
     signQuad(signWall, wq.x, wq.y, wq.z, RW * 1.25, RW * 0.24, latB);
-    addMesh(grp, signWall, signMatTex('RUN', true), 'wallsign', [1, 1]);
+    if (!seg.openOut) addMesh(grp, signWall, signMatTex('RUN', true), 'wallsign', [1, 1]);
     /* furniture is kept to the side walls: the old counter stood across the
        sight line and read as a beam crossing the opening at waist height */
     /* the two counters were going into the lit batch, so two floor-level boxes
@@ -1175,9 +1181,11 @@
        across the floor of the room. Furniture is furniture, not a light. */
     q = bp(RL * 0.35, RW * 0.72, 0.5); bfurn.box(q.x, q.y, q.z, 0.6, 0.9, 1.6, -h);
     q = bp(RL * 0.62, -RW * 0.74, 0.45); bfurn.box(q.x, q.y, q.z, 0.6, 0.8, 1.3, -h);
-    addMesh(grp, bfurn, M.shelf || M.counter || M.dark, 'backfurniture', [1, 1]);
-    addMesh(grp, bfit, M.dark, 'backfittings', [1, 1]);
-    addMesh(grp, blit, M.lamp, 'backlamp', [1, 1]);
+    if (!seg.openOut) {
+      addMesh(grp, bfurn, M.shelf || M.counter || M.dark, 'backfurniture', [1, 1]);
+      addMesh(grp, bfit, M.dark, 'backfittings', [1, 1]);
+      addMesh(grp, blit, M.lamp, 'backlamp', [1, 1]);
+    }
   }
 
   /* stairs: real steps, side walls, a ceiling. The runner's ground is the
@@ -1470,7 +1478,14 @@
         var p0 = point(seg.s0 + t0, s2 * (f0.w / 2 + 0.2)), p1 = point(seg.s0 + t1, s2 * (f1.w / 2 + 0.2));
         var mx = (p0.x + p1.x) / 2, mz = (p0.z + p1.z) / 2;
         var dx = p1.x - p0.x, dz = p1.z - p0.z;
-        walls.box(mx, f0.y + cl / 2, mz, 0.4, cl, Math.hypot(dx, dz) + 0.05, Math.atan2(-dz, dx) + Math.PI / 2);
+        /* The left side of the climb is a balustrade, not a wall: the lens
+           trails 7.6 m behind the runner, so on the way out of the shop it is
+           still in the room while he is already in the stairwell, and a solid
+           wall on that side put the lens inside it. A waist-high balustrade
+           with the void beyond it leaves the camera cone clear and still reads
+           as a stairwell rather than a corridor with steps in it. */
+        var wallH = (s2 < 0) ? 0.95 : cl;
+        walls.box(mx, f0.y + wallH / 2, mz, 0.4, wallH, Math.hypot(dx, dz) + 0.05, Math.atan2(-dz, dx) + Math.PI / 2);
       }
       var c0 = point(seg.s0 + t0, 0), c1 = point(seg.s0 + t1, 0);
       walls.box((c0.x + c1.x) / 2, f0.y + cl + 0.2, (c0.z + c1.z) / 2, f0.w + 0.8, 0.4,
