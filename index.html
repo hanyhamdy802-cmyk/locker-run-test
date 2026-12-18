@@ -4120,6 +4120,7 @@ function resetRun(){
   state.grounded=true;state.sliding=false;state.slideT=0;state.slideElapsed=0;
   state.hearts=3;state.keys=0;state.score=0;state.nearBonus=0;
   state.invuln=0;state.shake=0;state.finished=false;state.landT=0;state.halfToast=false;state.nearToast=false;
+  state.crashes=0;
   state.heroVX=0;state.slideBlend=0;state.jumpBlend=0;state.skateBlend=0;
   state.skating=false;state.skateSeg=0;
   state.missionStage=0;state.prevDist=0;state.recorded=false;
@@ -4151,8 +4152,11 @@ function endPlay(won){
   if(won){sfx.win();confettiBurst(state.heroX,3.2,-3);}
   else sfx.lose();
   $("endTitle").textContent=won?"وصلت لباب اللوكر!":"وقعت في الشارع!";
+  /* The clean-run line follows the crashes he actually took, not the hearts he
+     happens to be holding at the door: a run that lost a heart at 925 m and
+     picked one back up at 1,178 m was being congratulated for a clean run. */
   $("endLine").textContent=won
-    ?(state.hearts===3?"جري نضيف من غير ولا خبطة — الباب فتح على عالم تاني"
+    ?((state.crashes|0)===0?"جري نضيف من غير ولا خبطة — الباب فتح على عالم تاني"
       :"الباب فتح على عالم تاني… ولسه الطريق طويل")
     :"حاول تاني، الشارع مستنيك";
   $("endScore").textContent=state.score;
@@ -4204,6 +4208,7 @@ function doSlide(){
 }
 function crash(o){
   if(state.invuln>0)return;
+  state.crashes=(state.crashes|0)+1;
   state.hearts--;state.invuln=1.4;state.shake=REDUCED?0.25:0.85;
   sfx.crash();
   var f=$("flash");f.style.transition="none";f.style.opacity=0.34;
@@ -5379,88 +5384,6 @@ onAllLoaded=function(){
            is 5.96 m between keys over the market's 1,180 m — laid only on the
            street segments, where the runner can actually reach them, and each
            cluster's lane checked against the segment's usable width. */
-        /* ---- set pieces: his own five beats, nothing added ---- */
-        var _beats=[
-          {type:"block",key:"microbus",say:"ميكروباص وقف فجأة!"},
-          {type:"slide",key:"scaffold",say:"السقالة بتقع!"},
-          {type:"block",key:"cartPotato",say:"عربية كارو قطعّت!"},
-          {type:"block",key:"taxi",say:"عربية طلعت من الجنب!",pullout:1}
-        ];
-        var _doorD=(typeof COURSE_LEN==='number'&&COURSE_LEN>0?COURSE_LEN:SLICE.total)-14;
-        var _spD=230,_spI=0,_spOut=[];
-        /* four beats cycling on his spacing - one every 230 m, which is his five
-           over 1,180 m carried onto the round - and then his last line once, at
-           the door, where it belongs, instead of wherever a multiple of 230
-           happened to land */
-        while(_spD<_doorD-140){
-          var _b=_beats[_spI%_beats.length];
-          _spOut.push({dist:Math.round(_spD*100)/100,type:_b.type,lane:_spI%3,
-                       key:_b.key,say:_b.say,pullout:_b.pullout});
-          _spI++;_spD+=230;
-        }
-        _spOut.push({dist:Math.round(_doorD*100)/100,type:"jump",lane:1,
-                     key:"barrier",say:"آخر حتة — الباب قدامك!"});
-        _spOut.forEach(function(sp){
-          /* A set piece must not land on top of a hazard row. Two rows at the
-             same distance each leave a different lane clear, so the pair has no
-             clear lane at all: the runner is asked to be in two places at once
-             and the cue for one contradicts the other. Shift the beat forward
-             until it has its own window. */
-          var _tries=0;
-          while(_tries++<8){
-            var _clash=false;
-            for(var _i=0;_i<_rows.length;_i++){
-              var _r=_rows[_i];
-              if(_r.items&&_r.items.length&&Math.abs(_r.dist-sp.dist)<7.5){_clash=true;break;}
-            }
-            if(!_clash)break;
-            sp.dist=Math.round((sp.dist+5.5)*100)/100;
-          }
-          _rows.push({dist:sp.dist,safe:(sp.lane+1)%3,
-            items:[{type:sp.type,lane:sp.lane,key:sp.key}],keys:null,piece:sp});
-        });
-        window.__lrSetPieces=_spOut.map(function(sp){return {d:sp.dist,say:sp.say};});
-        /* Clearance against the hazards. A key cluster used to take the next
-           lane in rotation with no knowledge of what was standing near it, so
-           a cluster could land in the lane of a tuk-tuk or a bus a metre away
-           and be drawn inside its bodywork: a key that cannot be collected and
-           that reads as a bug. Within 4.6 m of a hazard row the cluster takes
-           that row's safe lane - the one lane the row leaves clear - so a key
-           is never inside a prop, and the hazard's cue bubble never has a key
-           hanging under its tail instead of the hazard itself. */
-        var _hazRows=_rows.filter(function(r){return r.items&&r.items.length;});
-        function _hazNear(_d){
-          var best=null,bd=99;
-          _hazRows.forEach(function(r){
-            var dd=Math.abs(r.dist-_d);
-            if(dd<bd){bd=dd;best=r;}
-          });
-          return bd<=4.6?best:null;
-        }
-        var _keyLane=0;
-        SLICE.segments.forEach(function(_sg){
-          if(_sg.kind!=='street'&&_sg.kind!=='lane')return;
-          for(var _kd=_sg.s0+6;_kd<=_sg.s0+_sg.len-4;_kd+=18){
-            /* Inclusion is decided exactly as before, on the cluster's own
-               lane in rotation, so the round keeps its 170 clusters and 510
-               keys. The clearance then moves the cluster to the safe lane when
-               that lane is usable, and leaves it where it was when it is not -
-               clearance must not quietly add or drop keys. */
-            var _kl=_keyLane%3; _keyLane++;
-            if(!SLICE.laneUsableAt(_kd,LANES[_kl]))continue;
-            var _hr=_hazNear(_kd);
-            if(_hr&&SLICE.laneUsableAt(_kd,LANES[_hr.safe]))_kl=_hr.safe;
-            _rows.push({dist:Math.round(_kd*100)/100,safe:(_kl+1)%3,
-                        items:[],keys:{lane:_kl,arc:false}});
-          }
-        });
-        _rows.sort(function(a,b){return a.dist-b.dist;});
-        ROWS.length=0;
-        _rows.forEach(function(r){ROWS.push(r);});
-        /* Only the rows that carry keys count. This used to be ROWS.length*3,
-           which counted every hazard row as if it held three keys: the card
-           read 1,023 against his 16 keys per 100 m, which is 516 here. */
-        TOTAL_KEYS=ROWS.filter(function(r){return !!r.keys;}).length*3;
         /* Side streets and crossing traffic. The straight street authored seven
            crossings for 1,180 m; the round is three times that and the route
            carried none at all, so nothing ever crossed it and no horn ever
@@ -5522,6 +5445,98 @@ onAllLoaded=function(){
         _cDefs.forEach(function(_d){CROSS_DEFS.push(_d);});
         buildIntersections();
         window.__lrCrossings=_cDefs.map(function(_d){return _d.dist;});
+        /* ---- set pieces: his own five beats, nothing added ---- */
+        var _beats=[
+          {type:"block",key:"microbus",say:"ميكروباص وقف فجأة!"},
+          {type:"slide",key:"scaffold",say:"السقالة بتقع!"},
+          {type:"block",key:"cartPotato",say:"عربية كارو قطعّت!"},
+          {type:"block",key:"taxi",say:"عربية طلعت من الجنب!",pullout:1}
+        ];
+        var _doorD=(typeof COURSE_LEN==='number'&&COURSE_LEN>0?COURSE_LEN:SLICE.total)-14;
+        var _spD=230,_spI=0,_spOut=[];
+        /* four beats cycling on his spacing - one every 230 m, which is his five
+           over 1,180 m carried onto the round - and then his last line once, at
+           the door, where it belongs, instead of wherever a multiple of 230
+           happened to land */
+        while(_spD<_doorD-140){
+          var _b=_beats[_spI%_beats.length];
+          _spOut.push({dist:Math.round(_spD*100)/100,type:_b.type,lane:_spI%3,
+                       key:_b.key,say:_b.say,pullout:_b.pullout});
+          _spI++;_spD+=230;
+        }
+        _spOut.push({dist:Math.round(_doorD*100)/100,type:"jump",lane:1,
+                     key:"barrier",say:"آخر حتة — الباب قدامك!"});
+        _spOut.forEach(function(sp){
+          /* A set piece must not land on top of a hazard row. Two rows at the
+             same distance each leave a different lane clear, so the pair has no
+             clear lane at all: the runner is asked to be in two places at once
+             and the cue for one contradicts the other. Shift the beat forward
+             until it has its own window. */
+          var _tries=0;
+          while(_tries++<8){
+            var _clash=false;
+            for(var _i=0;_i<_rows.length;_i++){
+              var _r=_rows[_i];
+              if(_r.items&&_r.items.length&&Math.abs(_r.dist-sp.dist)<7.5){_clash=true;break;}
+            }
+            /* a crossing inside a set piece's window is the same fault in the
+               other direction: at 926 m the tuk-tuk stands in lane 0 and the
+               crossing at 930 m calls lane 0 the safe lane, so following the cue
+               runs him into the prop and charges him a heart for it. The two
+               have to be clear of each other, both ways. */
+            if(!_clash){
+              for(var _ci2=0;_ci2<crossings.length;_ci2++){
+                if(Math.abs(crossings[_ci2].dist-sp.dist)<9){_clash=true;break;}
+              }
+            }
+            if(!_clash)break;
+            sp.dist=Math.round((sp.dist+5.5)*100)/100;
+          }
+          _rows.push({dist:sp.dist,safe:(sp.lane+1)%3,
+            items:[{type:sp.type,lane:sp.lane,key:sp.key}],keys:null,piece:sp});
+        });
+        window.__lrSetPieces=_spOut.map(function(sp){return {d:sp.dist,say:sp.say};});
+        /* Clearance against the hazards. A key cluster used to take the next
+           lane in rotation with no knowledge of what was standing near it, so
+           a cluster could land in the lane of a tuk-tuk or a bus a metre away
+           and be drawn inside its bodywork: a key that cannot be collected and
+           that reads as a bug. Within 4.6 m of a hazard row the cluster takes
+           that row's safe lane - the one lane the row leaves clear - so a key
+           is never inside a prop, and the hazard's cue bubble never has a key
+           hanging under its tail instead of the hazard itself. */
+        var _hazRows=_rows.filter(function(r){return r.items&&r.items.length;});
+        function _hazNear(_d){
+          var best=null,bd=99;
+          _hazRows.forEach(function(r){
+            var dd=Math.abs(r.dist-_d);
+            if(dd<bd){bd=dd;best=r;}
+          });
+          return bd<=4.6?best:null;
+        }
+        var _keyLane=0;
+        SLICE.segments.forEach(function(_sg){
+          if(_sg.kind!=='street'&&_sg.kind!=='lane')return;
+          for(var _kd=_sg.s0+6;_kd<=_sg.s0+_sg.len-4;_kd+=18){
+            /* Inclusion is decided exactly as before, on the cluster's own
+               lane in rotation, so the round keeps its 170 clusters and 510
+               keys. The clearance then moves the cluster to the safe lane when
+               that lane is usable, and leaves it where it was when it is not -
+               clearance must not quietly add or drop keys. */
+            var _kl=_keyLane%3; _keyLane++;
+            if(!SLICE.laneUsableAt(_kd,LANES[_kl]))continue;
+            var _hr=_hazNear(_kd);
+            if(_hr&&SLICE.laneUsableAt(_kd,LANES[_hr.safe]))_kl=_hr.safe;
+            _rows.push({dist:Math.round(_kd*100)/100,safe:(_kl+1)%3,
+                        items:[],keys:{lane:_kl,arc:false}});
+          }
+        });
+        _rows.sort(function(a,b){return a.dist-b.dist;});
+        ROWS.length=0;
+        _rows.forEach(function(r){ROWS.push(r);});
+        /* Only the rows that carry keys count. This used to be ROWS.length*3,
+           which counted every hazard row as if it held three keys: the card
+           read 1,023 against his 16 keys per 100 m, which is 516 here. */
+        TOTAL_KEYS=ROWS.filter(function(r){return !!r.keys;}).length*3;
         /* Pavement props come from the file's own prop slots, and each slot in a
            segment draws a DIFFERENT object: the deck is shuffled once per segment
            with a fixed seed, so a stretch of street does not repeat one prop down
