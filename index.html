@@ -4853,6 +4853,18 @@ function update(dt){
      7.6 m behind him lifts the camera through the ceiling of every stairwell
      and room on a climb, which is what turned the stair frame grey. */
   var pfCamFoot=SLICE_ON?pathAt(Math.max(0,state.dist-CAM.back)):pfCam;
+  /* The lens must not sit inside a room's end wall. Coming out of the shop it
+     was 2.5 m from that wall and the wall filled the frame; three metres is
+     enough clearance and the doorway still frames the runner through it. */
+  var camBack=CAM.back;
+  if(SLICE_ON&&pfCamFoot&&pfCamFoot.seg){
+    var gapToEnd=pfCamFoot.seg.s1-(state.dist-camBack);
+    if(gapToEnd<3.6){
+      var lensD=Math.max(0,pfCamFoot.seg.s1-3.6);
+      camBack=state.dist-lensD;
+      pfCamFoot=pathAt(lensD);
+    }
+  }
   /* The lens follows him the whole way outdoors, where the street is wide and
      the follow is what keeps him centred. Indoors it must stay in the corridor:
      a full follow in the 6.4 m shop swings the lens out with him and through the
@@ -4863,12 +4875,12 @@ function update(dt){
   var camLim=1e9;
   if(SLICE_ON){
     var cw=(pfCamFoot&&pfCamFoot.w)?pfCamFoot.w:9.6;
-    camLim=Math.max(0.5,cw/2-1.35);
+    camLim=Math.max(0.5,cw/2-1.6);
   }
   var camFollow=clamp(state.heroX,-camLim,camLim);
-  camera.position.set(pfCam.x+camFollow*ch-CAM.back*sh2,
+  camera.position.set(pfCam.x+camFollow*ch-camBack*sh2,
     (pfCamFoot.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
-    pfCam.z+camFollow*sh2+CAM.back*ch);
+    pfCam.z+camFollow*sh2+camBack*ch);
   var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
   if(_aimAhead!==null){
     /* aim at the point on the PATH that far ahead, so the lens follows the road
@@ -4876,7 +4888,7 @@ function update(dt){
     var lp=pathAt(state.dist+_aimAhead);
     var lc=Math.cos(lp.h), ls=Math.sin(lp.h);
     var alim=camLim;
-    if(SLICE_ON&&lp&&lp.w)alim=Math.max(0.5,lp.w/2-1.35);
+    if(SLICE_ON&&lp&&lp.w)alim=Math.max(0.5,lp.w/2-1.6);
     var aimFollow=clamp(state.heroX,-alim,alim);
     camera.lookAt(lp.x+aimFollow*lc,(lp.y||0)+CAM.lookH+state.heroY*0.22,lp.z+aimFollow*ls);
   }else{
