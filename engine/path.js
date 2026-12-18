@@ -1851,7 +1851,10 @@
          make it read from behind: a parapet face standing on the street side of
          the edge, a shadow band cast on the street below it, and the street a
          shade darker where it starts. */
-      rimB.box(pd.x, fd.y - seg.drop.height + 0.55, pd.z - 0.95, fd.w, 1.1, 0.28, -fd.h);
+      /* neutral, not the gold trim batch: a gold parapet read as a bug against
+         the asphalt. Same family as the deck, a shade darker so the edge
+         separates, and the shadow band under it does the rest. */
+      caps.box(pd.x, fd.y - seg.drop.height + 0.55, pd.z - 0.95, fd.w, 1.1, 0.28, -fd.h);
       pit.box(pd.x, fd.y - seg.drop.height + 0.03, pd.z - 3.4, fd.w, 0.05, 4.6, -fd.h);
       var ds2 = point(seg.s0 + Math.min(seg.len, seg.drop.s + 2.2), 0);
       pit.box(ds2.x, fd.y - seg.drop.height + 0.045, ds2.z, fd.w, 0.02, 3.2, -fd.h);
