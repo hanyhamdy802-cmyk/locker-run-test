@@ -416,10 +416,17 @@
     });
     /* The street segments wear the market street's own wet-asphalt texture
        rather than the flat grey slab, so the road reads as the same world. */
-    if (seg.kind === 'street' && typeof window !== 'undefined' && window.roadTex) {
+    if ((seg.kind === 'street' || seg.kind === 'lane') && typeof window !== 'undefined' && window.roadTex) {
       var rm = new THREE.MeshStandardMaterial({ map: window.roadTex, color: 0xc9c4bb, roughness: 0.9, metalness: 0.02 });
       rm.map.wrapS = rm.map.wrapT = THREE.RepeatWrapping;
       addMesh(grp, road, rm, 'road', [0.5, 0.042]);
+    } else if (seg.kind === 'roof' && M.roof) {
+      /* a roof deck is membrane, not tarmac: the pale untextured slab it used to
+         be read as a bare plate under him */
+      addMesh(grp, road, M.roof, 'roofdeck', [0.30, 0.030]);
+    } else if (seg.kind === 'interior' || seg.kind === 'stair') {
+      /* a room floor and a flight are their own surface, not a stretched road */
+      addMesh(grp, road, M.floor, 'roomfloor', [0.42, 0.042]);
     } else {
       addMesh(grp, road, M.road, 'road', [0.11, 0.11]);
     }
@@ -702,6 +709,10 @@
     var span = seg.len;
     var skin = skinFor(seg);
     var count = Math.max(1, Math.round(span / skin.cad));
+    /* On the street and lane segments the building line is drawn by the game's
+       own block generator, standing on the route's pavement at its own offset:
+       a second line of plain blocks behind it is geometry nobody sees. */
+    var hisBlocks = (seg.kind === 'street' || seg.kind === 'lane');
     /* Blocks tile the segment edge to edge. The old line capped a block at
        12.4 m and then left the remainder of the segment empty, so the building
        line stopped short of each segment end: invisible on a straight, where the
@@ -716,8 +727,8 @@
     var hA = frame(seg.s0).h, hB = frame(seg.s0 + span).h;
     var dh = Math.abs(Math.atan2(Math.sin(hB - hA), Math.cos(hB - hA)));
     if (dh > 0.05) count = Math.max(2, Math.ceil(span / 3));
-    var step = span / count;
-    for (var i = 0; i < count; i++) {
+    var step = span / Math.max(1, count);
+    for (var i = 0; i < (hisBlocks ? 0 : count); i++) {
       var t = (i + 0.5) * step;
       var f = frame(seg.s0 + t);
       var rnd = ((seed + i * 37) % 11) / 11;
@@ -880,8 +891,8 @@
       ceil[i % 3].box(cmx, f0.y + cl + 0.2, cmz, f0.w + 0.8, 0.4, Math.hypot(cdx, cdz) + 0.05, Math.atan2(-cdz, cdx) + Math.PI / 2);
     }
     for (var wv = 0; wv < 3; wv++) {
-      addMesh(grp, walls[wv], plasterVariant(M.shopwall || M.cream || M.concrete, wv), 'walls' + wv, [1, 1]);
-      addMesh(grp, ceil[wv], shopCeilMat(M, wv), 'ceiling' + wv, [1, 1]);
+      tagShopFront(addMesh(grp, walls[wv], plasterVariant(M.shopwall || M.cream || M.concrete, wv), 'walls' + wv, [1, 1]));
+      tagShopFront(addMesh(grp, ceil[wv], shopCeilMat(M, wv), 'ceiling' + wv, [1, 1]));
 
     }
     // portals: jambs and a lintel tall enough for the camera to pass under
@@ -1425,6 +1436,21 @@
      instead of in a plainer version of it. */
   function buildShopBlock(grp, seg, M) {
     var hook = (typeof window !== 'undefined' && window.LOCKER_FACADES) || null;
+    /* These blocks are the shop's own neighbours, and at night their card faces,
+       roofs and parapets were the last full-daylight surfaces in the frame above
+       the sign: the night pass could not reach them because the mesh carries a
+       three-material array and the card material is shared with the street's own
+       facades. So the segment gets its own copies of all three slots and all of
+       them are registered; the street keeps the shared ones untouched. */
+    var sb = seg.__shopBlockMats;
+    if (!sb) {
+      sb = seg.__shopBlockMats = { roof: (M.roof || M.concrete).clone(), conc: M.concrete.clone(), cards: {} };
+      tagShopFront({ material: sb.roof });
+      tagShopFront({ material: sb.conc });
+      /* the neighbours are not the shop: at night they sit further back than its
+         frontage, so the same 0.40 would leave a pale mass over the sign */
+      sb.roof.userData.shopDim = 0.26; sb.conc.userData.shopDim = 0.26;
+    }
     var n = Math.max(2, Math.round(seg.len / 13.2));
     var step = seg.len / n;
     for (var i = 0; i < n; i++) {
@@ -1440,13 +1466,19 @@
         g.addGroup(0, 12, 0);    /* px + nx: the card, as the street lays it out */
         g.addGroup(12, 6, 1);    /* py: roof */
         g.addGroup(18, 18, 2);   /* ny + pz + nz: soffit and party walls */
-        var m = new THREE.Mesh(g, [info ? info.mat : M.wall, M.roof || M.concrete, M.concrete]);
+        var card = info ? info.mat : M.wall;
+        if (card) {
+          var ck = card.uuid || 'wall';
+          if (!sb.cards[ck]) { sb.cards[ck] = card.clone(); tagShopFront({ material: sb.cards[ck] }); sb.cards[ck].userData.shopDim = 0.26; }
+          card = sb.cards[ck];
+        }
+        var m = new THREE.Mesh(g, [card, sb.roof, sb.conc]);
         m.position.set(p.x, f.y + hgt / 2, p.z);
         m.scale.y = hgt;
         m.rotation.y = -f.h;
         m.name = 'shopblock';
         grp.add(m);
-        var par = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, step + 0.04), M.concrete);
+        var par = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, step + 0.04), sb.conc);
         par.position.set(p.x, f.y + hgt + 0.35, p.z);
         par.rotation.y = -f.h; par.name = 'shopblockparapet';
         grp.add(par);
@@ -1466,6 +1498,24 @@
      wall: no name over the door, nothing to walk under, nothing in the window.
      All three take the wordmark's own palette - navy #0a1e4a, gold #ffc93c,
      orange #ff7a1a - so the frontage is the same brand as the sign inside. */
+  /* The shop's own frontage materials, registered so the night can be put on
+     them without touching the sky or the street: a dim warm face with a bright
+     doorway in it, while the room behind keeps the light it has. */
+  function tagShopFront(mesh) {
+    if (!mesh || !mesh.material) return mesh;
+    if (!SLICE.shopFrontMats) SLICE.shopFrontMats = [];
+    var m = mesh.material;
+    if (!m.userData || !m.userData.shopBase) {
+      if (!m.userData) m.userData = {};
+      /* a material with no usable colour would be tinted into NaN and render
+         as a bright sheet, so the base is always a real colour */
+      m.userData.shopBase = (m.color && isFinite(m.color.r)) ? m.color.clone() : new THREE.Color(0xcfbf9e);
+      m.userData.shopEmissive = (m.emissiveIntensity !== undefined) ? m.emissiveIntensity : null;
+    }
+    if (SLICE.shopFrontMats.indexOf(m) < 0) SLICE.shopFrontMats.push(m);
+    return mesh;
+  }
+
   function dressShopfront(grp, seg, M) {
     var cl = shopClear(seg);
     var f0 = frame(seg.s0), p0 = point(seg.s0, 0);
@@ -1509,14 +1559,125 @@
        at the door. The road's painted lane lines stop at the paving instead of
        running up to the shopfront. */
     var fore = new Batch(), kerbF = new Batch(), matB = new Batch();
-    for (var ft = 0; ft < 14; ft += 2) {
-      var fm2 = point(s0 - 13 + ft + 1, 0);
-      fore.box(fm2.x, fm2.y + 0.03, fm2.z, f0.w + 0.6, 0.06, 2.02, -fm2.h);
+    /* Six metres, not fourteen: a threshold in front of a shop, not a plaza laid
+       over the road. The road runs to within six metres of the door and the
+       pavements keep running to the frontage on both sides. */
+    for (var ft = 0; ft < 6; ft += 2) {
+      var fm2 = point(s0 - 5 + ft + 1, 0);
+      fore.box(fm2.x, fm2.y + 0.03, fm2.z, f0.w + 0.2, 0.06, 2.02, -fm2.h);
     }
-    var fk = point(s0 - 13.2, 0);
-    kerbF.box(fk.x, fk.y + 0.06, fk.z, f0.w + 0.9, 0.16, 0.34, -fk.h);
-    addMesh(grp, fore, M.pave || M.concrete, 'shopforecourt', [2.2, 2.2]);
-    addMesh(grp, kerbF, M.concrete, 'shopforekerb', [1, 1]);
+    var fk = point(s0 - 6.2, 0);
+    kerbF.box(fk.x, fk.y + 0.06, fk.z, f0.w + 0.5, 0.16, 0.34, -fk.h);
+    /* its own material, so the paving in front of the shop is the same paving he
+       walked in on and reads as slabs rather than one pale plate */
+    /* Its own material so it can be the paving's own warm stone instead of
+       white, which blew out to near-white when lit, and so its joints sit at
+       paving scale: 0.6-0.8 m, not one 256 px image over the whole slab. The
+       map is shared, the colour is not, so nothing else on the street moves. */
+    var foreTex = tex(128, 128, function (g, w, h) {
+      /* paving stones, not a sheet: a warm stone field with a joint every 32 px
+         and a little grain, so at 0.7 m per stone the eye reads slabs */
+      g.fillStyle = '#b3a78f'; g.fillRect(0, 0, w, h);
+      for (var i2 = 0; i2 < 900; i2++) {
+        g.fillStyle = ['#bdb199', '#a89c85', '#c2b69e', '#9f937c'][i2 % 4];
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      g.strokeStyle = 'rgba(92,84,70,.55)'; g.lineWidth = 2;
+      for (var gy = 0; gy <= h; gy += 32) { g.beginPath(); g.moveTo(0, gy); g.lineTo(w, gy); g.stroke(); }
+      for (var gx = 0; gx <= w; gx += 32) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, h); g.stroke(); }
+      g.strokeStyle = 'rgba(120,112,96,.35)'; g.lineWidth = 1;
+      for (var gy2 = 16; gy2 <= h; gy2 += 32) { g.beginPath(); g.moveTo(0, gy2); g.lineTo(w, gy2); g.stroke(); }
+    });
+    var foreMat = new THREE.MeshStandardMaterial({ map: foreTex, color: 0xffffff, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
+    addMesh(grp, fore, foreMat, 'shopforecourt', [1.2, 2.2]);
+    /* the kerb is the darker line where the road meets the paving, not a pale
+       strip across the front of it */
+    addMesh(grp, kerbF, M.dark || M.concrete, 'shopforekerb', [1, 1]);
+
+    /* Vendors on the stone. The forecourt was accepted as paving with nothing
+       standing on it, so the last six metres before the door were the only
+       dressed street on the route with no life on them. Two stalls stand at the
+       pavement side, their tables and canopies inside the kerb line: the middle
+       of the forecourt is the running line and stays empty, because the door is
+       where he is going and nothing may stand in it. Their materials are copies,
+       registered for the night pass, so the stalls go down with the frontage at
+       night without touching the shelf, goods and gold the lit interior uses. */
+    var vm = {
+      wood: M.shelf.clone(), goods: M.goods.clone(), gold: M.gold.clone(),
+      cream: M.cream.clone(), navy: M.navy.clone(), dark: M.dark.clone(), metal: M.metal.clone()
+    };
+    ['wood', 'goods', 'gold', 'cream', 'navy', 'dark', 'metal'].forEach(function (k) {
+      tagShopFront({ material: vm[k] });
+      vm[k].userData.shopDim = 0.46;
+    });
+    var bWood = new Batch(), bGoods = new Batch(), bGold = new Batch(), bCream = new Batch(),
+        bNavy = new Batch(), bDark = new Batch(), bMetal = new Batch();
+    function vendorStall(sAt, sd) {
+      var f = frame(sAt);
+      var off = sd * (f.w / 2 - 1.45);
+      var p = point(sAt, off);
+      var rot = -f.h;
+      var y = f.y + 0.06;
+      /* table: a plank top on four legs, waist high, deep enough for a trader
+         to stand behind it without his knees in the produce */
+      bWood.box(p.x, y + 0.82, p.z, 2.10, 0.09, 0.95, rot);
+      bWood.box(p.x, y + 0.40, p.z, 2.00, 0.06, 0.85, rot);
+      [[-0.95, -0.38], [0.95, -0.38], [-0.95, 0.38], [0.95, 0.38]].forEach(function (l) {
+        var lp = point(sAt, off + l[0]);
+        bMetal.box(lp.x, y + 0.41, lp.z, 0.07, 0.82, 0.07, rot);
+      });
+      /* the produce, in two rows of four, so the table is not a bare plank */
+      for (var i = 0; i < 8; i++) {
+        var u = -0.82 + (i % 4) * 0.55, v = (i < 4 ? -0.20 : 0.20);
+        var q = point(sAt + v, off + u);
+        var b = (i % 3 === 0) ? bGoods : (i % 3 === 1 ? bGold : bCream);
+        b.box(q.x, y + 0.94, q.z, 0.34, 0.16, 0.30, rot);
+      }
+      /* crates on the stone at the side, stacked two and one */
+      var c1 = point(sAt + 0.75, off - 0.55);
+      bWood.box(c1.x, y + 0.22, c1.z, 0.55, 0.44, 0.44, rot);
+      bWood.box(c1.x, y + 0.66, c1.z, 0.55, 0.42, 0.44, rot);
+      var c2 = point(sAt + 0.75, off + 0.30);
+      bGoods.box(c2.x, y + 0.20, c2.z, 0.50, 0.40, 0.40, rot);
+      /* canopy over the table: a flat striped hood on two poles, with a valance
+         so it reads from the running line as a stall and not as a floating slab */
+      var yc = y + 2.15;
+      bGold.box(p.x, yc, p.z, 2.35, 0.05, 1.25, rot);
+      var vq = point(sAt - 0.62, off);
+      bGoods.box(vq.x, yc - 0.13, vq.z, 2.35, 0.22, 0.05, rot);
+      [[-1.10, -0.58], [1.10, -0.58]].forEach(function (l) {
+        var pp = point(sAt + l[1], off + l[0]);
+        bMetal.box(pp.x, y + 1.06, pp.z, 0.06, 2.12, 0.06, rot);
+      });
+      /* the trader behind the table, between it and the pavement edge */
+      var vp = point(sAt + 0.62, off + sd * 0.02);
+      bNavy.box(vp.x, y + 1.20, vp.z, 0.44, 0.64, 0.26, rot);
+      bDark.box(vp.x, y + 0.44, vp.z, 0.38, 0.88, 0.24, rot);
+      bCream.box(vp.x, y + 1.63, vp.z, 0.21, 0.24, 0.20, rot);
+    }
+    vendorStall(s0 - 2.55, -1);
+    vendorStall(s0 - 4.35, 1);
+    addMesh(grp, bWood, vm.wood, 'shopstall-wood', [1, 1]);
+    addMesh(grp, bGoods, vm.goods, 'shopstall-goods', [1, 1]);
+    addMesh(grp, bGold, vm.gold, 'shopstall-canopy', [1, 1]);
+    addMesh(grp, bCream, vm.cream, 'shopstall-cream', [1, 1]);
+    addMesh(grp, bNavy, vm.navy, 'shopstall-cloth', [1, 1]);
+    addMesh(grp, bDark, vm.dark, 'shopstall-dark', [1, 1]);
+    addMesh(grp, bMetal, vm.metal, 'shopstall-metal', [1, 1]);
+
+    /* The building the shop is in. The street's blocks stop at the segment end,
+       so without these two the shop is a canopy standing in grey nothing: no
+       wall either side, no building, and he runs out of his street into a void.
+       Each side is a block of the same street continuing past the door, deep
+       enough to read as a building and tall enough to close the sky beside the
+       sign. */
+    var flank = new Batch();
+    [-1, 1].forEach(function (sd) {
+      var uu = sd * (f0.w / 2 + 2.2);
+      var A2 = point(s0 - 9, uu), B2 = point(s0 + 2.0, uu);
+      flank.box((A2.x + B2.x) / 2, A2.y + 4.6, (A2.z + B2.z) / 2, 4.4, 9.2, 11.0, -f0.h);
+    });
+    tagShopFront(addMesh(grp, flank, (M.shopwall || M.cream || M.wall || M.concrete), 'shopbuilding', [1.4, 1.4]));
 
     /* the frontage beside the door. The room is as wide as the road, so on its
        own the opening is the whole width of the segment and there is no wall
@@ -1547,7 +1708,7 @@
       var gl = point(s0 - 0.36, mid);
       winGlass.box(gl.x, wm, gl.z, winW - 0.08, winH - 0.06, 0.05, -f0.h);
     });
-    addMesh(grp, pan, M.shopwall || M.concrete, 'shopfrontage', [1, 1]);
+    tagShopFront(addMesh(grp, pan, M.shopwall || M.concrete, 'shopfrontage', [1, 1]));
     addMesh(grp, winLit, windowBackMat(), 'windowlit', [1, 1]);
     addMesh(grp, winFrame, M.dark, 'windowframe', [1, 1]);
     addMesh(grp, winSill, M.concrete, 'windowsill', [1, 1]);

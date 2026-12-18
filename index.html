@@ -4302,7 +4302,15 @@ function updatePhase(){
   var d=state.dist;
   /* the light changes on the section lines: morning through the market, dusk
      from the downtown blocks, night at the gate (that one is untouched) */
-  var mk=smooth01(352,404,d),nt=smooth01(715,815,d);
+  /* The light is one arc that ends at the door, and it is timed against the
+     course's own length rather than two fixed distances: the round was 1,180 m
+     when the section lines were written, and on a 3,200 m round the same lines
+     put three and a half minutes of it in the dark. Day until 44% of the
+     course, sunset through 63%, night from there, so he arrives at the Locker
+     door at night with the lights on. His own palettes and their look are
+     untouched; only where they fall moves. */
+  var _cl=(typeof COURSE_LEN!=='undefined'&&COURSE_LEN>0)?COURSE_LEN:1180;
+  var mk=smooth01(_cl*0.44,_cl*0.63,d),nt=smooth01(_cl*0.63,_cl*0.72,d);
   state.marketBlend=mk;state.nightBlend=nt;
   phaseMix(PHASE.skyDay,PHASE.skyMarket,PHASE.skyNight,mk,nt,scene.background);
   phaseMix(PHASE.fogDay,PHASE.fogMarket,PHASE.fogNight,mk,nt,scene.fog.color);
@@ -4336,6 +4344,24 @@ function updatePhase(){
     backdropMesh.material.color.setRGB(1,lerp(1,0.88,mk),lerp(1,0.72,mk));
   }
   if(backdropNightMesh)backdropNightMesh.material.opacity=nt;
+  /* The shop at night. Cream plaster under the cool hemisphere at 0.56 reads as
+     daylight at the door, which is the one thing in that frame that does not
+     belong to the night. Its own frontage is taken down and warmed as the night
+     comes on; the room behind it keeps its lamps, so the frontage is a dim warm
+     face with a bright doorway in it. Nothing global moves: the sky, the street
+     and every other wall are exactly as they were. */
+  if(window.SLICE&&window.SLICE.shopFrontMats){
+    var _sfDark=lerp(1,0.40,nt), _sfWarm=lerp(0,1,nt);
+    window.SLICE.shopFrontMats.forEach(function(m){
+      var b=m.userData&&m.userData.shopBase; if(!b||!m.color||!isFinite(b.r))return;
+      var _sfD=(m.userData.shopDim!==undefined)?lerp(1,m.userData.shopDim,nt):_sfDark;
+      m.color.setRGB(b.r*_sfD*(1+0.10*_sfWarm), b.g*_sfD*(1-0.02*_sfWarm), b.b*_sfD*(1-0.26*_sfWarm));
+      /* a glowing ceiling is what put daylight over the sign at night: the
+         emissive comes down with the light, and the lamps inside carry the room */
+      var _e=m.userData.shopEmissive;
+      if(_e!==null&&_e!==undefined)m.emissiveIntensity=_e*lerp(1,0.28,nt);
+    });
+  }
   phaseMix(PHASE.tintDay,PHASE.tintMarket,PHASE.tintNight,mk,nt,PHASE.tmp);
   frontMats.forEach(function(m){
     m.color.copy(m.userData.baseTint).multiply(PHASE.tmp);
@@ -4521,15 +4547,28 @@ function update(dt){
       var _isBlock=_structural&&s.baseX!==undefined&&Math.abs(Math.abs(s.baseX)-7.75)<0.02;
       if(_structural&&!_isBlock){ s.obj.visible=false; return; }
       if(_isBlock){
-        if(!fs||!fs.seg||fs.seg.id!=='s01'||s.broken){ s.obj.visible=false; return; }
-        var pB=SLICE.point(state.dist+ahead,s.baseX);
+        if(!fs||!fs.seg||(fs.seg.kind!=='street'&&fs.seg.kind!=='lane')||s.broken){ s.obj.visible=false; return; }
+        /* his block stands at the same offset from the kerb on every street
+           segment: half the carriageway, plus that segment's own pavement, plus
+           the 0.18 m his own street leaves between the pavement edge and the
+           block face. s01 9.6 wide puts it at 7.83, which is his 7.75 to the
+           8 cm; the 7.0 m lane pulls it in to 6.53 and the 10.5 m lane pushes
+           it out to 8.68, so the street narrows and widens without a cut. */
+        var _sd=(s.baseX<0?-1:1);
+        var _pv=(fs.seg.pavement&&fs.seg.pavement[_sd<0?'left':'right'])?fs.seg.pavement[_sd<0?'left':'right'].wIn:2.85;
+        var pB=SLICE.point(state.dist+ahead,_sd*(fs.w/2+_pv+0.18));
         s.obj.visible=true;
         s.obj.position.set(pB.x,fs.y,pB.z);
         s.obj.rotation.y=-fs.h;
         if(s.sway)s.sway.rotation.z=Math.sin(state.time*1.15+s.phase)*(s.swayAmp||0.02);
         return;
       }
-      if(!fs||!fs.seg||(fs.seg.kind!=='street'&&fs.seg.kind!=='lane')||s.broken||
+      /* the six metres of forecourt in front of the shop are street, not room:
+         the pavement vendors stand on it so the door has life in front of it
+         instead of an empty apron */
+      var _fore=!!(fs&&fs.seg&&fs.seg.kind==='interior'&&(state.dist+ahead)<fs.seg.s0+6&&
+                   Math.abs(s.baseX)>4.9);
+      if(!fs||!fs.seg||((fs.seg.kind!=='street'&&fs.seg.kind!=='lane')&&!_fore)||s.broken||
          (s.maxZ!==undefined&&s.__z>=s.maxZ)){ s.obj.visible=false; return; }
       if(s.__r===undefined)s.__r=Math.random();
       /* the segment's declared crowd density, read against the market's own
