@@ -5438,11 +5438,15 @@ onAllLoaded=function(){
         SLICE.segments.forEach(function(_sg){
           if(_sg.kind!=='street'&&_sg.kind!=='lane')return;
           for(var _kd=_sg.s0+6;_kd<=_sg.s0+_sg.len-4;_kd+=18){
+            /* Inclusion is decided exactly as before, on the cluster's own
+               lane in rotation, so the round keeps its 170 clusters and 510
+               keys. The clearance then moves the cluster to the safe lane when
+               that lane is usable, and leaves it where it was when it is not -
+               clearance must not quietly add or drop keys. */
             var _kl=_keyLane%3; _keyLane++;
-            var _hr=_hazNear(_kd);
-            if(_hr)_kl=_hr.safe;
-            if(!SLICE.laneUsableAt(_kd,LANES[_kl]))_kl=1;
             if(!SLICE.laneUsableAt(_kd,LANES[_kl]))continue;
+            var _hr=_hazNear(_kd);
+            if(_hr&&SLICE.laneUsableAt(_kd,LANES[_hr.safe]))_kl=_hr.safe;
             _rows.push({dist:Math.round(_kd*100)/100,safe:(_kl+1)%3,
                         items:[],keys:{lane:_kl,arc:false}});
           }
