@@ -4878,8 +4878,18 @@ function update(dt){
     camLim=Math.max(0.5,cw/2-1.6);
   }
   var camFollow=clamp(state.heroX,-camLim,camLim);
+  /* On a flight the lens takes its height from his own feet up the slope, not
+     from the flat floor behind him: with the floor's height the lens stayed low
+     while the treads climbed, and a step edge rose across his body - at 31 s it
+     cut him at the waist and his legs were gone. Riding his elevation keeps the
+     eye above the flight all the way up and pitches the lens down a little. */
+  var camBaseY=(pfCamFoot.y||0);
+  if(SLICE_ON&&pfCamFoot&&pfCamFoot.seg&&pfCamFoot.seg.kind==='stair'){
+    var hf=pathAt(state.dist);
+    camBaseY=Math.max(camBaseY,(hf.y||0));
+  }
   camera.position.set(pfCam.x+camFollow*ch-camBack*sh2,
-    (pfCamFoot.y||0)+CAM.h+bobY+state.heroY*0.34+shY,
+    camBaseY+CAM.h+bobY+state.heroY*0.34+shY,
     pfCam.z+camFollow*sh2+camBack*ch);
   var _aimAhead=(CAM_AIM==='a')?CAM.lookA:(CAM_LEAD>0?CAM_LEAD:null);
   if(_aimAhead!==null){
