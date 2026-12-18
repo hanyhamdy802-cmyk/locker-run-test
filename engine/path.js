@@ -1675,7 +1675,10 @@
 
   var SLICE = {
     active: false,
-    requested: /[#?&]slice=1/.test(location.search + location.hash),
+    /* The stage is what the page opens: no query string, cold, and the route
+       is the game. The old straight street is still there behind ?street=1,
+       and ?slice=1 keeps working for the harnesses. */
+    requested: !/[#?&]street=1/.test(location.search + location.hash),
     group: null,
     profiles: null,
     get total() { return TOTAL; },

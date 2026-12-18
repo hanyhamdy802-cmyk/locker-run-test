@@ -1,70 +1,95 @@
 {
- "asphalt-A": {
-  "kind": "surface",
-  "texture": "asphalt.webp",
-  "repeat": 0.25,
-  "roughness": 0.92,
-  "tint": "#ffffff"
- },
- "floor-A": {
-  "kind": "surface",
-  "texture": "shopfloor.webp",
-  "repeat": 0.4,
-  "roughness": 0.7,
-  "tint": "#ffffff"
- },
- "concrete-A": {
-  "kind": "surface",
-  "texture": "concrete.webp",
-  "repeat": 0.5,
-  "roughness": 0.95,
-  "tint": "#ffffff"
- },
- "pav-A": {
-  "kind": "pavement",
-  "texture": "pavement.webp",
-  "repeat": 0.4,
-  "kerb": {
-   "h": 0.15,
-   "face": "kerbstone.webp",
-   "gutter": 0.34
+  "asphalt-A": {
+    "kind": "surface",
+    "texture": "asphalt.webp",
+    "repeat": 0.25,
+    "roughness": 0.92,
+    "tint": "#ffffff"
+  },
+  "floor-A": {
+    "kind": "surface",
+    "texture": "shopfloor.webp",
+    "repeat": 0.4,
+    "roughness": 0.7,
+    "tint": "#ffffff"
+  },
+  "concrete-A": {
+    "kind": "surface",
+    "texture": "concrete.webp",
+    "repeat": 0.5,
+    "roughness": 0.95,
+    "tint": "#ffffff"
+  },
+  "pav-A": {
+    "kind": "pavement",
+    "texture": "pavement.webp",
+    "repeat": 0.4,
+    "kerb": {
+      "h": 0.15,
+      "face": "kerbstone.webp",
+      "gutter": 0.34
+    }
+  },
+  "old-quarter": {
+    "kind": "dress",
+    "name": "\u0627\u0644\u0634\u0627\u0631\u0639 \u0627\u0644\u0642\u062f\u064a\u0645",
+    "tint": "#ffdcb4",
+    "props": "market",
+    "crowd": 0.62,
+    "facades": [
+      7,
+      0,
+      2,
+      1
+    ],
+    "pavementTint": "#d8cdbd"
+  },
+  "junction": {
+    "kind": "dress",
+    "name": "\u062a\u0642\u0627\u0637\u0639 \u0648\u0632\u062d\u0645\u0629",
+    "tint": "#ffd0a8",
+    "props": "objects",
+    "crowd": 0.5,
+    "facades": [
+      3,
+      2,
+      7,
+      6
+    ],
+    "pavementTint": "#d2c7b6"
+  },
+  "interior-shop": {
+    "kind": "dress",
+    "name": "\u062c\u0648\u0647 \u0627\u0644\u0645\u062d\u0644",
+    "tint": "#e8c89a",
+    "props": "none",
+    "crowd": 0,
+    "facades": [],
+    "pavementTint": "#8a7a66"
+  },
+  "roofdeck-A": {
+    "kind": "surface",
+    "texture": "roofdeck.webp",
+    "repeat": 0.35,
+    "roughness": 0.95,
+    "tint": "#ffffff"
+  },
+  "stairwell": {
+    "kind": "dress",
+    "name": "\u0627\u0644\u0633\u0644\u0645",
+    "tint": "#cfc6bb",
+    "props": "none",
+    "crowd": 0,
+    "facades": [],
+    "pavementTint": "#9a9186"
+  },
+  "rooftops": {
+    "kind": "dress",
+    "name": "\u0627\u0644\u0633\u0637\u062d",
+    "tint": "#f5d9b0",
+    "props": "none",
+    "crowd": 0,
+    "facades": [],
+    "pavementTint": "#a9a29a"
   }
- },
- "old-quarter": {
-  "kind": "dress",
-  "name": "الشارع القديم",
-  "tint": "#ffdcb4",
-  "props": "market",
-  "crowd": 0.62,
-  "facades": [
-   7,
-   0,
-   2,
-   1
-  ],
-  "pavementTint": "#d8cdbd"
- },
- "junction": {
-  "kind": "dress",
-  "name": "تقاطع وزحمة",
-  "tint": "#ffd0a8",
-  "props": "objects",
-  "crowd": 0.5,
-  "facades": [
-   3,
-   2,
-   7,
-   6
-  ],
-  "pavementTint": "#d2c7b6"
- },
- "interior-shop": {
-  "kind": "dress",
-  "name": "جوه المحل",
-  "tint": "#e8c89a",
-  "props": "none",
-  "crowd": 0,
-  "facades": [],
-  "pavementTint": "#8a7a66"
- }
 }

@@ -1,13 +1,5 @@
 {
-  "contract": "PATH-CONTRACT v2",
-  "role": "fragment",
-  "origin": {
-    "x": 0,
-    "y": 0,
-    "z": 0
-  },
-  "units": "metres",
-  "totalLen": 318.8496,
+  "version": 1,
   "segments": [
     {
       "id": "s01",
@@ -61,9 +53,9 @@
       "type": "arc",
       "len": 18.8496,
       "start": {
-        "x": 0,
+        "x": 0.0,
         "y": 0,
-        "z": -150
+        "z": -150.0
       },
       "dirIn": 0,
       "dirOut": 1.5708,
@@ -107,9 +99,9 @@
       "type": "straight",
       "len": 90,
       "start": {
-        "x": 12.0,
+        "x": 0.0,
         "y": 0,
-        "z": -162.0
+        "z": -168.8496
       },
       "dirIn": 1.5708,
       "dirOut": 1.5708,
@@ -154,9 +146,9 @@
       "type": "straight",
       "len": 60,
       "start": {
-        "x": 102.0,
+        "x": 90.0,
         "y": 0,
-        "z": -162.0
+        "z": -168.8493
       },
       "dirIn": 1.5708,
       "dirOut": 1.5708,
@@ -185,7 +177,232 @@
         "z": -162.0
       },
       "shop": true
+    },
+    {
+      "id": "s05",
+      "kind": "stair",
+      "type": "straight",
+      "len": 12,
+      "start": {
+        "x": 150.0,
+        "y": 0.15,
+        "z": -168.849
+      },
+      "dirIn": 1.5708,
+      "dirOut": 1.5708,
+      "r": 0,
+      "arcDir": 0,
+      "wIn": 6.4,
+      "wOut": 8.4,
+      "yIn": 0.15,
+      "yOut": 3.75,
+      "surface": "concrete-A",
+      "pavement": "none",
+      "dress": "stairwell",
+      "clearance": 7,
+      "enclosed": true,
+      "gap": null,
+      "drop": null,
+      "step": null,
+      "stairs": {
+        "riser": 0.15,
+        "tread": 0.5
+      },
+      "note": "the stairs up: 24 risers of 0.15 over 12 m, averaging the 16.7 degree slope",
+      "end": {
+        "x": 0,
+        "y": 3.75,
+        "z": -64.0
+      }
+    },
+    {
+      "id": "s06",
+      "kind": "interior",
+      "type": "straight",
+      "len": 18,
+      "start": {
+        "x": 162.0,
+        "y": 3.75,
+        "z": -168.849
+      },
+      "dirIn": 1.5708,
+      "dirOut": 1.5708,
+      "r": 0,
+      "arcDir": 0,
+      "wIn": 8.4,
+      "wOut": 8.4,
+      "yIn": 3.75,
+      "yOut": 3.75,
+      "surface": "floor-A",
+      "pavement": "none",
+      "dress": "interior-shop",
+      "clearance": 7,
+      "enclosed": true,
+      "gap": null,
+      "drop": null,
+      "step": null,
+      "stairs": null,
+      "note": "the floor above: a room at 3.75 m",
+      "end": {
+        "x": 0,
+        "y": 3.75,
+        "z": -82.0
+      }
+    },
+    {
+      "id": "s07",
+      "kind": "roof",
+      "type": "straight",
+      "len": 24,
+      "start": {
+        "x": 180.0,
+        "y": 3.75,
+        "z": -168.8489
+      },
+      "dirIn": 1.5708,
+      "dirOut": 1.5708,
+      "r": 0,
+      "arcDir": 0,
+      "wIn": 8.4,
+      "wOut": 8.4,
+      "yIn": 3.75,
+      "yOut": 3.75,
+      "surface": "roofdeck-A",
+      "pavement": "none",
+      "dress": "rooftops",
+      "clearance": 0,
+      "enclosed": false,
+      "gap": {
+        "sStart": 9,
+        "sEnd": 13
+      },
+      "drop": null,
+      "step": null,
+      "stairs": null,
+      "note": "out onto the roof, with a 4.0 m gap at 9 to 13 m",
+      "end": {
+        "x": 0,
+        "y": 3.75,
+        "z": -106.0
+      }
+    },
+    {
+      "id": "s08",
+      "kind": "roof",
+      "type": "straight",
+      "len": 18,
+      "start": {
+        "x": 204.0,
+        "y": 3.75,
+        "z": -168.8489
+      },
+      "dirIn": 1.5708,
+      "dirOut": 1.5708,
+      "r": 0,
+      "arcDir": 0,
+      "wIn": 8.4,
+      "wOut": 8.4,
+      "yIn": 3.75,
+      "yOut": 3.75,
+      "surface": "roofdeck-A",
+      "pavement": "none",
+      "dress": "rooftops",
+      "clearance": 0,
+      "enclosed": false,
+      "gap": null,
+      "drop": null,
+      "step": null,
+      "stairs": null,
+      "note": "the landing roof after the jump",
+      "end": {
+        "x": 0,
+        "y": 3.75,
+        "z": -124.0
+      }
+    },
+    {
+      "id": "s09",
+      "kind": "roof",
+      "type": "straight",
+      "len": 26,
+      "start": {
+        "x": 222.0,
+        "y": 3.75,
+        "z": -168.8488
+      },
+      "dirIn": 1.5708,
+      "dirOut": 1.5708,
+      "r": 0,
+      "arcDir": 0,
+      "wIn": 8.4,
+      "wOut": 9.6,
+      "yIn": 3.75,
+      "yOut": 1.05,
+      "surface": "roofdeck-A",
+      "pavement": "none",
+      "dress": "rooftops",
+      "clearance": 0,
+      "enclosed": false,
+      "gap": null,
+      "drop": {
+        "s": 8,
+        "height": 2.7
+      },
+      "step": null,
+      "stairs": null,
+      "note": "the way down: a 2.7 m drop at 8 m onto the street roof-line, then a slope to street level",
+      "end": {
+        "x": 0,
+        "y": 1.05,
+        "z": -150.0
+      }
+    },
+    {
+      "id": "s10",
+      "kind": "street",
+      "type": "straight",
+      "len": 30,
+      "start": {
+        "x": 248.0,
+        "y": 1.05,
+        "z": -168.8487
+      },
+      "dirIn": 1.5708,
+      "dirOut": 1.5708,
+      "r": 0,
+      "arcDir": 0,
+      "wIn": 9.6,
+      "wOut": 9.6,
+      "yIn": 1.05,
+      "yOut": 0,
+      "surface": "asphalt-A",
+      "pavement": {
+        "left": {
+          "wIn": 2.85,
+          "wOut": 2.85,
+          "h": 0.15,
+          "profile": "pav-A"
+        },
+        "right": {
+          "wIn": 2.85,
+          "wOut": 2.85,
+          "h": 0.15,
+          "profile": "pav-A"
+        }
+      },
+      "dress": "junction",
+      "clearance": 0,
+      "enclosed": false,
+      "gap": null,
+      "drop": null,
+      "step": null,
+      "stairs": null,
+      "note": "back at street level, arriving somewhere else",
+      "end": {
+        "x": 0,
+        "y": 0,
+        "z": -170.0
+      }
     }
-  ],
-  "note": "s01-s04 of the next delivery: the turn exit, the widening, and the shop entry and interior"
+  ]
 }
